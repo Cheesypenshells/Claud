@@ -720,7 +720,7 @@ async function perintahDaftar(ctx, pesan, grup, cmd) {
   };
   if (grup) await ctx.store.update('Grup', 'group_id', grup.group_id, data);
   else await ctx.store.append('Grup', data);
-  if (jenis === 'pribadi') return balas(sambutanPribadi(ctx));
+  if (jenis === 'pribadi') return balas(sambutanPribadi(ctx, pesan.groupId));
   const teksDaftar = `✅ Grup ini terdaftar sebagai *grup ${jenis}*${kode ? ` untuk event ${kode}` : ''}.\nKetik *#bantuan* untuk daftar perintah.`;
   // Grup tim event yang belum selesai: langsung tanya data pengiriman & stok awal.
   const ev = jenis === 'event' && kode ? await cariEvent(ctx.store, kode) : null;

@@ -30,6 +30,8 @@ import { tugasPengingatBagian } from './pengingatBagian.js';
 import { ikutGajian } from './gajian.js';
 import { tanggalLokal } from './util.js';
 import { denganUlang } from './ulang.js';
+import { buatFilePribadi } from './pribadi.js';
+import { KOLOM_PRIBADI } from './schema.js';
 
 async function main() {
   let store;
@@ -60,7 +62,16 @@ async function main() {
     const lama = path.join(config.folderLogin, f), baru = path.join(config.folderData, f);
     if (existsSync(lama) && !existsSync(baru)) copyFileSync(lama, baru);
   }
-  const ctx = { store, ownerIds: config.ownerIds, sesi: buatSesi(path.join(config.folderData, 'sesi.json')), terakhir: new Map(), wajibStruk: true };
+  // Pengeluaran pribadi owner: spreadsheet TERPISAH (di folder pribadi owner), tidak di PEMBUKUAN.
+  const pribadi = config.spreadsheetId
+    ? buatFilePribadi({
+      file: path.join(config.folderData, 'file-pribadi.json'),
+      buatStore: (id) => new SheetsStore({ spreadsheetId: id, keyFile: config.googleKeyFile, kolom: KOLOM_PRIBADI }),
+      idDefault: process.env.SPREADSHEET_PRIBADI_ID || '',
+      emailBot: store.emailBot,
+    })
+    : buatFilePribadi({ buatStore: () => new MemoryStore(KOLOM_PRIBADI), idDefault: 'memori' });
+  const ctx = { store, pribadi, ownerIds: config.ownerIds, sesi: buatSesi(path.join(config.folderData, 'sesi.json')), terakhir: new Map(), wajibStruk: true };
   // Sheet Main dihitung ulang paling lambat 30 detik setelah ada laporan baru.
   let perluPerbaruiMain = false;
 

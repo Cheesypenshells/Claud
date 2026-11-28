@@ -3,15 +3,27 @@ import assert from 'node:assert/strict';
 import { handlePesan } from '../src/handlers.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { buatSesi } from '../src/sesi.js';
-import { bacaPengeluaranPribadi, hitungJatah, tebakKategoriPribadi, TAB_PRIBADI } from '../src/pribadi.js';
+import { bacaPengeluaranPribadi, hitungJatah, tebakKategoriPribadi, TAB_PRIBADI, buatFilePribadi, idDariLink } from '../src/pribadi.js';
+import { KOLOM_PRIBADI } from '../src/schema.js';
 
 const OWNER = '6281111111111';
 const G = 'pribadi@g.us';
 const WAKTU = new Date('2026-11-28T07:00:00Z'); // 28 Nov 2026, 14.00 WIB
 
+const ID_FILE = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+
 function setup() {
   const store = new MemoryStore();
-  const ctx = { store, ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
+  const filePribadi = {};
+  const pribadi = buatFilePribadi({
+    emailBot: 'bot-cps@contoh.iam.gserviceaccount.com',
+    buatStore: (id) => {
+      if (id !== ID_FILE) return { init: async () => { throw new Error('403'); } };
+      filePribadi[id] = filePribadi[id] || new MemoryStore(KOLOM_PRIBADI);
+      return filePribadi[id];
+    },
+  });
+  const ctx = { store, pribadi, ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
   let n = 0;
   const kirim = async (text, extra = {}) => {
     const res = await handlePesan(ctx, {
@@ -20,12 +32,15 @@ function setup() {
     });
     return res.map((r) => r.text).join('\n');
   };
-  return { store, ctx, kirim };
+  return { store, ctx, kirim, filePribadi };
 }
 
 async function daftar(kirim) {
   assert.match(await kirim('#mulai'), /5 = Grup \*pengeluaran pribadi\*/);
-  assert.match(await kirim('5'), /grup pengeluaran pribadi/);
+  const r = await kirim('5');
+  assert.match(r, /grup pengeluaran pribadi/);
+  assert.match(r, /sambungkan file pribadi[\s\S]*bot-cps@contoh/);
+  assert.match(await kirim(`#sambung https://docs.google.com/spreadsheets/d/${ID_FILE}/edit#gid=0`), /File pribadi tersambung/);
 }
 
 test('format multi-baris yang disepakati: tag kategori, keterangan, nominal, metode', () => {
@@ -60,7 +75,7 @@ test('jatah 5 juta: lewat jatah jadi utang yang memotong bulan berikutnya, sisa 
 });
 
 test('alur grup: daftar, catat dengan foto, sisa jatah, koreksi reply, rekap', async () => {
-  const { store, kirim } = setup();
+  const { store, kirim, filePribadi } = setup();
   await daftar(kirim);
 
   const r1 = await kirim('#konsumsi\nMakan siang nasi padang\n25000\ncash', { adaFoto: true });
@@ -92,9 +107,10 @@ test('alur grup: daftar, catat dengan foto, sisa jatah, koreksi reply, rekap', a
   // Lewat jatah.
   assert.match(await kirim('#keinginan\nhp baru 6jt\ntransfer'), /Lewat jatah Rp 1.120.000[\s\S]*Desember 2026/);
 
-  // Data pribadi tidak masuk tab Transaksi usaha.
+  // Data pribadi hanya di file pribadi; PEMBUKUAN perusahaan tidak punya tab itu dan Transaksi tetap kosong.
   assert.equal((await store.all('Transaksi')).length, 0);
-  assert.equal((await store.all(TAB_PRIBADI)).length, 3);
+  assert.equal(store.data[TAB_PRIBADI], undefined);
+  assert.equal((await filePribadi[ID_FILE].all(TAB_PRIBADI)).length, 3);
 });
 
 test('foto tanpa nominal di caption: nominal dibaca dari struk', async () => {
@@ -105,4 +121,18 @@ test('foto tanpa nominal di caption: nominal dibaca dari struk', async () => {
   assert.match(r, /Kesehatan – Belanja \(dari foto struk\)/);
   assert.match(r, /Rp 18.500/);
   assert.match(r, /26 Nov 2026/);
+});
+
+test('sebelum file pribadi disambungkan, tidak ada yang dicatat di mana pun', async () => {
+  const { store, kirim, filePribadi } = setup();
+  await kirim('#mulai');
+  await kirim('5');
+  assert.match(await kirim('bensin 50rb'), /belum disambungkan[\s\S]*belum dicatat/);
+  assert.equal(await kirim('oke'), '');
+  // Link yang belum dibagikan ke bot ditolak, tetap belum tersambung.
+  assert.match(await kirim('#sambung https://docs.google.com/spreadsheets/d/1ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ/edit'), /belum bisa dibuka bot/);
+  assert.match(await kirim('bensin 50rb'), /belum disambungkan/);
+  assert.equal((await store.all('Transaksi')).length, 0);
+  assert.equal(Object.keys(filePribadi).length, 0);
+  assert.equal(idDariLink('1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'), '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789');
 });

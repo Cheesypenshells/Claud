@@ -174,9 +174,15 @@ sewa ruko 5jt
 
 ## 6b. Pengeluaran pribadi (contoh: grup "Pengeluaran George Valentino")
 
-Pembukuan pribadi yang **terpisah dari usaha**: hanya pengeluaran, tidak masuk rekap event/ruko/bulanan.
+Pembukuan pribadi yang **terpisah dari usaha**: hanya pengeluaran, file spreadsheet sendiri, tidak masuk rekap event/ruko/bulanan.
 
-**Membuat grup:** buat grup WhatsApp, masukkan nomor bot, lalu owner ketik `#mulai` dan balas **5** (atau `#daftar pribadi`).
+**Membuat grup:** buat grup WhatsApp, masukkan nomor bot (nomor yang sama dengan bot Cheesy Pen Shells), lalu owner ketik `#mulai` dan balas **5** (atau `#daftar pribadi`).
+
+**File pribadi (wajib, sekali saja):** data pribadi disimpan di **spreadsheet terpisah milik owner**, tidak di PEMBUKUAN perusahaan.
+1. Di Google Drive, buka folder data pribadi, buat spreadsheet kosong (misalnya *Pengeluaran George Valentino*).
+2. **Bagikan** file itu ke email bot (sama dengan email bot di PEMBUKUAN) sebagai **Editor**. Cukup file ini; folder lainnya tidak perlu dibagikan.
+3. Di grup pribadi kirim: `#sambung https://docs.google.com/spreadsheets/d/...`
+Bot membuat tab **Pengeluaran Pribadi** di file itu. Sebelum tersambung, bot **tidak mencatat apa pun**. `#file` menampilkan link file-nya. Sambungan disimpan di HP bot (`data-bot/file-pribadi.json`).
 
 **Jatah:** Rp 5.000.000 per bulan (tanggal 1 s/d akhir bulan). Kalau sebulan **lewat jatah**, kelebihannya jadi **utang** yang memotong jatah bulan berikutnya (contoh: November terpakai 5,3 jt → jatah Desember 4,7 jt). Sisa yang tidak terpakai **tidak** dibawa ke bulan depan. Angka jatah bisa diganti lewat `JATAH_PRIBADI` di `.env`.
 
@@ -206,7 +212,7 @@ Atau singkat, satu per baris: `bensin 50rb` · `obat batuk 35rb qris` · `trakti
 
 **Perintah:** `#rekap` (bulan ini) · `#rekap oktober` · `#rekap bulan lalu` · `#sisa` · `#batal GV0012` · `#kategori GV0012 kesehatan` · `#ubah GV0012 30rb`.
 **Koreksi cepat:** reply pesan bot "Tercatat" dengan `batal`, `harusnya 30rb`, atau angka kategori.
-Data ada di Google Sheets PEMBUKUAN → tab **Pengeluaran Pribadi**.
+Data ada di file pribadi → tab **Pengeluaran Pribadi** (tidak ada di PEMBUKUAN).
 
 ## 7. Google Sheets
 

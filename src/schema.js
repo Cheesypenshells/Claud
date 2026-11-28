@@ -468,6 +468,21 @@ export const KOLOM = {
       k('keterangan', 'Keterangan', 360),
     ],
   },
+  Grup: {
+    warna: '#5F6368',
+    kolom: [
+      k('group_id', 'ID Grup WA', 220, { sembunyi: true }),
+      k('nama_grup', 'Nama Grup WhatsApp', 220),
+      k('jenis', 'Jenis Grup', 120, { catatan: 'pengeluaran / event (tim) / ruko / gudang / pribadi' }),
+      k('kode_event', 'Kode Event', 110),
+      k('didaftarkan_oleh', 'Didaftarkan Oleh', 200),
+      k('tanggal', 'Tanggal Daftar', 140),
+    ],
+  },
+};
+
+// Tab di FILE PRIBADI (spreadsheet terpisah milik owner, bukan PEMBUKUAN perusahaan).
+export const KOLOM_PRIBADI = {
   // Grup pengeluaran pribadi (contoh: Pengeluaran George Valentino). Terpisah dari pembukuan usaha.
   'Pengeluaran Pribadi': {
     warna: '#8E24AA',
@@ -483,17 +498,6 @@ export const KOLOM = {
       k('status', 'Status', 85, { catatan: 'OK = dihitung, BATAL = tidak dihitung' }),
       k('dicatat', 'Waktu Dicatat', 140),
       k('group_id', 'ID Grup WA', 200, { sembunyi: true }),
-    ],
-  },
-  Grup: {
-    warna: '#5F6368',
-    kolom: [
-      k('group_id', 'ID Grup WA', 220, { sembunyi: true }),
-      k('nama_grup', 'Nama Grup WhatsApp', 220),
-      k('jenis', 'Jenis Grup', 120, { catatan: 'pengeluaran / event (tim) / ruko / gudang / pribadi' }),
-      k('kode_event', 'Kode Event', 110),
-      k('didaftarkan_oleh', 'Didaftarkan Oleh', 200),
-      k('tanggal', 'Tanggal Daftar', 140),
     ],
   },
 };

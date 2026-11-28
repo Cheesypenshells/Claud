@@ -2,14 +2,69 @@
 // Lebih sederhana dari grup pengeluaran event: hanya pengeluaran, 9 kategori pribadi,
 // dan jatah tetap per bulan (default Rp 5.000.000). Kalau sebulan lewat dari jatah,
 // kelebihannya menjadi utang yang memotong jatah bulan berikutnya.
-// Data disimpan di tab "Pengeluaran Pribadi", terpisah dari pembukuan usaha.
+// Data disimpan di FILE PRIBADI owner (spreadsheet terpisah di folder pribadinya), tidak pernah di PEMBUKUAN
+// perusahaan. Owner menyambungkan file itu lewat "#sambung <link spreadsheet>" di grup pribadi.
 
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { findMoney, parseMoney, rupiah, tanggalLokal, waktuLokal, namaBulan, bersihkan, BULAN } from './util.js';
 import { ambilTanggal } from './parsers.js';
 import { bacaGambar, nominalUtama, tanggalBukti } from './bukti.js';
 import { STATUS } from './schema.js';
 
 export const TAB_PRIBADI = 'Pengeluaran Pribadi';
+
+// File pribadi per grup: { groupId: spreadsheetId } disimpan di HP bot (data-bot/file-pribadi.json),
+// bukan di PEMBUKUAN, supaya tidak ada jejak data pribadi di file perusahaan.
+// buatStore(id) -> store untuk spreadsheet itu (SheetsStore dengan KOLOM_PRIBADI, atau MemoryStore saat tes).
+export function buatFilePribadi({ file = null, buatStore, idDefault = '', emailBot = '' }) {
+  let peta = {};
+  try {
+    if (file && existsSync(file)) peta = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    peta = {};
+  }
+  const cache = new Map();
+  const buka = async (id) => {
+    if (!cache.has(id)) {
+      const st = buatStore(id);
+      await st.init();
+      cache.set(id, st);
+    }
+    return cache.get(id);
+  };
+  return {
+    emailBot,
+    idUntuk: (groupId) => peta[groupId] || idDefault || '',
+    async store(groupId) {
+      const id = peta[groupId] || idDefault;
+      return id ? buka(id) : null;
+    },
+    async sambung(groupId, id) {
+      cache.delete(id);
+      await buka(id); // gagal (belum dibagikan ke bot) -> error, peta tidak diubah
+      peta[groupId] = id;
+      if (file) writeFileSync(file, JSON.stringify(peta, null, 2));
+    },
+  };
+}
+
+// ID spreadsheet dari link "https://docs.google.com/spreadsheets/d/<ID>/edit..." atau ID saja.
+export function idDariLink(teks) {
+  const t = String(teks || '');
+  return (t.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/) || t.match(/(?:^|\s)([a-zA-Z0-9_-]{30,})(?:\s|$)/) || [])[1] || '';
+}
+
+function caraSambung(emailBot) {
+  return [
+    '*Cara menyambungkan file pribadi:*',
+    '1. Buka Google Drive, masuk ke *folder data pribadi* kamu.',
+    '2. Buat spreadsheet baru (kosong), beri nama misalnya *Pengeluaran George Valentino*.',
+    `3. Klik *Bagikan*, masukkan email bot${emailBot ? `: *${emailBot}*` : ' (sama dengan email bot di PEMBUKUAN)'}, pilih *Editor*.`,
+    '4. Salin link spreadsheet itu, lalu kirim di grup ini:',
+    '   *#sambung https://docs.google.com/spreadsheets/d/...*',
+    '_Hanya file ini yang dibagikan ke bot, folder lainnya tetap pribadi._',
+  ].join('\n');
+}
 export const JATAH_DEFAULT = 5_000_000;
 
 // Urutan = nomor pilihan kategori (1-9). Aturan kata kunci diperiksa dari atas ke bawah.
@@ -373,18 +428,47 @@ export const BANTUAN_PRIBADI = `*Grup pengeluaran pribadi*
 • *#sisa* - sisa jatah bulan ini
 • Koreksi: reply pesan bot dengan *batal* / *harusnya 30rb* / angka kategori
 • *#batal GV0012* · *#kategori GV0012 kesehatan* · *#ubah GV0012 30rb*
-• Jatah Rp 5.000.000/bulan. Lewat jatah = utang, memotong jatah bulan depan.`;
+• Jatah Rp 5.000.000/bulan. Lewat jatah = utang, memotong jatah bulan depan.
+• *#sambung <link spreadsheet>* - sambungkan/ganti file pribadi (owner)
+• *#file* - lihat link file pribadi`;
 
-export function sambutanPribadi(ctx) {
+export function sambutanPribadi(ctx, groupId) {
+  const tersambung = Boolean(ctx.pribadi?.idUntuk(groupId));
   return `✅ Grup ini sekarang *grup pengeluaran pribadi*.
 Jatah: *${rupiah(jatahPerBulan(ctx))} per bulan* (mulai tanggal 1). Kalau lewat, kelebihannya jadi utang yang memotong jatah bulan depan.
+Data disimpan di *file pribadi terpisah*, tidak dicampur dengan pembukuan perusahaan.
 
-${BANTUAN_PRIBADI.split('\n').slice(1).join('\n')}`;
+${tersambung ? BANTUAN_PRIBADI.split('\n').slice(1).join('\n') : `⚠️ *Langkah terakhir: sambungkan file pribadi.* Sebelum tersambung, pengeluaran belum bisa dicatat.\n\n${caraSambung(ctx.pribadi?.emailBot)}`}`;
 }
 
 // Pintu masuk dari handlers.js untuk grup berjenis "pribadi".
-export async function tanganiPengeluaranPribadi(ctx, pesan, { cmd, teks }) {
+export async function tanganiPengeluaranPribadi(ctxUtama, pesan, { cmd, teks }) {
   const hariIni = tanggalLokal(pesan.waktu);
+  const isOwner = ctxUtama.ownerIds.has(pesan.senderId);
+  const fp = ctxUtama.pribadi;
+
+  if (cmd?.perintah === 'sambung') {
+    if (!isOwner) return balas('⚠️ Perintah ini khusus owner.');
+    if (!fp) return balas('⚠️ Bot belum tersambung ke Google Sheets, file pribadi belum bisa dipakai.');
+    const id = idDariLink(cmd.sisaBaris + ' ' + cmd.badan);
+    if (!id) return balas(caraSambung(fp.emailBot));
+    try {
+      await fp.sambung(pesan.groupId, id);
+    } catch {
+      return balas(`⚠️ File itu belum bisa dibuka bot. Pastikan sudah *dibagikan* ke email bot sebagai *Editor*, lalu kirim lagi *#sambung*.\n\n${caraSambung(fp.emailBot)}`);
+    }
+    return balas(`✅ *File pribadi tersambung.* Tab *${TAB_PRIBADI}* sudah dibuat di file itu.\nhttps://docs.google.com/spreadsheets/d/${id}\n\nSekarang kirim pengeluaran pertama, contoh:\n#konsumsi\nMakan siang nasi padang\n25000\ncash`);
+  }
+
+  const store = fp ? await fp.store(pesan.groupId).catch(() => 'gagal') : null;
+  if (store === 'gagal') return balas('⚠️ File pribadi tidak bisa dibuka (mungkin dihapus atau aksesnya dicabut). Pengeluaran *belum dicatat*. Sambungkan lagi dengan *#sambung <link>*.');
+  if (!store) {
+    // Tanpa file pribadi tidak ada yang dicatat: data pribadi tidak boleh masuk ke file perusahaan.
+    if (cmd || parseMoney(teks) || pesan.adaFoto) return balas(`⚠️ File pribadi belum disambungkan, jadi pengeluaran *belum dicatat*.\n\n${caraSambung(fp?.emailBot)}`);
+    return [];
+  }
+  const ctx = { ...ctxUtama, store };
+  if (cmd?.perintah === 'file') return balas(`📁 File pribadi: https://docs.google.com/spreadsheets/d/${fp.idUntuk(pesan.groupId)}`);
 
   if (cmd && !kategoriDariTag(cmd.perintah)) {
     const cari = async (id) => (await semuaBaris(ctx, pesan.groupId)).find((r) => r.id === String(id || '').toUpperCase());
