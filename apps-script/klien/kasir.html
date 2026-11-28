@@ -1,12 +1,12 @@
 <header><img src="__ASET__logo-putih.png" alt="Cheesy Pen Shells"><div class="merek"><b>KASIR ANTRIAN</b><small>Cheesy Pen Shells</small></div><span id="ev" class="kanan"></span></header>
 <main>
-<div id="masuk" class="kartu"><label for="pin">PIN kasir</label><input id="pin" type="password" inputmode="numeric"><br><br><button onclick="masuk()">Masuk</button><p id="salah" style="color:var(--merah)"></p></div>
+<div id="masuk" class="kartu"><label for="pin">PIN (kasir atau owner)</label><input id="pin" type="password" inputmode="numeric"><br><br><button onclick="masuk()">Masuk</button><p id="salah" style="color:var(--merah)"></p></div>
 <div id="isi" style="display:none">
 <div class="kartu">
 <label for="event">Event</label><select id="event" onchange="gantiEvent()"></select>
 <div id="sesiBox"></div>
 <p id="proses" class="redup"></p><p id="sinkron" class="redup" style="margin:0"></p>
-<button class="kecil abu" style="margin-top:10px" onclick="riwayat()">📊 Riwayat omzet</button> <button class="kecil abu" style="margin-top:10px" onclick="riwayatTrx()">📜 Riwayat transaksi</button>
+<span id="tombolOwner"></span>
 </div>
 <div class="kolom"><div><h3>⏳ Menunggu</h3><div id="k-MENUNGGU"></div></div><div><h3>🔥 Dibakar</h3><div id="k-DIBAKAR"></div></div><div><h3>✅ Siap / dipanggil</h3><div id="k-SIAP"></div></div></div>
 </div>
@@ -20,6 +20,7 @@ function ambil(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function simpan(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 function hapus(k) { try { localStorage.removeItem(k); } catch (e) { } }
 var PIN = KUNCI || ambil("cps_pin") || "";
+var PERAN = "kasir", PIN_OWNER = "";
 var data = [], sesi = null, saranKasir = {}, tandaSesi = "", events = [];
 if (EVLINK) simpan("cps_ev", EVLINK);
 
@@ -47,7 +48,10 @@ function kecilkan(file, cb) {
 function masuk() {
   var p = el("pin").value || PIN;
   google.script.run.withSuccessHandler(function (r) {
-    PIN = p; simpan("cps_pin", p);
+    PIN = p; PERAN = r.peran || "kasir";
+    // PIN owner TIDAK disimpan di perangkat: harus diketik lagi tiap kali halaman dibuka. PIN kasir (staf) boleh diingat.
+    if (PERAN === "owner") { PIN_OWNER = p; } else { simpan("cps_pin", p); }
+    gambarOwner();
     el("masuk").style.display = "none"; el("isi").style.display = "";
     events = r.events;
     r.events.forEach(function (e) { saranKasir[e.kode] = e.kasir || ""; });
@@ -59,7 +63,28 @@ function masuk() {
     muat(); setInterval(muat, 4000);
   }).withFailureHandler(function (e) { el("salah").textContent = e.message; hapus("cps_pin"); }).kasirMasuk(p);
 }
-function kode() { var k = el("event").value; simpan("cps_ev", k); el("ev").textContent = k; return k; }
+function kode() { var k = el("event").value; simpan("cps_ev", k); el("ev").textContent = k + (PERAN === "owner" ? " 👑" : ""); return k; }
+// ---- mode owner: riwayat omzet & riwayat transaksi hanya muncul setelah PIN owner diketik ----
+function gambarOwner() {
+  var t = el("tombolOwner"); if (!t) return;
+  t.innerHTML = PERAN === "owner"
+    ? "<button class=\"kecil abu\" style=\"margin-top:10px\" onclick=\"riwayat()\">📊 Riwayat omzet</button> <button class=\"kecil abu\" style=\"margin-top:10px\" onclick=\"riwayatTrx()\">📜 Riwayat transaksi</button> <button class=\"kecil merah\" style=\"margin-top:10px\" onclick=\"keluarOwner()\">🚪 Keluar mode owner</button>"
+    : "<button class=\"kecil abu\" style=\"margin-top:10px\" onclick=\"masukOwner()\">🔐 Masuk mode owner</button>";
+  el("ev").textContent = (el("event") && el("event").value ? el("event").value : "") + (PERAN === "owner" ? " 👑" : "");
+}
+function masukOwner() {
+  var p = prompt("Masukkan PIN owner:");
+  if (!p) return;
+  google.script.run.withSuccessHandler(function (r) {
+    if (r.peran !== "owner") { pesan("⚠️ Itu bukan PIN owner."); return; }
+    PIN_OWNER = p; PERAN = "owner"; gambarOwner(); pesan("👑 Mode owner aktif (PIN tidak disimpan di perangkat ini).");
+  }).withFailureHandler(function (e) { pesan("⚠️ " + e.message); }).kasirMasuk(p);
+}
+function keluarOwner() {
+  // Masuk lewat PIN owner di layar login: PIN kasir tidak diketahui, jadi muat ulang ke layar login.
+  if (PIN === PIN_OWNER) { PIN = ""; PIN_OWNER = ""; PERAN = "kasir"; hapus("cps_pin"); location.reload(); return; }
+  PIN_OWNER = ""; PERAN = "kasir"; gambarOwner(); pesan("Mode owner ditutup.");
+}
 function gantiEvent() { tandaSesi = ""; muat(); }
 function muat() { google.script.run.withSuccessHandler(tampil).daftarAntrian(PIN, kode()); }
 
@@ -157,7 +182,7 @@ var NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"], NAMA_BULAN = 
 function tglIndo(t) { var d = new Date(t + "T00:00:00"); return NAMA_HARI[d.getDay()] + " " + Number(t.slice(8, 10)) + " " + NAMA_BULAN[Number(t.slice(5, 7)) - 1]; }
 function riwayat() {
   el("modal").innerHTML = "<div class=modal><div class=kartu><p>Menghitung riwayat omzet...</p></div></div>";
-  google.script.run.withSuccessHandler(tampilRiwayat).withFailureHandler(function (e) { tutup(); pesan("⚠️ " + e.message); }).riwayatOmzet(PIN, kode());
+  google.script.run.withSuccessHandler(tampilRiwayat).withFailureHandler(function (e) { tutup(); pesan("⚠️ " + e.message); }).riwayatOmzet(PIN_OWNER, kode());
 }
 function tampilRiwayat(r) {
   var baris = r.hari.map(function (h) {
@@ -174,7 +199,7 @@ function tampilRiwayat(r) {
 var rwTrx = null;
 function riwayatTrx(tgl) {
   el("modal").innerHTML = "<div class=modal><div class=kartu><p>Memuat riwayat transaksi...</p></div></div>";
-  google.script.run.withSuccessHandler(tampilTrx).withFailureHandler(function (e) { tutup(); pesan("⚠️ " + e.message); }).riwayatTransaksi(PIN, tgl || "");
+  google.script.run.withSuccessHandler(tampilTrx).withFailureHandler(function (e) { tutup(); pesan("⚠️ " + e.message); }).riwayatTransaksi(PIN_OWNER, tgl || "");
 }
 function tampilTrx(r) {
   rwTrx = r;
@@ -198,7 +223,7 @@ function tampilTrx(r) {
 }
 function ubahTrx(i) {
   var o = rwTrx.transaksi[i]; if (!o) return;
-  el("modal").innerHTML = "<div class=modal onclick=\"if(event.target===this)tutup()\"><div class=kartu><h3>Ubah #" + o.nomor + " · " + tglIndo(o.tanggal) + "</h3><p class=redup>Hanya owner. PIN owner ditanyakan saat menyimpan.</p>" +
+  el("modal").innerHTML = "<div class=modal onclick=\"if(event.target===this)tutup()\"><div class=kartu><h3>Ubah #" + o.nomor + " · " + tglIndo(o.tanggal) + "</h3><p class=redup>Mode owner aktif: perubahan tercatat atas PIN owner.</p>" +
     "<label for=trxTotal>Total belanja (Rp)</label><input id=trxTotal inputmode=numeric value=\"" + (o.total || "") + "\">" +
     "<label for=trxMenu>Menu</label><input id=trxMenu value=\"" + aman(o.menu) + "\">" +
     "<br><br><button onclick=\"simpanTrx(" + i + ")\">💾 Simpan perubahan</button><br>" +
@@ -207,10 +232,8 @@ function ubahTrx(i) {
 }
 function kirimUbahTrx(i, perubahan) {
   var o = rwTrx.transaksi[i];
-  var p = prompt("PIN owner untuk mengubah transaksi #" + o.nomor + ":");
-  if (!p) return;
   google.script.run.withSuccessHandler(function () { riwayatTrx(rwTrx.tanggal); muat(); })
-    .withFailureHandler(function (e) { pesan("⚠️ " + e.message); }).ubahRiwayat(PIN, p, o.id, perubahan);
+    .withFailureHandler(function (e) { pesan("⚠️ " + e.message); }).ubahRiwayat(PIN, PIN_OWNER, o.id, perubahan);
 }
 function simpanTrx(i) {
   var o = rwTrx.transaksi[i];

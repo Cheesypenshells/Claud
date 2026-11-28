@@ -288,7 +288,7 @@ test('apps-script: riwayat omzet per hari (beberapa sesi sehari digabung), akumu
     ],
   };
   Object.assign(c, {
-    cekPin_: () => {}, tab_: (n) => ({ nama: n }), baca_: (t) => (tabel[t.nama] || []).map((r, i) => ({ ...r, _baris: i + 2 })),
+    cekPin_: () => {}, cekPinOwner_: () => {}, tab_: (n) => ({ nama: n }), baca_: (t) => (tabel[t.nama] || []).map((r, i) => ({ ...r, _baris: i + 2 })),
     omzetLaporanTim_: () => ({ '2026-11-14': 180000, '2026-11-15': 10460 }),
   });
   const r = JSON.parse(JSON.stringify(c.riwayatOmzet('1', 'SMR26-11')));
@@ -404,24 +404,41 @@ test('apps-script: riwayat transaksi (31 hari, hanya selesai/batal) dan ubah han
   const ubahan = [];
   Object.assign(c, {
     cekPin_: () => {}, tab_: () => ({}), baca_: () => tabel.map((r, i) => ({ ...r, _baris: i + 2 })), hariIni_: () => '2026-11-27',
-    pinPic_: () => '4816', atur_: () => '', prop_: () => '',
+    pinPic_: () => '5555', atur_: () => '', prop_: () => '',
     ubah_: (t, b, isi) => { ubahan.push(isi); Object.assign(tabel[b - 2], isi); },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
   });
-  const r = JSON.parse(JSON.stringify(c.riwayatTransaksi('1', '2026-11-20')));
+  c.pinKasir_ = () => '1234';
+  const r = JSON.parse(JSON.stringify(c.riwayatTransaksi('5555', '2026-11-20')));
   assert.equal(r.batas, '2026-10-27');                         // maksimal 31 hari ke belakang
   assert.deepEqual(r.tanggalTersedia.map((h) => [h.tanggal, h.jumlah, h.batal, h.omzet]), [['2026-11-25', 1, 0, 120000], ['2026-11-20', 1, 1, 100000]]); // A5 (2 bulan lalu) & A3 (belum selesai) tidak ikut
   assert.deepEqual(r.transaksi.map((o) => [o.nomor, o.status]), [[1, 'DIAMBIL'], [2, 'BATAL']]);
-  assert.equal(JSON.parse(JSON.stringify(c.riwayatTransaksi('1', '2020-01-01'))).tanggal, '2026-10-27'); // tanggal terlalu lama dibatasi
+  assert.equal(JSON.parse(JSON.stringify(c.riwayatTransaksi('5555', '2020-01-01'))).tanggal, '2026-10-27'); // tanggal terlalu lama dibatasi
+  // PIN kasir (staf) tidak boleh melihat riwayat; PIN owner boleh. Peran ditentukan dari PIN yang diketik.
+  assert.throws(() => c.riwayatTransaksi('1234', '2026-11-20'), /PIN owner salah/);
+  assert.throws(() => c.riwayatOmzet('1234', 'SMR26-11'), /PIN owner salah/);
   // ubah: PIN owner salah ditolak, benar diterima
-  assert.throws(() => c.ubahRiwayat('1', '0000', 'A1', { total: '110000' }), /PIN owner salah/);
+  assert.throws(() => c.ubahRiwayat('1234', '0000', 'A1', { total: '110000' }), /PIN owner salah/);
   assert.equal(ubahan.length, 0);
-  const ok = JSON.parse(JSON.stringify(c.ubahRiwayat('1', '4816', 'A1', { total: '110000', menu: 'Garlic' })));
+  const ok = JSON.parse(JSON.stringify(c.ubahRiwayat('1234', '5555', 'A1', { total: '110000', menu: 'Garlic' })));
   assert.equal(ok.total, 110000);
   assert.deepEqual(JSON.parse(JSON.stringify(ubahan[0])), { total: 110000, sumber_total: 'owner', menu: 'Garlic' });
-  c.ubahRiwayat('1', '4816', 'A2', { status: 'DIAMBIL' }); // pulihkan yang batal
+  c.ubahRiwayat('1234', '5555', 'A2', { status: 'DIAMBIL' }); // pulihkan yang batal
   assert.equal(tabel[1].status, 'DIAMBIL');
-  assert.throws(() => c.ubahRiwayat('1', '4816', 'A5', { total: '5000' }), /lebih dari 31 hari/);
-  assert.throws(() => c.ubahRiwayat('1', '4816', 'A1', { total: '12' }), /tidak masuk akal/);
-  assert.throws(() => c.ubahRiwayat('1', '4816', 'A1', { status: 'SIAP' }), /Tidak ada yang diubah/);
+  assert.throws(() => c.ubahRiwayat('1234', '5555', 'A5', { total: '5000' }), /lebih dari 31 hari/);
+  assert.throws(() => c.ubahRiwayat('1234', '5555', 'A1', { total: '12' }), /tidak masuk akal/);
+  assert.throws(() => c.ubahRiwayat('1234', '5555', 'A1', { status: 'SIAP' }), /Tidak ada yang diubah/);
+});
+
+test('apps-script: masuk dengan PIN kasir = peran kasir, PIN owner = peran owner, PIN lain ditolak', async () => {
+  const { readFileSync } = await import('node:fs');
+  const vm = await import('node:vm');
+  const c = {};
+  vm.createContext(c);
+  vm.runInContext(readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8'), c);
+  Object.assign(c, { pinKasir_: () => '1234', pinPic_: () => '5555', atur_: () => '', prop_: () => '', daftarEvent: () => [] });
+  assert.equal(c.kasirMasuk('1234').peran, 'kasir');
+  assert.equal(c.kasirMasuk('5555').peran, 'owner');
+  assert.throws(() => c.kasirMasuk('000000'), /PIN salah/);
+  assert.throws(() => c.kasirMasuk(''), /PIN salah/);
 });
