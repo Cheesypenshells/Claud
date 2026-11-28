@@ -669,3 +669,6 @@ Kalau penilaian harian belum ada sama sekali, owner bisa memberi **nilai bawaan*
 - Hanya owner dan PIC event yang bisa memutuskan; pesan karyawan biasa diabaikan. "Denda parkir 20rb" (tanpa orang/bagian) tetap dianggap pengeluaran biasa.
 - Denda masuk tab **Denda** (dipotong dari gaji pokok di `#gajian`); penurunan nilai masuk **Tindakan Komplain** (mengurangi skor KPI event → bonus).
 - **Rincian transparan:** `#denda daftar` (atau `#denda daftar Imam`) menampilkan semua potongan event beserta tanggal, tempat, bagian, alasan, dan yang memutuskan. Rincian yang sama ikut tampil di **`#gajian`** (tiap orang) dan di **rapor KPI**-nya (termasuk denda telat absen otomatis: tanggal dan menit telatnya).
+
+## Tab "Penjualan per Bulan"
+Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan per bulan (tanggal jualan; event yang melewati pergantian bulan dipecah). Tiap baris: kode, lokasi, IO, hari jualan, omzet kotor, rata-rata per hari, bagi hasil IO, dan omzet setelah bagi hasil. Ada baris **TOTAL** tiap bulan dan **TOTAL SEMUA**. Diperbarui otomatis oleh bot.

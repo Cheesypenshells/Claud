@@ -154,3 +154,18 @@ test('Pembukuan tahunan: per bulan, subtotal triwulan, total, dan event tertunda
   assert.equal(baris[16][5], 900);
   assert.match(baris[13][8], /MENUNGGU/);
 });
+
+test('Penjualan per bulan: semua event & lokasi, dipecah per bulan jualan, dengan total bulan dan total semua', async () => {
+  const { barisPenjualan } = await import('../src/pembukuan.js');
+  const ev = (kode, kota, mulai, selesai) => ({ kode, kota, io: 'IO', mulai, selesai, bagi_hasil_persen: 30 });
+  const hasil = [
+    { event: ev('A', 'Semarang', '2026-10-30', '2026-11-02'), hari: [{ tanggal: '2026-10-30', bersih: 100 }, { tanggal: '2026-10-31', bersih: 200 }, { tanggal: '2026-11-01', bersih: 300 }] },
+    { event: ev('B', 'Tegal', '2026-11-24', '2026-11-29'), hari: [{ tanggal: '2026-11-24', bersih: 1000 }, { tanggal: '2026-11-25', bersih: 3000 }] },
+  ];
+  const b = barisPenjualan(hasil);
+  assert.deepEqual(b.map((x) => [x[0], x[1]]), [['Oktober 2026', 'A'], ['TOTAL Oktober 2026', ''], ['November 2026', 'A'], ['November 2026', 'B'], ['TOTAL November 2026', ''], ['TOTAL SEMUA', '']]);
+  assert.deepEqual([b[0][5], b[0][6], b[0][7]], [2, 300, 150]);        // A di Oktober: 2 hari
+  assert.deepEqual([b[4][2], b[4][5], b[4][6]], ['2 event', 3, 4300]); // total November: A 1 hari + B 2 hari
+  assert.equal(b[5][6], 4600);
+  assert.equal(b[3][9], 2800);                                           // B setelah bagi hasil 30%
+});

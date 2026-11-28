@@ -141,6 +141,51 @@ export function barisTahun(hasil, data, tahun, tunda = []) {
   return baris;
 }
 
+
+// ---------- Penjualan per bulan (semua event & lokasi) ----------
+
+export const KOLOM_PENJUALAN = [
+  { label: 'Bulan', lebar: 130 }, { label: 'Kode Event', lebar: 110 }, { label: 'Lokasi', lebar: 120 }, { label: 'IO', lebar: 130 },
+  { label: 'Tanggal Event', lebar: 170 }, { label: 'Hari Jualan', lebar: 85, format: 'angka' },
+  { label: 'Omzet Kotor', lebar: 140, format: 'rupiah' }, { label: 'Rata-rata per Hari', lebar: 140, format: 'rupiah' },
+  { label: 'Bagi Hasil IO %', lebar: 100, format: 'persen' }, { label: 'Omzet Setelah Bagi Hasil IO', lebar: 170, format: 'rupiah' },
+];
+
+// Per bulan (tanggal jualan), tiap event yang berjualan di bulan itu; baris TOTAL tiap bulan dan total keseluruhan.
+export function barisPenjualan(hasil) {
+  const perBulan = new Map();
+  for (const r of hasil) {
+    const hariBulan = new Map();
+    for (const h of r.hari) {
+      const bulan = String(h.tanggal).slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(bulan)) continue;
+      const a = hariBulan.get(bulan) || { hari: 0, omzet: 0 };
+      a.hari += 1; a.omzet += h.bersih;
+      hariBulan.set(bulan, a);
+    }
+    for (const [bulan, a] of hariBulan) {
+      const potong = Number(r.event.bagi_hasil_persen) || 0;
+      const daftar = perBulan.get(bulan) || [];
+      daftar.push([namaBulan(bulan), r.event.kode, r.event.kota, r.event.io, rentangTanggal(r.event.mulai, r.event.selesai), a.hari, a.omzet,
+        a.hari ? Math.round(a.omzet / a.hari) : 0, potong, Math.round(a.omzet * (1 - potong / 100))]);
+      perBulan.set(bulan, daftar);
+    }
+  }
+  const baris = [];
+  let totalOmzet = 0; let totalHari = 0; let totalSetelah = 0;
+  for (const bulan of [...perBulan.keys()].sort()) {
+    const daftar = perBulan.get(bulan);
+    baris.push(...daftar);
+    const hari = daftar.reduce((t, x) => t + x[5], 0);
+    const omzet = daftar.reduce((t, x) => t + x[6], 0);
+    const setelah = daftar.reduce((t, x) => t + x[9], 0);
+    baris.push([`TOTAL ${namaBulan(bulan)}`, '', `${daftar.length} event`, '', '', hari, omzet, hari ? Math.round(omzet / hari) : 0, '', setelah]);
+    totalOmzet += omzet; totalHari += hari; totalSetelah += setelah;
+  }
+  if (baris.length) baris.push(['TOTAL SEMUA', '', '', '', '', totalHari, totalOmzet, totalHari ? Math.round(totalOmzet / totalHari) : 0, '', totalSetelah]);
+  return baris;
+}
+
 // ---------- Gaji per Event ----------
 
 export const KOLOM_GAJI = [
@@ -389,13 +434,15 @@ export async function perbaruiPembukuan(store) {
   const tahun = String(atur.tahun_pembukuan || new Date().getFullYear());
   const tunda = String(atur.tunda_pembukuan || '').split(/[,\s]+/).filter(Boolean);
   const barisThn = barisTahun(hasil, data, tahun, tunda);
-  const isiPembukuan = JSON.stringify({ rekap, gaji: hasil.flatMap(barisGaji), uang: hasil.flatMap(barisPenggantian), thn: barisThn });
+  const barisJual = barisPenjualan(hasil);
+  const isiPembukuan = JSON.stringify({ rekap, gaji: hasil.flatMap(barisGaji), uang: hasil.flatMap(barisPenggantian), thn: barisThn, jual: barisJual });
   if (terakhirDitulis.get('PEMBUKUAN') !== isiPembukuan) {
     await store.tulisTabel(store.spreadsheetId, 'Rekap Event', {
       kolom: KOLOM_REKAP, baris: rekap.length ? [...rekap, barisTotal(rekap)] : [], warna: '#E8710A', index: 0, barisTotal: rekap.length > 0,
     });
     await store.tulisTabel(store.spreadsheetId, 'Gaji per Event', { kolom: KOLOM_GAJI, baris: hasil.flatMap(barisGaji), warna: '#8E24AA', index: 1 });
     await store.tulisTabel(store.spreadsheetId, 'Penggantian Uang', { kolom: KOLOM_PENGGANTIAN, baris: hasil.flatMap(barisPenggantian), warna: '#5F6368', index: 2 });
+    await store.tulisTabel(store.spreadsheetId, 'Penjualan per Bulan', { kolom: KOLOM_PENJUALAN, baris: barisJual, warna: '#1A73E8', index: 4, barisTotal: barisJual.length > 0 });
     await store.tulisTabel(store.spreadsheetId, `Pembukuan ${tahun}`, { kolom: KOLOM_TAHUN, baris: barisThn, warna: '#188038', index: 3, barisTotal: true });
     terakhirDitulis.set('PEMBUKUAN', isiPembukuan);
   }
