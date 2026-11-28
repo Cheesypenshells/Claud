@@ -80,7 +80,8 @@ async function main() {
       const balasan = await handlePesan(ctx, pesan);
       // Balasan bisa juga untuk grup lain (contoh: nilai bahan baku dikirim ke grup pengeluaran).
       for (const b of balasan) {
-        if (b.nomor) await wa.kirimPribadi(b.nomor, b.text); // chat pribadi (contoh: PIC menilai jobdesk)
+        if (b.dokumen) await wa.kirimDokumen(b.nomor || pesan.groupId, b.dokumen.buffer, b.dokumen.namaFile, b.text); // file (slip gaji Excel)
+        else if (b.nomor) await wa.kirimPribadi(b.nomor, b.text); // chat pribadi (contoh: PIC menilai jobdesk)
         else if (b.groupId && b.groupId !== pesan.groupId) await wa.kirim(b.groupId, b.text);
         else await balasKe(b.text);
       }
@@ -118,7 +119,7 @@ async function main() {
     // Pengingat ke owner (chat pribadi): pagi & malam hari terakhir event, dicek dari data.
     for (const p of await tugasPengingatOwner(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Slip gaji bulanan tiap tanggal 3 jam 08.00 (ke karyawan; owner mendapat laporan terkirim).
-    for (const p of await tugasSlipGaji(ctx)) await wa.kirimPribadi(p.nomor, p.text);
+    for (const p of await tugasSlipGaji(ctx)) { if (p.dokumen) await wa.kirimDokumen(p.nomor, p.dokumen.buffer, p.dokumen.namaFile, p.text); else await wa.kirimPribadi(p.nomor, p.text); }
     // Komplain pelanggan dari QR booth -> WhatsApp owner.
     for (const p of await tugasKomplain(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Ringkasan tutup kasir antrian -> WhatsApp owner.

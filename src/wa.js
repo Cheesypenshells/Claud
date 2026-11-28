@@ -73,6 +73,16 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
     }
   };
 
+  // Kirim file (mis. slip gaji .xlsx) ke nomor/JID.
+  const kirimDokumen = async (tujuan, buffer, namaFile, caption = '') => {
+    const jid = String(tujuan).includes('@') ? tujuan : `${String(tujuan).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`;
+    try {
+      await sock.sendMessage(jid, { document: buffer, fileName: namaFile, mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', caption });
+    } catch (err) {
+      console.error(`[WA] Gagal kirim file ke ${jid}:`, err.message);
+    }
+  };
+
   const sambung = () => {
     // Kode pairing kedaluwarsa dalam beberapa menit; minta kode baru setiap kali menyambung ulang.
     sudahMintaKode = false;
@@ -184,5 +194,5 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
       return { nomor: angkaId(jid), tersembunyi: !String(jid).endsWith('@s.whatsapp.net'), lid: angkaId(p.lid || (String(p.id).endsWith('@lid') ? p.id : '')), admin: Boolean(p.admin) };
     }).filter((a) => a.nomor && !saya.has(a.nomor) && !saya.has(a.lid));
   };
-  return { tersambung: () => tersambungWA, anggotaGrup, kirim: (groupId, text) => kirim(groupId, text), kirimPribadi: (nomor, text) => kirim(`${String(nomor).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`, text) };
+  return { kirimDokumen, tersambung: () => tersambungWA, anggotaGrup, kirim: (groupId, text) => kirim(groupId, text), kirimPribadi: (nomor, text) => kirim(`${String(nomor).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`, text) };
 }

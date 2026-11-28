@@ -28,12 +28,14 @@ test('slip gaji tanggal 3 jam 08.00: semua slip ke OWNER saja (tidak ke karyawan
   assert.equal((await tugasSlipGaji(ctx, waktu('2026-12-03', '07:30'))).length, 0);
   const k = await tugasSlipGaji(ctx, waktu('2026-12-03', '08:05'));
   assert.ok(k.every((x) => x.nomor === OWNER)); // tidak pernah ke karyawan
-  assert.equal(k.length, 4);                    // 1 pengantar + 3 slip (Veri, Adit, Bima)
+  assert.equal(k.length, 4);                    // 1 pengantar + 3 file Excel (Veri, Adit, Bima)
   assert.match(k[0].text, /Bot tidak mengirim ke karyawan/);
-  const veri = k.find((x) => /Kepada: \*Veri\*/.test(x.text));
-  assert.match(veri.text, /SLIP GAJI NOVEMBER 2026.*Dibayar: 3 Desember 2026.*TGL26-11.*TOTAL DITERIMA.*PENILAIAN KPI/s);
-  const adit = k.find((x) => /Kepada: \*Adit\*/.test(x.text));
-  assert.match(adit.text, /Potongan: −Rp 125.000.*Telat absen.*telat 20 menit.*Denda owner\/PIC.*oyster gosong.*oleh George/s);
+  const veri = k.find((x) => /Veri/.test(x.dokumen?.namaFile || ''));
+  assert.match(veri.dokumen.namaFile, /Slip Gaji Veri November 2026\.xlsx/);
+  assert.match(veri.text, /Slip gaji November 2026 — \*Veri\*.*Total diterima/s);
+  assert.equal(veri.dokumen.buffer.subarray(0, 2).toString(), 'PK'); // berkas zip/xlsx valid
+  const adit = k.find((x) => /Adit/.test(x.dokumen?.namaFile || ''));
+  assert.match(adit.text, /potongan Rp 125.000/);
   assert.equal((await tugasSlipGaji(ctx, waktu('2026-12-03', '12:00'))).length, 0);
   await store.append('Pengaturan', { kunci: 'slip_gaji_otomatis', nilai: 'tidak' });
   assert.equal((await tugasSlipGaji({ ...ctx, sesi: buatSesi(null) }, waktu('2026-12-03', '08:05'))).length, 0);
@@ -45,7 +47,8 @@ test('#slip: owner melihat semua atau satu orang, satu pesan per orang; tidak ad
   assert.match((await dm('6281234567890', '#slip'))[0].text, /hanya untuk owner/);
   const satu = await dm(OWNER, '#slip Veri 2026-11');
   assert.equal(satu.length, 1);
-  assert.match(satu[0].text, /Kepada: \*Veri\*/);
+  assert.match(satu[0].text, /Slip gaji November 2026 — \*Veri\*/);
+  assert.match(satu[0].dokumen.namaFile, /Veri/);
   const semua = await dm(OWNER, '#slip');
   assert.equal(semua.length, 3);
   const kirim = await dm(OWNER, '#slip kirim');
