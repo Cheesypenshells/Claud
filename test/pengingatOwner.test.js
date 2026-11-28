@@ -51,15 +51,3 @@ test('pengingat owner: yang sudah beres tampil ✅; malam jam 22.30 menanyakan s
   await store.append('Bahan Event', { kode_event: 'TGL26-11', bahan: 'Mozzarella', gerak: 'Kembali', jumlah: 10, status: 'OK' });
   assert.equal((await tugasPengingatOwner(ctx, waktu('2026-11-29', '23:10'))).length, 0); // sekali per malam
 });
-
-test('pengingat gajian bulanan: tanggal 1 jam 9 rincian gaji bulan lalu ke owner, sekali', async () => {
-  const { store, ctx } = await siapkan();
-  await store.append('Omzet', { kode_event: 'TGL26-11', tanggal: '2026-11-24', omzet: 2525000, status: 'OK' });
-  await store.updateWhere('Event', (e) => e.kode === 'TGL26-11', { bagi_hasil_persen: 30 });
-  assert.equal((await tugasPengingatOwner(ctx, waktu('2026-12-01', '08:30'))).length, 0);
-  const r = await tugasPengingatOwner(ctx, waktu('2026-12-01', '09:10'));
-  assert.equal(r.length, 1);
-  assert.match(r[0].text, /Gaji bulan lalu sudah bisa dihitung.*Gaji bulanan November 2026.*dibayar tanggal 3 Desember 2026/s);
-  assert.equal((await tugasPengingatOwner(ctx, waktu('2026-12-01', '12:00'))).length, 0);
-  assert.match((await tugasPengingatOwner(ctx, waktu('2026-12-03', '08:05')))[0].text, /Hari ini gajian/);
-});

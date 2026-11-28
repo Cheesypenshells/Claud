@@ -17,6 +17,7 @@ import { tugasLoadingOut } from './loadingOut.js';
 import { tugasArsip } from './arsip.js';
 import { catatDenyut } from './denyut.js';
 import { tugasPengingatOwner } from './pengingatOwner.js';
+import { tugasSlipGaji } from './slipGaji.js';
 import { tugasAbsensi } from './absensi.js';
 import { tugasLaporan } from './laporanFoto.js';
 import { tugasRekening } from './rekening.js';
@@ -116,6 +117,8 @@ async function main() {
     for (const p of await tugasLoadingOut(ctx)) { if (p.nomor) await wa.kirimPribadi(p.nomor, p.text); else await wa.kirim(p.groupId, p.text); }
     // Pengingat ke owner (chat pribadi): pagi & malam hari terakhir event, dicek dari data.
     for (const p of await tugasPengingatOwner(ctx)) await wa.kirimPribadi(p.nomor, p.text);
+    // Slip gaji bulanan tiap tanggal 3 jam 08.00 (ke karyawan; owner mendapat laporan terkirim).
+    for (const p of await tugasSlipGaji(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Komplain pelanggan dari QR booth -> WhatsApp owner.
     for (const p of await tugasKomplain(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Ringkasan tutup kasir antrian -> WhatsApp owner.

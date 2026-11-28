@@ -684,4 +684,9 @@ Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan pe
 ## Bulan penggajian & jadwal gajian
 - **Event masuk ke bulan dengan hari terbanyak.** Contoh: event 25 Nov–10 Des = 6 hari November + 10 hari Desember → **dihitung di Desember**; event 20 Nov–2 Des → November. Kalau seri, bulan mulai event. Berlaku untuk gaji pokok/gaji bulanan, bonus bulanan, dan KPI bulanan.
 - Dalam satu bulan semua event dijumlah (3 event = 3-3-nya). Contoh November: Semarang 14–22 (9 hari) + Tegal 24–30 (7 hari) = 16 hari × Rp 100.000 = Rp 1.600.000; selisih ke gaji pokok **Rp 900.000 ditanggung perusahaan**.
-- **Gajian tanggal 3** bulan berikutnya. Bot mengirim rincian gaji bulan lalu ke owner tanggal 1 jam 09.00 dan mengingatkan tanggal 3 jam 08.00 (`#gajibulan`).
+- **Gajian tanggal 3** bulan berikutnya. Bot **tidak** mengingatkan owner soal gajian: tabel Gaji Bulanan dan `#gajibulan` hanya patokan owner untuk melihat seberapa besar gaji pokok memakan uang bulan itu (lihat ringkasan "worth it" di bawahnya).
+
+## Slip gaji bulanan (seperti invoice) tiap tanggal 3
+- **Tanggal 3 jam 08.00** bot mengirim **slip gaji** ke chat pribadi tiap karyawan tetap (yang nomornya dikenal), lalu laporan terkirim ke owner. Isinya: event & hari kerja × upah harian, gaji pokok, **potongan beserta tanggal/tempat/alasan/yang memutuskan**, semua bonus (bulanan/surplus, event, kerajinan, kinerja bagus) dengan catatan, **total diterima**, rekening, dan **penilaian KPI** (skor bulan, peringkat, rincian per event: absen, kinerja, sikap, pengembangan, laporan terlewat, nilai turun).
+- Owner bisa lihat kapan saja: `#slip` (semua), `#slip Veri`, `#slip Veri 2026-11`; kirim sekarang ke semua: `#slip kirim`. Mematikan kiriman otomatis: Pengaturan `slip_gaji_otomatis` = `tidak`.
+- `#gajibulan` hanya **patokan owner** (bukan pengingat gajian): total gaji karyawan tetap bulan itu, berapa yang ditanggung perusahaan, dan persen terhadap omzet event bulan itu.

@@ -64,7 +64,7 @@ export function bonusBulananPerBulan(baris) {
   return hasil;
 }
 
-export function teksGajiBulan(baris, bulan) {
+export function teksGajiBulan(baris, bulan, { omzet = null } = {}) {
   const daftar = baris.filter((b) => b.bulan === bulan);
   if (!daftar.length) return `Belum ada data gaji bulan ${namaBulan(bulan)}.`;
   const [th, bl] = bulan.split('-').map(Number);
@@ -84,6 +84,13 @@ export function teksGajiBulan(baris, bulan) {
   garis.push(`*Total semua: ${rupiah(daftar.reduce((t, b) => t + b.total, 0))}*`);
   const minus = daftar.reduce((t, b) => t + b.defisit, 0);
   if (minus) garis.push(`🔴 Ditanggung perusahaan (event sedikit): ${rupiah(minus)}`);
+  // Ringkasan untuk owner: seberapa besar gaji bulan ini memakan uang ("worth it").
+  const jml = (f) => daftar.reduce((t, b) => t + f(b), 0);
+  garis.push('', '*Ringkasan bulan ini (patokan owner)*',
+    `• Gaji pokok dibayar: ${rupiah(jml((b) => b.pokokDibayar))} · surplus (bonus bulanan): ${rupiah(jml((b) => b.surplus))}`,
+    `• Bonus event: ${rupiah(jml((b) => b.bonusEvent))} · kerajinan: ${rupiah(jml((b) => b.kerajinan))} · kinerja bagus: ${rupiah(jml((b) => b.reward))}`,
+    `• *Total gaji karyawan tetap: ${rupiah(jml((b) => b.total))}* (${daftar.length} orang)`);
+  if (omzet) garis.push(`• Omzet event bulan ini: ${rupiah(omzet)} → gaji tetap = ${(Math.round((jml((b) => b.total) / omzet) * 1000) / 10).toString().replace('.', ',')}% dari omzet`);
   return garis.join('\n');
 }
 
@@ -99,5 +106,6 @@ export async function perintahGajiBulan(ctx, pesan, argumen, { isOwner }) {
   const baris = gajiBulanan(hasil, await bahanKpi(ctx.store), data.atur);
   if (!baris.length) return [{ text: 'Belum ada data gaji bulanan.' }];
   const bulan = argumen.find((a) => /^\d{4}-\d{2}$/.test(a)) || [...new Set(baris.map((b) => b.bulan))].sort().pop();
-  return [{ text: `${teksGajiBulan(baris, bulan)}\n\n${baris.filter((b) => b.bulan === bulan).map((b) => `• ${b.nama}: ${b.catatan.join(' | ')}`).join('\n')}` }];
+  const omzet = hasil.filter((r) => bulanDominan(r.event.mulai, r.event.selesai) === bulan).reduce((t, r) => t + (r.omzetBersih || 0), 0);
+  return [{ text: `${teksGajiBulan(baris, bulan, { omzet })}\n\n${baris.filter((b) => b.bulan === bulan).map((b) => `• ${b.nama}: ${b.catatan.join(' | ')}`).join('\n')}` }];
 }
