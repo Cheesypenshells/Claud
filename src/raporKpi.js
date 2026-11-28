@@ -45,18 +45,12 @@ export function teksRapor(s, ev, { sementara = false } = {}) {
     baris.push(`🏁 *Skor: ${f(s.total)} / 100* → klaim bonus ${f(s.total)}% dari bonus maksimal`);
   }
   const o = s.otomatis || {};
-  baris.push('', `👤 *Individu* (${f(s.individu)}/60)`);
+  baris.push('', `👤 *Penilaian individu* (${f(s.individu)}/100)`);
   baris.push(`${lampu(s.absen, BOBOT.absen)} Absen ${f(s.absen)}/${BOBOT.absen}${o.absen ? ` – hadir ${o.absen.hadir} hari${o.absen.telat ? `, telat ${o.absen.telat}×` : ''}${o.absen.tidakHadir ? `, tidak hadir tanpa izin ${o.absen.tidakHadir}×` : ''}` : ''}`);
   const bintang = o.bintang && !o.bintang.kurang ? `, ⭐ pelanggan ${f(o.bintang.rata)} dari ${o.bintang.jumlah} penilaian` : '';
   baris.push(`${lampu(s.kinerja, BOBOT.kinerja)} Kinerja ${f(s.kinerja)}/${BOBOT.kinerja}${o.harian ? ` – nilai harian PIC rata-rata ${f(o.harian.rata)} (${o.harian.jumlah} hari)` : ''}${bintang}`);
   baris.push(`${lampu(s.attitude, BOBOT.attitude)} Sikap kerja ${f(s.attitude)}/${BOBOT.attitude}`);
   baris.push(`${lampu(s.karir, BOBOT.karir)} Pengembangan ${f(s.karir)}/${BOBOT.karir}`);
-  baris.push('', `👥 *Kelompok* (${f(s.kelompok)}/40, sama untuk seluruh tim)`);
-  baris.push(`${lampu(s.omzet, BOBOT.omzet)} Omzet vs target ${f(s.omzet)}/${BOBOT.omzet}`);
-  baris.push(`${lampu(s.stok, BOBOT.stok)} Ketepatan stok ${f(s.stok)}/${BOBOT.stok}${s.selisihStok ? ` (${s.selisihStok} selisih saat sidak)` : ''}`);
-  baris.push(`${lampu(s.komplain, BOBOT.komplain)} Kebersihan & komplain ${f(s.komplain)}/${BOBOT.komplain}${s.jumlahKomplain ? ` (${s.jumlahKomplain} komplain)` : ''}`);
-  baris.push(`${lampu(s.tim, BOBOT.tim)} Kinerja tim ${f(s.tim)}/${BOBOT.tim}`);
-  if (s.lambatMinus) baris.push(`🔻 Kecepatan layanan −${s.lambatMinus}: ${tglTeks(s.hariLambat.join(', '))} (target di bawah ${ATURAN_OTOMATIS.targetTungguMenit} menit)`);
   if (s.laporanMinus) baris.push('', `🔻 Laporan terlewat −${s.laporanMinus}: ${tglTeks(s.laporanTerlewat.join(', '))}`);
 
   // Dua hal yang paling bisa ditingkatkan (rasio terendah, individu lebih dulu).
@@ -102,9 +96,7 @@ export function teksRingkasRapor(d, hariIni) {
     `📊 *Rapor KPI ${ev.kode}* (${ev.kota}, ${tgl(ev.mulai)}–${tgl(ev.selesai || ev.mulai)})${berjalan(ev, hariIni) ? ' _(sementara, event masih berjalan)_' : ''}`,
     `Penilaian harian PIC terisi: ${hariHarian} hari`,
     '',
-    ...urut.map((s, i) => `${s.total === null ? '–' : `${i + 1}.`} *${s.nama}* (${s.peran}): ${s.total === null ? '_belum dinilai_' : `*${f(s.total)}*`} · individu ${f(s.individu)}/60${s.laporanMinus ? ` · laporan −${s.laporanMinus}` : ''}`),
-    '',
-    `Kelompok (sama untuk semua): ${f(skor[0]?.kelompok)}/40`,
+    ...urut.map((s, i) => `${s.total === null ? '–' : `${i + 1}.`} *${s.nama}* (${s.peran}): ${s.total === null ? '_belum dinilai_' : `*${f(s.total)}*`} · individu ${f(s.individu)}/100${s.laporanMinus ? ` · laporan −${s.laporanMinus}` : ''}`),
   ];
   const tanpaNilai = skor.filter((s) => s.total === null).map((s) => s.nama);
   if (tanpaNilai.length) baris.push(`⚠️ Belum ada nilai: ${tanpaNilai.join(', ')} (jawab penilaian harian dari bot, atau *#nilai ${ev.kode}*).`);

@@ -45,7 +45,7 @@ test('poin dari nilai 1-5 atau persen; bacaan 4 angka', () => {
   assert.equal(bacaNilai('5 4'), null);
 });
 
-test('#nilai: sesi tanya satu per satu, lalu kinerja tim; skor = individu + kelompok', async () => {
+test('#nilai: sesi tanya satu per satu, lalu kinerja tim; skor = 100% individu', async () => {
   const { store, kirim } = setup();
   await kirim(OWNER, BLOK);
   await kirim(OWNER, '#omzet 2 nov 50jt');
@@ -55,14 +55,14 @@ test('#nilai: sesi tanya satu per satu, lalu kinerja tim; skor = individu + kelo
   assert.match(await kirim(OWNER, '4 4 4 4 rajin tapi sering telat'), /\(3\/3\).*\*Joko\*/s);
   assert.match(await kirim(OWNER, 'lewati'), /kinerja tim JMB26-11/);
   const akhir = await kirim(OWNER, '4');
-  // Andi: individu 60; kelompok = omzet 50/100*15=7.5 + stok 10 + komplain 10 + tim 4/5*5=4 = 31.5 -> 91.5
-  assert.match(akhir, /Andi: individu 60\/60 \+ kelompok 31,5\/40 = \*91,5\*/);
-  assert.match(akhir, /Rudi: individu 48\/60/);
-  assert.match(akhir, /Joko: individu -\/60/);
+  // 100% individu: Andi 5 5 5 5 = 100 (tanpa penilaian kelompok)
+  assert.match(akhir, /Andi: individu 100\/100 = \*100\*/);
+  assert.match(akhir, /Rudi: individu 80\/100/);
+  assert.match(akhir, /Joko: individu -\/100/);
   const n = await store.all('Nilai KPI');
   assert.equal(n.find((x) => x.nama === 'Rudi').catatan, 'rajin tapi sering telat');
   // ubah satu nilai langsung
-  assert.match(await kirim(OWNER, '#nilai Joko 3 3 3 3'), /Nilai Joko \(JMB26-11\): individu \*36\/60\*, total 67,5/);
+  assert.match(await kirim(OWNER, '#nilai Joko 3 3 3 3'), /Nilai Joko \(JMB26-11\): individu \*60\/100\*, total 60/);
 });
 
 test('#poin plus/minus, #kpi owner saja, skor bulan dibatasi 100', async () => {
@@ -76,10 +76,10 @@ test('#poin plus/minus, #kpi owner saja, skor bulan dibatasi 100', async () => {
   assert.match(await kirim(PIC, '#poin Andi +5 rajin'), /hanya bisa dicatat owner/);
   assert.match(await kirim(PIC, '#kpi'), /bersifat pribadi/);
   const kpi = await kirim(OWNER, '#kpi');
-  assert.match(kpi, /KPI November 2026.*1\. Andi \(Tetap\): \*95\*/s);
-  assert.match(await kirim(OWNER, '#kpi Andi'), /komponen 85 \+ plus 20 − minus 10/);
+  assert.match(kpi, /KPI November 2026.*1\. Andi \(Tetap\): \*100\*/s);
+  assert.match(await kirim(OWNER, '#kpi Andi'), /komponen 100 \+ plus 20 − minus 10/);
   assert.match(await kirim(OWNER, '#poinbatal K0002'), /dibatalkan/);
-  assert.match(await kirim(OWNER, '#kpi Andi'), /Skor akhir: \*75\/100\*/);
+  assert.match(await kirim(OWNER, '#kpi Andi'), /Skor akhir: \*90\/100\*/);
   assert.equal((await store.all('Poin KPI')).length, 2);
 });
 
@@ -108,12 +108,12 @@ test('tabel file KPI KARYAWAN', async () => {
   const t = tabelKpi(hasil, { nilai: await store.all('Nilai KPI'), poin: await store.all('Poin KPI') });
   assert.deepEqual(t.map((x) => x.tab), ['Peringkat & Bonus', 'Nilai per Event', 'Riwayat Poin', 'Cara Hitung']);
   const andi = t[1].baris.find((b) => b[3] === 'Andi');
-  assert.equal(andi[10], 60);
-  assert.match(andi[18], /Kinerja tim belum dinilai/); // kolom Laporan Terlewat ada sebelum TOTAL
+  assert.equal(andi[10], 100);
+  assert.match(andi[13], /Dinilai/); // kolom Laporan Terlewat dan TOTAL ada sebelum Status
   assert.ok(skorEvent(hasil[0], {}).length === 3 && rekapBulanKPI(hasil, {}).length === 3);
 });
 
-test('komplain dari QR booth: diteruskan ke owner sekali, mengurangi KPI kelompok (BATAL tidak dihitung)', async () => {
+test('komplain dari QR booth: diteruskan ke owner sekali, dicatat sebagai informasi (BATAL tidak dihitung)', async () => {
   const { MemoryStore } = await import('../src/store/memory.js');
   const { tugasKomplain, komplainAktif } = await import('../src/komplain.js');
   const store = new MemoryStore();
@@ -151,19 +151,19 @@ test('KPI otomatis: absen (−2 telat, −6 tidak hadir tanpa izin), bintang kas
   const laporan = [lap('booth', 'Tiara', '2026-11-13'), lap('pulang', 'Tiara', '2026-11-14'), lap('pulang', 'Bima', '2026-11-14'), lap('pulang', 'Bima', '2026-11-16')];
   const nilai = [{ kode_event: 'SMR', nama: 'Tiara', absen: 1, kinerja: 1, attitude: 5, karir: 5 }];
   const s = Object.fromEntries(skorEvent(r, { nilai, absensi, izin, antrian, laporan, jobdesk, hariIni: '2026-11-17' }).map((x) => [x.nama, x]));
-  assert.equal(s.Tiara.absen, 10);              // telat 1× (tgl 16 izin: tidak dipotong)
-  assert.equal(s.Bima.absen, 6);               // tidak hadir tgl 15 tanpa izin
-  assert.equal(s.Joko.absen, 10);              // DW: hanya telat yang dihitung
-  assert.equal(s.Tiara.kinerja, 23.04);        // ⭐ 4,8 / 5 × 24 (angka PIC 1 tidak dipakai)
+  assert.equal(s.Tiara.absen, 18);              // telat 1× (tgl 16 izin: tidak dipotong)
+  assert.equal(s.Bima.absen, 14);              // tidak hadir tgl 15 tanpa izin
+  assert.equal(s.Joko.absen, 18);             // DW: hanya telat yang dihitung
+  assert.equal(s.Tiara.kinerja, 38.4);          // ⭐ 4,8 / 5 × 40 (angka PIC 1 tidak dipakai)
   assert.equal(s.Bima.kinerja, null);          // baru 2 penilaian
   assert.deepEqual(s.Tiara.laporanTerlewat, ['#pulang 11-15']);
   assert.deepEqual(s.Bima.laporanTerlewat, ['#gudang']);
   assert.equal(s.Joko.laporanMinus, 6);
-  assert.equal(s.Tiara.total, 90.04);          // 10 + 23,04 + 12 + 12 + kelompok 35 − 2
-  assert.match(teksOtomatis(s.Tiara), /absen otomatis 10\/12.*telat 1×.*⭐ 4,8 dari 5 penilaian → kinerja 23.04\/24.*laporan terlewat #pulang 11-15 \(−2\)/);
+  assert.equal(s.Tiara.total, 94.4);           // 18 + 38,4 + 20 + 20 − 2 (100% individu)
+  assert.match(teksOtomatis(s.Tiara), /absen otomatis 18\/20.*telat 1×.*⭐ 4,8 dari 5 penilaian → kinerja 38.4\/40.*laporan terlewat #pulang 11-15 \(−2\)/);
   // event tanpa data absensi: absen tetap dari nilai PIC
   const lama = skorEvent(r, { nilai, hariIni: '2026-11-17' }).find((x) => x.nama === 'Tiara');
-  assert.equal(lama.absen, 2.4);
+  assert.equal(lama.absen, 4);
 });
 
 test('tugas harian: pembagian 3/4/5/6 orang, kasir & pemanggang tetap, plating bergilir', async () => {
@@ -195,4 +195,33 @@ test('KPI: laporan per bagian harian, stok −2 per selisih sidak (rata), hari l
   assert.equal(s.Tiara.lambatMinus, 2);                          // 14 Nov rata-rata 7,5 menit
   assert.equal(s.Tiara.kelompok, 15 + 6 + 10 - 2);
   assert.match(teksOtomatis(s.Tiara), /stok 6\/10 \(2 selisih saat sidak\).*layanan lambat.*11-14 7.5 mnt/);
+});
+
+test('nilai bawaan (#bawaan 80): hanya untuk yang belum punya penilaian harian, 100% individu; harian asli menggantikan', async () => {
+  const { skorEvent } = await import('../src/kpi.js');
+  const r = {
+    event: { kode: 'SMR', mulai: '2026-11-14', selesai: '2026-11-16', target_omzet: '' }, omzetBersih: 0,
+    barisTim: [{ nama: 'Veri', peran: 'Tetap', hari: 3 }, { nama: 'Bima', peran: 'Tetap', hari: 3 }],
+  };
+  const harian = [{ kode_event: 'SMR', nama: 'Bima', poin: 90, status: 'OK', tanggal: '2026-11-15' }];
+  const s = Object.fromEntries(skorEvent(r, { harian, kinerjaBawaan: { SMR: 80 }, hariIni: '2026-11-17' }).map((x) => [x.nama, x]));
+  assert.equal(s.Veri.kinerja, 32);   // 80% x 40
+  assert.equal(s.Veri.attitude, 16);  // 80% x 20
+  assert.equal(s.Veri.karir, 16);
+  assert.equal(s.Veri.otomatis.harian.bawaan, true);
+  assert.equal(s.Bima.kinerja, 36);   // punya nilai harian asli 90 -> bawaan tidak dipakai
+  assert.equal(s.Bima.otomatis.harian.bawaan, undefined);
+  // tanpa bawaan & tanpa nilai: belum dinilai
+  assert.equal(skorEvent(r, { harian, hariIni: '2026-11-17' }).find((x) => x.nama === 'Veri').total, null);
+});
+
+test('#bawaan: owner mengisi Pengaturan kinerja_default dan melihat dampaknya', async () => {
+  const { store, kirim } = setup();
+  await kirim(OWNER, BLOK);
+  assert.match(await kirim(PIC, '#bawaan 80'), /hanya oleh owner/);
+  const r = await kirim(OWNER, '#bawaan 80');
+  assert.match(r, /Nilai bawaan JMB26-11 = 80%/);
+  assert.equal((await store.all('Pengaturan')).find((p) => p.kunci === 'kinerja_default').nilai, 'JMB26-11=80');
+  assert.match(await kirim(OWNER, '#bawaan JMB26-11 hapus'), /dihapus/);
+  assert.equal((await store.all('Pengaturan')).find((p) => p.kunci === 'kinerja_default').nilai, '');
 });

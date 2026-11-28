@@ -265,7 +265,7 @@ export function tabelKategoriEvent(r, transaksi) {
 const KOLOM_KPI_BULAN = [
   { label: 'Bulan', lebar: 110 }, { label: 'Peringkat', lebar: 85, format: 'angka' }, { label: 'Nama', lebar: 140 }, { label: 'Peran', lebar: 90 },
   { label: 'Jumlah Event', lebar: 90, format: 'angka' }, { label: 'Hari Kerja', lebar: 85, format: 'angka' },
-  { label: 'Individu (maks 60)', lebar: 120, format: 'poin' }, { label: 'Kelompok (maks 40)', lebar: 125, format: 'poin' },
+  { label: 'Nilai Individu (maks 100)', lebar: 150, format: 'poin' },
   { label: 'Poin Plus', lebar: 85, format: 'poin' }, { label: 'Poin Minus', lebar: 90, format: 'poin' },
   { label: 'SKOR AKHIR (maks 100)', lebar: 140, format: 'poin' },
   { label: 'Bonus Maksimal', lebar: 130, format: 'rupiah' }, { label: 'Estimasi Bonus Diterima', lebar: 160, format: 'rupiah' },
@@ -274,14 +274,11 @@ const KOLOM_KPI_BULAN = [
 const KOLOM_KPI_EVENT = [
   { label: 'Kode Event', lebar: 100 }, { label: 'Lokasi', lebar: 100 }, { label: 'Tanggal', lebar: 170 }, { label: 'Nama', lebar: 140 },
   { label: 'Peran', lebar: 85 }, { label: 'Hari', lebar: 60, format: 'angka' },
-  { label: 'Absen (12)', lebar: 85, format: 'poin' }, { label: 'Kinerja (24)', lebar: 90, format: 'poin' },
-  { label: 'Attitude (12)', lebar: 95, format: 'poin' }, { label: 'Karir (12)', lebar: 85, format: 'poin' },
-  { label: 'INDIVIDU (60)', lebar: 105, format: 'poin' },
-  { label: 'Omzet vs Target (15)', lebar: 130, format: 'poin' }, { label: 'Stok (10)', lebar: 80, format: 'poin' },
-  { label: 'Kebersihan & Komplain (10)', lebar: 160, format: 'poin' }, { label: 'Kinerja Tim (5)', lebar: 110, format: 'poin' },
-  { label: 'KELOMPOK (40)', lebar: 110, format: 'poin' }, { label: 'Laporan Terlewat (−)', lebar: 130, format: 'poin' },
+  { label: 'Absen (20)', lebar: 85, format: 'poin' }, { label: 'Kinerja (40)', lebar: 90, format: 'poin' },
+  { label: 'Attitude (20)', lebar: 95, format: 'poin' }, { label: 'Karir (20)', lebar: 85, format: 'poin' },
+  { label: 'INDIVIDU (100)', lebar: 110, format: 'poin' }, { label: 'Laporan Terlewat (−)', lebar: 130, format: 'poin' },
   { label: 'TOTAL (100)', lebar: 100, format: 'poin' },
-  { label: 'Status', lebar: 170 }, { label: 'Nilai Otomatis', lebar: 360 },
+  { label: 'Status', lebar: 200 }, { label: 'Nilai Otomatis', lebar: 360 },
 ];
 const KOLOM_KPI_POIN = [
   { label: 'Tanggal', lebar: 100 }, { label: 'No.', lebar: 70 }, { label: 'Nama', lebar: 140 }, { label: 'Poin', lebar: 70, format: 'angka' },
@@ -289,10 +286,10 @@ const KOLOM_KPI_POIN = [
 ];
 const KOLOM_KPI_CARA = [{ label: 'Bagian', lebar: 220 }, { label: 'Penjelasan', lebar: 760 }];
 const CARA_HITUNG_KPI = [
-  ['Skor maksimal', '100 poin per bulan: 60 individu + 40 kelompok, lalu + poin plus − poin minus (dibatasi 0–100).'],
-  ['Individu (60)', 'Dinilai PIC setelah event (skala 1–5): Absen 20% (12) · Performa kinerja 40% (24) · Attitude 20% (12) · Karir 20% (12). Bot menanyakan ke PIC lewat chat pribadi sehari setelah event selesai, atau ketik #nilai di grup pengeluaran.'],
-  ['Otomatis', 'Absen: 12 − 2 per telat − 6 per tidak hadir tanpa izin (karyawan tetap); izin/dispensasi dari owner tidak dipotong. Kasir: kinerja = rata-rata bintang pelanggan ÷ 5 × 24 (minimal 5 penilaian). Laporan foto wajib yang terlewat −2 per laporan (jobdesk loading in milik penanggung jawab, absen pulang tiap hari). Nilai PIC untuk bagian ini dipakai kalau datanya belum ada.'],
-  ['Kelompok (40)', 'Sama untuk satu tim event: Omzet vs target (15) · Ketepatan stok (10, −2 per bahan yang selisih saat sidak) · Kebersihan & komplain pelanggan (10, −2 per komplain) · Kinerja tim dari PIC (5) · −2 per hari yang rata-rata tunggu pelanggannya di atas 7 menit.'],
+  ['Skor maksimal', '100 poin per bulan, 100% penilaian individu (tanpa penilaian kelompok), dikurangi laporan terlewat, lalu + poin plus − poin minus (dibatasi 0–100).'],
+  ['Individu (100)', 'Dinilai PIC (skala 1–5 atau persen): Absen 20 · Performa kinerja 40 · Attitude 20 · Karir 20. Bot menanyakan ke PIC lewat chat pribadi tiap malam (penilaian harian) atau ketik #nilai di grup pengeluaran. Nilai harian PIC dipakai untuk kinerja, attitude, dan karir.'],
+  ['Otomatis', 'Absen: 20 − 2 per telat − 6 per tidak hadir tanpa izin (karyawan tetap); izin/dispensasi dari owner tidak dipotong. Kasir: kinerja digabung 50:50 dengan rata-rata bintang pelanggan ÷ 5 × 40 (minimal 5 penilaian). Laporan foto wajib yang terlewat −2 per laporan.'],
+  ['Nilai bawaan', 'Kalau belum ada penilaian harian sama sekali, owner bisa memberi nilai bawaan satu event (mis. 80%) lewat #bawaan. Penilaian harian yang masuk menggantikan nilai bawaan itu.'],
   ['Laporan per bagian', 'Pembagian tugas harian jam 08.00: Kasir #depan & #followers · Pemanggang #grill · Getok #cooler · Plating #nampan. Laporan bagian yang tidak dikirim −2 untuk yang bertugas hari itu.'],
   ['Skor bulan', 'Rata-rata skor semua event di bulan itu (ditimbang hari kerja), ditambah poin plus dan dikurangi poin minus.'],
   ['Poin plus / minus', 'Dicatat owner: #poin Dena +20 bantu masak bumbu · #poin Dena -10 SOP tidak dikerjakan · batalkan: #poinbatal K0001.'],
@@ -304,20 +301,20 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
   const rekap = rekapBulanKPI(hasil, { ...bahan, poin });
   const evIndex = new Map(hasil.map((r) => [r.event.kode, r.event]));
   const bulan = rekap.map((h) => [namaBulan(h.bulan), h.peringkat || '', h.nama, h.peran, h.jumlahEvent, h.hari,
-    h.individu ?? '', h.kelompok ?? '', h.plus, h.minus, h.skor ?? '', h.bonusMaks, h.bonusDiterima ?? '',
+    h.individu ?? '', h.plus, h.minus, h.skor ?? '', h.bonusMaks, h.bonusDiterima ?? '',
     h.belumDinilai ? `${h.belumDinilai} event belum dinilai PIC` : '']);
   const perEvent = hasil.flatMap((r) => skorEventAtauArsip(r, bahan).map((s) => {
     const e = evIndex.get(s.kode);
     return [s.kode, e.kota, `${e.mulai} s/d ${e.selesai}`, s.nama, s.peran, s.hari, s.absen ?? '', s.kinerja ?? '', s.attitude ?? '', s.karir ?? '',
-      s.individu ?? '', s.omzet, s.stok, s.komplain, s.tim ?? '', s.kelompok, s.laporanMinus ? -s.laporanMinus : '', s.total ?? '',
-      s.lengkap ? '✅ Lengkap' : (s.total === null ? '⏳ Belum dinilai PIC' : '⏳ Kinerja tim belum dinilai'), teksOtomatis(s)];
+      s.individu ?? '', s.laporanMinus ? -s.laporanMinus : '', s.total ?? '',
+      s.total === null ? '⏳ Belum dinilai PIC' : (s.otomatis?.harian?.bawaan ? '🟡 Nilai bawaan (belum dinilai PIC)' : '✅ Dinilai'), teksOtomatis(s)];
   }));
   const riwayat = poin.filter((p) => p.status !== 'BATAL').map((p) => [p.tanggal, p.id, p.nama, Number(p.poin) || 0, p.alasan, p.kode_event, p.dicatat_oleh]);
   return [
     { tab: 'Peringkat & Bonus', judul: 'PERINGKAT KPI & ESTIMASI BONUS PER BULAN', warna: '#3949AB', kolom: KOLOM_KPI_BULAN, baris: bulan,
-      total: bulan.reduce((s, b) => s + (Number(b[12]) || 0), 0) },
-    { tab: 'Nilai per Event', judul: 'NILAI KPI PER EVENT (individu dari PIC + kelompok dari data event)', warna: '#00897B', kolom: KOLOM_KPI_EVENT, baris: perEvent,
-      total: `${perEvent.filter((b) => String(b[17]).startsWith('✅')).length}/${perEvent.length} dinilai` },
+      total: bulan.reduce((s, b) => s + (Number(b[11]) || 0), 0) },
+    { tab: 'Nilai per Event', judul: 'NILAI KPI PER EVENT (100% individu)', warna: '#00897B', kolom: KOLOM_KPI_EVENT, baris: perEvent,
+      total: `${perEvent.filter((b) => String(b[13]).startsWith('✅')).length}/${perEvent.length} dinilai` },
     { tab: 'Riwayat Poin', judul: 'RIWAYAT POIN PLUS / MINUS', warna: '#E8710A', kolom: KOLOM_KPI_POIN, baris: riwayat,
       total: `${riwayat.reduce((s, b) => s + b[3], 0) >= 0 ? '+' : ''}${riwayat.reduce((s, b) => s + b[3], 0)} poin` },
     { tab: 'Cara Hitung', judul: 'CARA HITUNG KPI & BONUS', warna: '#5F6368', kolom: KOLOM_KPI_CARA, baris: CARA_HITUNG_KPI, total: '' },

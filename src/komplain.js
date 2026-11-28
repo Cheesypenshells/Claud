@@ -1,6 +1,6 @@
 // Komplain pelanggan dari QR di depan booth (halaman Google Apps Script, lihat apps-script/Code.gs):
 // baris baru di tab "Komplain" (status BARU) diteruskan bot ke WhatsApp owner, lalu ditandai DITERUSKAN.
-// Komplain yang tidak dibatalkan owner (Status BATAL di tab) mengurangi nilai KPI kelompok event itu.
+// Komplain yang tidak dibatalkan owner (Status BATAL di tab) dicatat sebagai informasi (tidak memengaruhi KPI individu).
 // #qr (owner): link halaman kasir antrian & QR komplain (disimpan di Pengaturan: url_antrian).
 
 import { waktuLokal, tanggalLokal, rupiah } from './util.js';
@@ -24,7 +24,7 @@ export async function tugasKomplain(ctx, sekarang = new Date()) {
       r.nama || r.kontak ? `👤 ${[r.nama, r.kontak].filter(Boolean).join(' · ')}` : '👤 (anonim)',
       `🕒 ${r.waktu}`,
       '',
-      '_Mengurangi nilai KPI kelompok event ini (−2). Kalau komplain tidak valid, ubah Status jadi BATAL di tab Komplain._',
+      '_Dicatat sebagai informasi (tidak memengaruhi KPI). Kalau komplain tidak valid, ubah Status jadi BATAL di tab Komplain._',
     ].join('\n');
     for (const n of owner) keluar.push({ nomor: n, text: teks });
     await ctx.store.updateWhere('Komplain', (x) => x.id === r.id && String(x.status).toUpperCase() === 'BARU', { status: 'DITERUSKAN', diteruskan: waktuLokal(sekarang) });

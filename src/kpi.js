@@ -1,15 +1,15 @@
-// KPI karyawan: skor maksimal 100 poin per bulan, 60% individu + 40% kelompok, ditambah poin plus/minus.
+// KPI karyawan: skor maksimal 100 poin per bulan, 100% INDIVIDU (tanpa penilaian kelompok), dikurangi poin laporan terlewat.
 //
-// Individu (60, dinilai PIC setelah event, skala 1-5 atau persen):
-//   absen 20% (12) · performa kinerja 40% (24) · attitude 20% (12) · karir 20% (12)
-// Kelompok (40, dari data event):
-//   omzet vs target 15 · ketepatan stok 10 · kebersihan & komplain 10 · kinerja tim (nilai PIC) 5
+// Individu (100, dinilai PIC setiap hari / setelah event, skala 1-5 atau persen):
+//   absen 20 · performa kinerja 40 · attitude 20 · karir 20
 // Otomatis (kalau datanya ada):
-//   absen   = 12 - 2 x telat - 6 x tidak hadir tanpa izin (karyawan tetap), min 0; izin/dispensasi tidak dipotong
-//   kinerja = rata-rata bintang pelanggan / 5 x 24 untuk yang pegang kasir (minimal 5 penilaian)
+//   absen   = 20 - 2 x telat - 6 x tidak hadir tanpa izin (karyawan tetap), min 0; izin/dispensasi tidak dipotong
+//   kinerja = rata-rata bintang pelanggan / 5 x 40 untuk yang pegang kasir (minimal 5 penilaian), digabung 50:50 dengan nilai harian PIC
 //   laporan = -2 per laporan foto wajib yang terlewat (jobdesk loading in milik penanggung jawab, absen pulang tiap hari)
+// Nilai bawaan (Pengaturan "kinerja_default", mis. SMR26-11=80): dipakai untuk orang yang belum punya nilai harian sama sekali.
 // Skor bulan = rata-rata skor event (ditimbang hari kerja) + poin plus - poin minus, dibatasi 0-100.
 // Bonus diterima = bonus maksimal (dari hitungan event) x skor bulan / 100.
+// Catatan: data omzet/stok/komplain/kecepatan layanan tetap dihitung untuk informasi, tapi TIDAK masuk skor.
 
 import { PERAN } from './parsers.js';
 import { tanggalLokal, tambahHari } from './util.js';
@@ -25,7 +25,9 @@ export async function bahanKpi(store) {
   // Pengaturan "dispensasi_jobdesk": "SMR26-11=2026-11-25, KODE=YYYY-MM-DD" = laporan jobdesk/loading yang belum masuk
   // tidak dihitung sebagai terlewat sampai tanggal itu (mis. bot mati, tim diberi waktu tambahan).
   const dispensasi = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'dispensasi_jobdesk')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{4}-\d{2}-\d{2})/g)].map((m) => [m[1], m[2]]));
-  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, arsipKpi };
+  // Pengaturan "kinerja_default": "SMR26-11=80" = nilai harian bawaan (persen) untuk orang yang belum punya nilai harian.
+  const kinerjaBawaan = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'kinerja_default')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{1,3}(?:[.,]\d+)?)/g)].map((m) => [m[1], Number(m[2].replace(',', '.'))]));
+  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, arsipKpi };
 }
 
 // Menit dari teks waktu "YYYY-MM-DD HH:MM[:SS]" (WIB).
@@ -53,7 +55,7 @@ function rentangTanggal(a, b) {
   return hasil;
 }
 
-export const BOBOT = { absen: 12, kinerja: 24, attitude: 12, karir: 12, omzet: 15, stok: 10, komplain: 10, tim: 5 };
+export const BOBOT = { absen: 20, kinerja: 40, attitude: 20, karir: 20, omzet: 15, stok: 10, komplain: 10, tim: 5 };
 export const ASPEK = ['absen', 'kinerja', 'attitude', 'karir'];
 export const NAMA_ASPEK = { absen: 'Absen', kinerja: 'Performa kinerja', attitude: 'Attitude', karir: 'Karir' };
 export const POIN_KOMPLAIN = 2; // tiap komplain pelanggan mengurangi 2 dari 10 poin kebersihan & komplain
@@ -88,7 +90,7 @@ export function skorEventAtauArsip(r, bahan = {}) {
 }
 
 // Skor KPI tiap orang di satu event. r = hasil hitungEvent; nilai = baris tab "Nilai KPI".
-export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, hariIni = tanggalLokal(new Date()) } = {}) {
+export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, kinerjaBawaan = {}, hariIni = tanggalLokal(new Date()) } = {}) {
   const kode = r.event.kode;
   const milik = nilai.filter((n) => n.kode_event === kode && aktif(n));
   const target = num(r.event.target_omzet);
@@ -134,9 +136,11 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
       otomatis.absen = { telat, tidakHadir, hadir: hadir.size };
     }
     // Kinerja: rata-rata penilaian harian PIC (0-100); kasir digabung 50:50 dengan bintang pelanggan (minimal 5 penilaian).
-    const nh = harian.filter((x) => x.kode_event === kode && aktif(x) && sama(x.nama, o.nama) && Number(x.poin) > 0).map((x) => Number(x.poin));
+    const nhAsli = harian.filter((x) => x.kode_event === kode && aktif(x) && sama(x.nama, o.nama) && Number(x.poin) > 0).map((x) => Number(x.poin));
+    const bawaan = !nhAsli.length && Number(kinerjaBawaan[kode]) > 0 ? Number(kinerjaBawaan[kode]) : null;
+    const nh = nhAsli.length ? nhAsli : (bawaan !== null ? [bawaan] : []);
     const kinerjaHarian = nh.length ? bulat((nh.reduce((a, b) => a + b, 0) / nh.length / 100) * BOBOT.kinerja) : null;
-    if (nh.length) otomatis.harian = { rata: bulat(nh.reduce((a, b) => a + b, 0) / nh.length), jumlah: nh.length };
+    if (nh.length) otomatis.harian = { rata: bulat(nh.reduce((a, b) => a + b, 0) / nh.length), jumlah: nhAsli.length, ...(bawaan !== null ? { bawaan: true } : {}) };
     const bintang = antrian.filter((q) => q.kode_event === kode && sama(q.kasir, o.nama) && Number(q.rating) > 0).map((q) => Number(q.rating));
     let kinerjaBintang = null;
     if (bintang.length >= ATURAN_OTOMATIS.minBintang) {
@@ -178,13 +182,13 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
     const laporanMinus = [...new Set(terlewat)].length * ATURAN_OTOMATIS.laporan;
 
     const adaIndividu = ASPEK.some((a) => rinci[a] !== null);
-    const lengkap = ASPEK.every((a) => rinci[a] !== null) && tim !== null;
+    const lengkap = ASPEK.every((a) => rinci[a] !== null);
     const individu = adaIndividu ? bulat(ASPEK.reduce((s, a) => s + (rinci[a] ?? 0), 0)) : null;
     return {
       kode, nama: o.nama, peran: o.peran, hari: o.hari, ...rinci, individu,
       omzet, stok, selisihStok, komplain: komplainPoin, jumlahKomplain, tim, kelompok, tunggu, hariLambat: hariLambat.map(([t, m]) => `${t.slice(5)} ${m} mnt`), lambatMinus,
       otomatis, laporanMinus, laporanTerlewat: [...new Set(terlewat)],
-      total: individu === null || !(n || nh.length) ? null : Math.max(0, bulat(individu + kelompok - laporanMinus)),
+      total: individu === null || !(n || nh.length) ? null : Math.max(0, Math.min(100, bulat(individu - laporanMinus))),
       lengkap, bonusMaks: o.bonus || 0,
       catatanTarget: target ? '' : 'event tanpa target omzet (poin omzet penuh)',
     };
@@ -195,12 +199,12 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
 export function teksOtomatis(s) {
   const b = [];
   const a = s.otomatis?.absen;
-  if (a) b.push(`absen otomatis ${s.absen}/12 (${a.hadir} hari hadir${a.telat ? `, telat ${a.telat}×` : ''}${a.tidakHadir ? `, tidak hadir tanpa izin ${a.tidakHadir}×` : ''})`);
+  if (a) b.push(`absen otomatis ${s.absen}/20 (${a.hadir} hari hadir${a.telat ? `, telat ${a.telat}×` : ''}${a.tidakHadir ? `, tidak hadir tanpa izin ${a.tidakHadir}×` : ''})`);
   const h = s.otomatis?.harian;
-  if (h) b.push(`nilai harian PIC rata-rata ${String(h.rata).replace('.', ',')} (${h.jumlah} hari)`);
+  if (h) b.push(h.bawaan ? `nilai bawaan ${String(h.rata).replace('.', ',')} (belum ada penilaian harian)` : `nilai harian PIC rata-rata ${String(h.rata).replace('.', ',')} (${h.jumlah} hari)`);
   const t = s.otomatis?.bintang;
   if (t) b.push(t.kurang ? `⭐ ${String(t.rata).replace('.', ',')} dari ${t.jumlah} penilaian (belum ${ATURAN_OTOMATIS.minBintang})` : `⭐ ${String(t.rata).replace('.', ',')} dari ${t.jumlah} penilaian`);
-  if (h || (t && !t.kurang)) b[b.length - 1] += ` → kinerja ${s.kinerja}/24${h && t && !t.kurang ? ' (harian 50% + bintang 50%)' : ''}`;
+  if (h || (t && !t.kurang)) b[b.length - 1] += ` → kinerja ${s.kinerja}/40${h && t && !t.kurang ? ' (harian 50% + bintang 50%)' : ''}`;
   if (s.laporanMinus) b.push(`laporan terlewat ${s.laporanTerlewat.join(', ')} (−${s.laporanMinus})`);
   if (s.selisihStok) b.push(`stok ${s.stok}/10 (${s.selisihStok} selisih saat sidak)`);
   if (s.lambatMinus) b.push(`layanan lambat (> ${ATURAN_OTOMATIS.targetTungguMenit} mnt): ${s.hariLambat.join(', ')} (−${s.lambatMinus})`);

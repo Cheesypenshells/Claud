@@ -195,7 +195,7 @@ export const KOLOM = {
     warna: '#2E7D32',
     kolom: [
       k('kode_event', 'Kode Event', 110), k('nama', 'Nama', 140), k('peran', 'Peran', 90),
-      k('total', 'Skor Akhir', 90, { format: 'angka' }), k('individu', 'Individu (60)', 100, { format: 'angka' }), k('kelompok', 'Kelompok (40)', 100, { format: 'angka' }),
+      k('total', 'Skor Akhir', 90, { format: 'angka' }), k('individu', 'Individu (100)', 100, { format: 'angka' }), k('kelompok', 'Kelompok (tidak dipakai)', 100, { format: 'angka' }),
       k('laporan_minus', 'Potongan Laporan', 110, { format: 'angka' }), k('dibekukan', 'Dibekukan', 140),
       k('data_json', 'Data Lengkap (JSON)', 300, { sembunyi: true, catatan: 'Rincian lengkap skor: dipakai bot untuk rapor & gaji event ini. Jangan diubah.' }),
     ],

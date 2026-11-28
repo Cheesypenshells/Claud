@@ -263,13 +263,13 @@ Angka diperbarui bot paling lambat 30 detik setelah ada laporan baru, selama bot
 
 ## KPI karyawan
 
-**Skor maksimal 100 poin per event** = 60 individu + 40 kelompok. Skor = persen klaim bonus (skor 80 → 80% dari bonus maksimal). Rekap bulanan menambah poin plus/minus owner (dibatasi 0–100).
+**Skor maksimal 100 poin per event, 100% penilaian individu (tidak ada penilaian kelompok).** Skor = persen klaim bonus (skor 80 → 80% dari bonus maksimal). Rekap bulanan menambah poin plus/minus owner (dibatasi 0–100).
 
 | Bagian | Poin | Sumber (otomatis) |
 |---|---|---|
-| Absen | 12 | Absensi foto: **−2 per telat**, **−6 per tidak hadir tanpa izin** (karyawan tetap). Izin/dispensasi `#izin` tidak dipotong. |
-| Kinerja | 24 | **Rata-rata penilaian harian PIC** (1–100) ÷ 100 × 24. Kasir: digabung 50:50 dengan bintang pelanggan (minimal 5 penilaian). |
-| Sikap kerja (attitude) | 12 | Ikut rata-rata penilaian harian PIC (atau bintang pelanggan untuk kasir), kecuali PIC mengisi `#nilai`. |
+| Absen | 20 | Absensi foto: **−2 per telat**, **−6 per tidak hadir tanpa izin** (karyawan tetap). Izin/dispensasi `#izin` tidak dipotong. |
+| Kinerja | 40 | **Rata-rata penilaian harian PIC** (1–100) ÷ 100 × 40. Kasir: digabung 50:50 dengan bintang pelanggan (minimal 5 penilaian). |
+| Sikap kerja (attitude) | 20 | Ikut rata-rata penilaian harian PIC (atau bintang pelanggan untuk kasir), kecuali PIC mengisi `#nilai`. |
 | Pengembangan (karir) | 12 | Sama seperti attitude. |
 | Omzet vs target | 15 | Omzet event ÷ target omzet. |
 | Ketepatan stok | 10 | **−2 per bahan yang selisih saat sidak** (seluruh tim). |
@@ -523,7 +523,7 @@ Halaman web (Google Apps Script, lihat `apps-script/README.md`) yang menulis ke 
 - `#kasirnya Tiara` (owner, di grup event): tunjuk pemegang halaman kasir event itu tanpa mengubah peran/gajinya. Link otomatis dikirim ke chat pribadinya di hari pertama, 2 jam sebelum buka.
 - `#qr` (owner): link kasir & link komplain (cetak jadi QR di depan booth).
 - Di kasir: **foto struk** → nomor antrian & QR muncul, lalu pelanggan scan → **foto & mulai bakar** → **🔔 panggil** (HP pelanggan berbunyi/bergetar).
-- Komplain pelanggan diteruskan ke WhatsApp owner dan mengurangi KPI kelompok −2. Kalau tidak valid, ubah Status menjadi BATAL di tab Komplain.
+- Komplain pelanggan diteruskan ke WhatsApp owner dan dicatat sebagai informasi (tidak memengaruhi KPI). Kalau tidak valid, ubah Status menjadi BATAL di tab Komplain.
 - Pengaturan: `url_antrian` (link web app) dan `pin_kasir` (sama dengan PIN di Apps Script).
 
 ## Stok bahan baku closing (setiap hari)
@@ -594,11 +594,11 @@ Halaman web (Google Apps Script, lihat `apps-script/README.md`) yang menulis ke 
 - `#tugas` lihat pembagian hari ini · `#tukar Bima Tiara` (owner/PIC) tukar bagian hari ini.
 - KPI: laporan bagian yang tidak dikirim −2 untuk yang bertugas hari itu.
 
-## KPI kelompok tambahan
+## Informasi tambahan (tidak masuk skor KPI)
 
-- **Ketepatan stok (10)**: −2 per bahan yang selisih saat sidak, sama untuk seluruh tim.
+- **Ketepatan stok**: selisih saat sidak dicatat sebagai informasi (tidak masuk skor KPI). Dendanya diatur terpisah di bawah.
 - **Denda selisih stok** (owner, setelah sidak): `denda 200rb Bima` (yang lalai) atau `denda 200rb rata` (dibagi rata ke senior event itu). Tercatat di tab **Denda**.
-- **Kecepatan layanan**: target rata-rata tunggu (struk difoto → dipanggil) di bawah 7 menit per hari; hari yang lebih lambat −2 kelompok.
+- **Kecepatan layanan**: target rata-rata tunggu (struk difoto → dipanggil) di bawah 7 menit per hari; hari yang lebih lambat hanya ditampilkan sebagai informasi (tidak mengurangi KPI).
 - `#gajian`: **semua denda** (telat absen, selisih stok, ganti rugi bahan rusak) **dipotong dari gaji pokok**, bukan dari bonus (bonus bisa kosong kalau event sepi). Kalau denda melebihi gaji pokok event itu, **sisanya dibawa ke event berikutnya**.
 
 ## Penilaian harian PIC (setelah tutup kasir)
@@ -606,7 +606,7 @@ Halaman web (Google Apps Script, lihat `apps-script/README.md`) yang menulis ke 
 - Setiap hari event **setelah ⏹ Tutup kasir** (cadangan 23.30 kalau kasir tidak dipakai), bot mengirim penilaian ke **chat pribadi PIC** (nomor PIC belum dikenal: grup pengeluaran), satu per satu per orang. Pertanyaannya sesuai bagian tugas orang itu hari itu (kasir, plating, pemanggang, getok).
 - Per orang: (1) balas **nilai 1–100 + catatan** (catatan rahasia untuk owner/PIC), contoh `80 cepat & rapi`; kategori otomatis: **Buruk 1–24 · Cukup buruk 25–49 · Sudah cukup 50–74 · Baik sekali 75–100**. (2) bot bertanya **pesan untuk karyawan itu** — dikirim langsung ke chat pribadinya (**nilai, kategori, dan catatan tidak ikut dikirim** — karyawan hanya menerima pesannya); balas `tidak` kalau tidak ada. `lewati` / `batal`.
 - Mulai manual: `#nilaiharian` (chat pribadi / grup pengeluaran). Tersimpan di tab **Nilai Harian**.
-- KPI **Kinerja (24)** = rata-rata nilai harian ÷ 100 × 24; kasir digabung 50:50 dengan bintang pelanggan (minimal 5 penilaian). Tanpa nilai harian, dipakai nilai PIC akhir event.
+- KPI **Kinerja (40)** = rata-rata nilai harian ÷ 100 × 40; kasir digabung 50:50 dengan bintang pelanggan (minimal 5 penilaian). Tanpa nilai harian, dipakai nilai PIC akhir event.
 - **Otomatis hanya hari ini.** Hari yang terlewat (PIC belum menjawab, kasir lupa ⏹ Tutup kasir, bot mati) **tidak** ditanyakan otomatis supaya malam hari tetap fokus. Mau ikut otomatis: isi Pengaturan `nilai_susulan_hari` (misalnya `1` = kemarin, `6` = sampai 6 hari ke belakang).
 - Manual: `#nilaiharian` (hari ini) · `#nilaiharian kemarin` · `#nilaiharian 2 hari` · **`#nilaiharian semua`** (semua hari yang belum dinilai, lalu hari ini).
 
@@ -646,3 +646,6 @@ Pasang sekali: script.google.com > Proyek baru > tempel isi `Alarm.gs` > jalanka
 
 ## Bot menanyakan ke owner (pengingat pribadi)
 Di **hari terakhir event**, bot mengirim chat pribadi ke owner: jam **08.00** (tim & tugas, penilaian harian yang belum, nilai jobdesk yang belum) dan jam **22.30** setelah closing (sisa bahan, loading out, omzet IO, penilaian hari itu). Setiap hal dicek dari data: ✅ kalau sudah, ⏳ kalau belum. Sekali per hari per event.
+
+## Nilai bawaan KPI (`#bawaan`)
+Kalau penilaian harian belum ada sama sekali, owner bisa memberi **nilai bawaan** satu event, misalnya `#bawaan SMR26-11 80` (chat pribadi) atau `#bawaan 80` (grup event). Orang yang belum punya penilaian harian di event itu dihitung 80% (kinerja, attitude, karir). Begitu penilaian harian asli masuk, nilai asli menggantikan nilai bawaan. Hapus: `#bawaan SMR26-11 hapus`. Tersimpan di Pengaturan `kinerja_default`.

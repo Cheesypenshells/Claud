@@ -48,7 +48,7 @@ export async function mulaiPenilaian(ctx, pesan, kode) {
   const skorOto = skorEventAtauArsip(d.r, await bahanKpi(ctx.store));
   const daftar = yangDinilai(d.r).map((o) => {
     const x = skorOto.find((y) => sama(y.nama, o.nama));
-    const bagian = [x?.otomatis?.absen ? `absen ${x.absen}/12` : '', x?.otomatis?.bintang && !x.otomatis.bintang.kurang ? `kinerja ${x.kinerja}/24 dari ⭐ pelanggan` : ''].filter(Boolean);
+    const bagian = [x?.otomatis?.absen ? `absen ${x.absen}/20` : '', x?.otomatis?.bintang && !x.otomatis.bintang.kurang ? `kinerja ${x.kinerja}/40 dari ⭐ pelanggan` : ''].filter(Boolean);
     return { nama: o.nama, peran: o.peran, hari: o.hari, otomatis: bagian.join(', ') };
   });
   if (!daftar.length) return balas(`⚠️ Tim event ${kode} belum ada (selain PIC). Isi tim dulu lewat #tim.`);
@@ -76,7 +76,7 @@ export async function jawabPenilaian(ctx, pesan) {
     const skor = skorEventAtauArsip(d.r, await bahanKpi(ctx.store));
     return balas([
       `✅ *Penilaian ${sesi.kode} selesai.* Terima kasih!`,
-      ...skor.map((s) => `• ${s.nama}: individu ${fmt(s.individu)}/60 + kelompok ${fmt(s.kelompok)}/40${s.laporanMinus ? ` − laporan ${s.laporanMinus}` : ''} = *${fmt(s.total)}*${teksOtomatis(s) ? `\n   _${teksOtomatis(s)}_` : ''}`),
+      ...skor.map((s) => `• ${s.nama}: individu ${fmt(s.individu)}/100${s.laporanMinus ? ` − laporan ${s.laporanMinus}` : ''} = *${fmt(s.total)}*${teksOtomatis(s) ? `\n   _${teksOtomatis(s)}_` : ''}`),
       '_Skor bulan juga memperhitungkan poin plus/minus. Ringkasan lengkap ada di file KPI KARYAWAN._',
     ].join('\n'));
   }
@@ -121,7 +121,7 @@ export async function perintahNilai(ctx, pesan, { event, argumen, isOwner }) {
   if (angkaAwal < 0 || !nilai) return balas('Format: *#nilai Dena 5 4 4 3* (absen, kinerja, attitude, karir; skala 1–5)');
   await simpanNilai(ctx, pesan, kode, orang.nama, nilai);
   const s = skorEventAtauArsip(d.r, await bahanKpi(ctx.store)).find((x) => sama(x.nama, orang.nama));
-  return balas(`✅ Nilai ${orang.nama} (${kode}): individu *${fmt(s.individu)}/60*${s.tim === null ? '\n_Kinerja tim belum dinilai: *#nilai tim 4*_' : `, total ${fmt(s.total)}`}${teksOtomatis(s) ? `\n_${teksOtomatis(s)}_` : ''}`);
+  return balas(`✅ Nilai ${orang.nama} (${kode}): individu *${fmt(s.individu)}/100*, total ${fmt(s.total)}${teksOtomatis(s) ? `\n_${teksOtomatis(s)}_` : ''}`);
 }
 
 async function adalahPic(ctx, pesan, kode) {
@@ -175,7 +175,7 @@ export async function perintahKpi(ctx, pesan, { argumen, isOwner }) {
     return balas(milik.slice(0, 3).map((h) => [
       `📊 *${h.nama}* – ${namaBulan(h.bulan)}${h.peringkat ? ` (peringkat ${h.peringkat})` : ''}`,
       `Skor akhir: *${fmt(h.skor)}/100* = komponen ${fmt(h.skorKomponen)} + plus ${h.plus} − minus ${h.minus}`,
-      ...h.events.map((e) => `• ${e.kode} (${e.hari} hari): individu ${fmt(e.individu)} + kelompok ${fmt(e.kelompok)} = ${fmt(e.total)}${e.total === null ? ' _(belum dinilai)_' : ''}`),
+      ...h.events.map((e) => `• ${e.kode} (${e.hari} hari): individu ${fmt(e.individu)}${e.laporanMinus ? ` − laporan ${e.laporanMinus}` : ''} = ${fmt(e.total)}${e.total === null ? ' _(belum dinilai)_' : ''}`),
       ...h.riwayatPoin.map((p) => `• ${p.poin > 0 ? '+' : ''}${p.poin} ${p.alasan}`),
       `Estimasi bonus: ${rupiah(h.bonusMaks)} × ${fmt(h.skor)}% = *${h.bonusDiterima === null ? '-' : rupiah(h.bonusDiterima)}*`,
     ].join('\n')).join('\n\n'));
@@ -220,4 +220,31 @@ export async function tugasPenilaian(ctx, sekarang = new Date()) {
     }
   }
   return keluar;
+}
+
+// #bawaan 80  (di grup event) / #bawaan SMR26-11 80  (chat pribadi) / #bawaan SMR26-11 hapus  (owner):
+// nilai harian bawaan (persen) untuk orang yang BELUM punya penilaian harian sama sekali di event itu.
+// Penilaian harian PIC yang masuk menggantikannya. Disimpan di Pengaturan "kinerja_default" (KODE=nilai, pisah koma).
+export async function perintahBawaan(ctx, pesan, event, argumen, { isOwner }) {
+  if (!isOwner) return balas('⚠️ Nilai bawaan hanya oleh owner.');
+  const kata = argumen.map(String);
+  const kode = kata.find((a) => /^[A-Za-z]{3}\d{2}-\d{2}/.test(a)) || event?.kode;
+  if (!kode) return balas('Format: *#bawaan 80* di grup event, atau *#bawaan SMR26-11 80* di chat pribadi. Hapus: *#bawaan SMR26-11 hapus*');
+  const hapus = kata.some((a) => /^(hapus|batal|reset)$/i.test(a));
+  const angka = kata.map((a) => Number(String(a).replace(',', '.'))).find((n) => Number.isFinite(n) && n > 0 && n <= 100);
+  if (!hapus && !angka) return balas(`Format: *#bawaan 80* (nilai persen 1–100). Hapus: *#bawaan ${kode} hapus*`);
+  const rows = await ctx.store.all('Pengaturan');
+  const lama = rows.find((r) => r.kunci === 'kinerja_default');
+  const peta = Object.fromEntries([...String(lama?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{1,3}(?:[.,]\d+)?)/g)].map((m) => [m[1], m[2]]));
+  if (hapus) delete peta[kode]; else peta[kode] = String(angka);
+  const nilai = Object.entries(peta).map(([k, v]) => `${k}=${v}`).join(', ');
+  if (lama) await ctx.store.update('Pengaturan', 'kunci', 'kinerja_default', { nilai });
+  else await ctx.store.append('Pengaturan', { kunci: 'kinerja_default', nilai, keterangan: 'Nilai harian bawaan (persen) per event untuk orang yang belum punya penilaian harian: KODE=nilai, pisah koma. Penilaian harian asli menggantikannya.' });
+  if (hapus) return balas(`🗑️ Nilai bawaan ${kode} dihapus.`);
+  const d = await dataEvent(ctx, kode);
+  if (!d) return balas(`✅ Nilai bawaan ${kode} = ${angka}%, tapi event ${kode} tidak ditemukan.`);
+  const skor = skorEventAtauArsip(d.r, await bahanKpi(ctx.store));
+  return balas([`✅ *Nilai bawaan ${kode} = ${angka}%* untuk yang belum punya penilaian harian (kinerja, attitude, karir ikut ${angka}%).`,
+    ...skor.map((s) => `• ${s.nama}: ${fmt(s.total)}/100${s.otomatis?.harian?.bawaan ? ' _(bawaan)_' : ''}`),
+    '_Penilaian harian asli yang masuk nanti menggantikan nilai bawaan. Hapus: *#bawaan ' + kode + ' hapus*._'].join('\n'));
 }

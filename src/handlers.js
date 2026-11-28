@@ -17,7 +17,7 @@ import { idDariTeks, bacaKoreksi, pilihCatatan, BATAS_LANJUTAN_MS } from './kore
 import { bacaGambar, bacaBukti, nominalUtama, tanggalBukti, daftarPesanan } from './bukti.js';
 import { BATAS_STRUK, periksaStruk, perluDetail, eventWajibStruk, kenaliStruk, batasTanggal } from './struk.js';
 import { daftarTunda, tambahTunda, ubahTunda, hapusTunda, idTundaDariTeks } from './tunda.js';
-import { perintahNilai, jawabPenilaian, perintahPoin, perintahPoinBatal, perintahKpi } from './handlersKpi.js';
+import { perintahNilai, jawabPenilaian, perintahPoin, perintahPoinBatal, perintahKpi, perintahBawaan } from './handlersKpi.js';
 import { mulaiPengiriman, jawabPengiriman } from './pengiriman.js';
 import { mulaiAnggota, jawabAnggota, ingatNama, perintahKaryawan } from './anggota.js';
 import { tanganiAbsen, perintahAbsen, perintahIzin, perintahJadwal } from './absensi.js';
@@ -991,6 +991,7 @@ async function handlePribadi(ctx, pesan) {
   if (cmd?.perintah === 'gantirugi') return (await jawabRusak(ctx, pesan, { isOwner })) || [];
   if (!cmd && /Cek jobdesk/i.test(pesan.kutipan?.teks || '')) { const nj = await jawabNilaiJobdesk(ctx, pesan); if (nj) return nj; }
   if (!cmd) return (await jawabPanduJobdesk(ctx, pesan, isOwner)) || (await jawabRusak(ctx, pesan, { isOwner })) || (await jawabNilaiHarian(ctx, pesan)) || (await jawabSidak(ctx, pesan)) || (await jawabNilaiJobdesk(ctx, pesan)) || (await jawabPenilaian(ctx, pesan)) || (await jawabRekeningPribadi(ctx, pesan)) || [];
+  if (cmd.perintah === 'bawaan' || cmd.perintah === 'nilaibawaan') return perintahBawaan(ctx, pesan, null, cmd.argumen, { isOwner });
   if (cmd.perintah === 'nilaiharian') {
     const evs = await eventSidak(ctx, pesan, isOwner);
     const kodeN = cmd.argumen.find((a) => /^[A-Z]{3}\d{2}-\d{2}/i.test(a));
@@ -1399,6 +1400,9 @@ export async function handlePesan(ctx, pesan) {
         if (!boleh) return balas('⚠️ Sidak stok hanya oleh owner atau PIC event ini.');
         return perintahSidak(ctx, pesan, event, cmd);
       }
+      case 'bawaan':
+      case 'nilaibawaan':
+        return perintahBawaan(ctx, pesan, event, cmd.argumen, { isOwner });
       case 'nilaiharian': {
         if (grup.jenis === 'event') return balas('🤫 Penilaian harian lewat *chat pribadi ke bot* atau grup pengeluaran.');
         const boleh = isOwner || (await eventSidak(ctx, pesan, false)).some((e) => e.kode === event?.kode);

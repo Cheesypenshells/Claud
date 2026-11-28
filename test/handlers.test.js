@@ -1206,7 +1206,7 @@ test('rapor KPI: nilai harian PIC jadi dasar skor (attitude/karir/tim ikut), own
   const ring = await kirim(G_KELUAR, OWNER, '#rapor', w);
   assert.match(ring, /Rapor KPI SMR26-11.*Penilaian harian PIC terisi: 2 hari.*1\. \*Adit\*.*2\. \*Alam\*.*Belum ada nilai: Bima/s);
   const adit = await kirim(G_KELUAR, OWNER, '#rapor Adit', w);
-  assert.match(adit, /Rapor KPI SMR26-11.*Adit.*Skor: [\d,]+ \/ 100.*klaim bonus.*Absen.*telat 1×.*Kinerja.*nilai harian PIC rata-rata 85 \(2 hari\).*Kelompok.*Yang bisa ditingkatkan/s);
+  assert.match(adit, /Rapor KPI SMR26-11.*Adit.*Skor: [\d,]+ \/ 100.*klaim bonus.*Absen.*telat 1×.*Kinerja.*nilai harian PIC rata-rata 85 \(2 hari\).*Yang bisa ditingkatkan/s);
   assert.doesNotMatch(adit, /rahasia|main hp|Rp /); // tanpa catatan rahasia dan nominal
   // kirim ke chat pribadi: Adit & Alam (Bima belum dinilai)
   const hasil = await handlePesan(ctx, { id: 'r1', groupId: G_KELUAR, groupName: G_KELUAR, senderId: OWNER, senderName: 'George', text: '#rapor kirim', adaFoto: false, ...w });
@@ -1555,7 +1555,7 @@ test('penilaian harian PIC jam 22.00: per orang sesuai bagian, kategori 1-4 + po
   const { hitungEvent } = await import('../src/laporan.js');
   const data = await bacaData(store);
   const s = skorEvent(hitungEvent(data.events[0], data), { ...(await bahanKpi(store)), hariIni: '2026-11-04' }).find((x) => x.nama === 'Bima');
-  assert.equal(s.kinerja, 9.6); // 40/100 × 24
+  assert.equal(s.kinerja, 16); // 40/100 × 40
 });
 
 test('kasir lupa tutup: diingatkan tiap jam setelah jam tutup & pagi berikutnya; penilaian harian 2 hari (kemarin dulu)', async () => {
