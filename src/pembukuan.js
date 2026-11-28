@@ -369,7 +369,7 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
       s.total === null ? '⏳ Belum dinilai PIC' : (s.otomatis?.harian?.bawaan ? '🟡 Nilai bawaan (belum dinilai PIC)' : '✅ Dinilai'), teksOtomatis(s)];
   }));
   const gajiBln = gajiBulanan(hasil, bahan).map((b) => [namaBulan(b.bulan), b.nama, b.events.map((e) => `${e.kode} (${e.hari} hari)`).join(' + '), b.hari, b.upahHarian,
-    b.penghasilan, b.pokok, b.potongan ? -b.potongan : 0, b.pokokDibayar, b.surplus ? `🟢 Surplus ${Math.round(b.surplus).toLocaleString('id-ID')}` : '⚪ tanpa surplus',
+    b.penghasilan, b.pokok, b.potongan ? -b.potongan : 0, b.pokokDibayar, b.surplus ? `🟢 Surplus ${Math.round(b.surplus).toLocaleString('id-ID')}` : (b.defisit ? `🔴 Minus ${Math.round(b.defisit).toLocaleString('id-ID')} (ditanggung perusahaan)` : '⚪ pas dengan gaji pokok'),
     b.surplus, b.bonusEvent, b.kerajinan, b.reward, b.total, b.catatan.join(' | ')]);
   const riwayat = poin.filter((p) => p.status !== 'BATAL').map((p) => [p.tanggal, p.id, p.nama, Number(p.poin) || 0, p.alasan, p.kode_event, p.dicatat_oleh]);
   return [

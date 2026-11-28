@@ -32,7 +32,7 @@ test('gaji bulanan: di bawah pokok tetap dibayar pokok; potongan dari pokok; sem
   assert.equal(g.Adit.potongan, 125000);               // telat 25rb + denda 100rb, dari gaji pokok
   assert.equal(g.Adit.pokokDibayar, 2375000);
   assert.match(g.Adit.catatan.join(' '), /Potongan Rp 125.000 dari gaji pokok/);
-  assert.match(teksGajiBulan(gajiBulanan(hasil, bahan, {}), '2026-11'), /Veri.*14 hari.*⚪ tanpa surplus.*bonus kerajinan Rp 200.000.*Total diterima: Rp 2.700.000/s);
+  assert.match(teksGajiBulan(gajiBulanan(hasil, bahan, {}), '2026-11'), /Veri.*14 hari.*🔴 \*Minus Rp 400.000\* ditanggung perusahaan.*bonus kerajinan Rp 200.000.*Total diterima: Rp 2.700.000/s);
 });
 
 test('gaji bulanan: upah harian tetap bisa diubah (Pengaturan upah_harian_tetap)', () => {
@@ -55,4 +55,16 @@ test('#gajibulan: owner melihat gaji bulanan lengkap; bukan owner ditolak', asyn
   assert.match(await dm('6281234567890', '#gajibulan'), /hanya untuk owner/);
   const r = await dm(OWNER, '#gajibulan 2026-11');
   assert.match(r, /Gaji bulanan November 2026.*Veri.*hari × Rp 150.000.*Gaji pokok Rp 2.500.000/s);
+});
+
+test('event sedikit: 1 event 5 hari = Rp 750.000, minus Rp 1.750.000 ditanggung perusahaan, gaji pokok tetap penuh', () => {
+  const hasil = [hasilEvent('A', '2026-12-10', '2026-12-14', [tetap('Alam', 5), tetap('Adit', 5)])];
+  const g = gajiBulanan(hasil, {}, {})[0];
+  assert.equal(g.penghasilan, 750000);
+  assert.equal(g.defisit, 1750000);
+  assert.equal(g.surplus, 0);
+  assert.equal(g.pokokDibayar, 2500000);
+  assert.equal(g.total, 2500000);
+  assert.match(g.catatan[0], /Gaji pokok tetap dibayar penuh; kekurangan Rp 1.750.000 ditanggung perusahaan/);
+  assert.match(teksGajiBulan(gajiBulanan(hasil, {}, {}), '2026-12'), /🔴 Ditanggung perusahaan \(event sedikit\): Rp 3.500.000/);
 });
