@@ -51,12 +51,13 @@ export function teksRapor(s, ev, { sementara = false } = {}) {
   baris.push(`${lampu(s.kinerja, BOBOT.kinerja)} Kinerja ${f(s.kinerja)}/${BOBOT.kinerja}${o.harian ? ` – nilai harian PIC rata-rata ${f(o.harian.rata)} (${o.harian.jumlah} hari)` : ''}${bintang}`);
   baris.push(`${lampu(s.attitude, BOBOT.attitude)} Sikap kerja ${f(s.attitude)}/${BOBOT.attitude}`);
   baris.push(`${lampu(s.karir, BOBOT.karir)} Pengembangan ${f(s.karir)}/${BOBOT.karir}`);
+  if (s.komplainMinus) baris.push('', `🔻 Komplain pelanggan −${s.komplainMinus} (mengurangi kinerja): ${s.jumlahKomplain} komplain`);
+  if (s.lambatMinus) baris.push(`🔻 Layanan lambat −${s.lambatMinus} (mengurangi kinerja): ${tglTeks(s.hariLambat.join(', '))} (target di bawah 7 menit)`);
   if (s.laporanMinus) baris.push('', `🔻 Laporan terlewat −${s.laporanMinus}: ${tglTeks(s.laporanTerlewat.join(', '))}`);
 
   // Dua hal yang paling bisa ditingkatkan (rasio terendah, individu lebih dulu).
   const kandidat = [
     ['absen', s.absen, BOBOT.absen], ['kinerja', s.kinerja, BOBOT.kinerja], ['attitude', s.attitude, BOBOT.attitude], ['karir', s.karir, BOBOT.karir],
-    ['stok', s.stok, BOBOT.stok],
     ...(s.laporanMinus ? [['laporan', 0, 1]] : []), ...(s.lambatMinus ? [['lambat', 0, 1]] : []),
   ].filter(([, n]) => n !== null && n !== undefined).map(([k, n, m]) => ({ k, r: n / m })).filter((x) => x.r < 0.85).sort((a, b) => a.r - b.r).slice(0, 2);
   if (kandidat.length) baris.push('', '💡 *Yang bisa ditingkatkan:*', ...kandidat.map((x) => `• ${SARAN[x.k]}`));

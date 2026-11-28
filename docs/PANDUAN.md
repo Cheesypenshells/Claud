@@ -523,7 +523,7 @@ Halaman web (Google Apps Script, lihat `apps-script/README.md`) yang menulis ke 
 - `#kasirnya Tiara` (owner, di grup event): tunjuk pemegang halaman kasir event itu tanpa mengubah peran/gajinya. Link otomatis dikirim ke chat pribadinya di hari pertama, 2 jam sebelum buka.
 - `#qr` (owner): link kasir & link komplain (cetak jadi QR di depan booth).
 - Di kasir: **foto struk** → nomor antrian & QR muncul, lalu pelanggan scan → **foto & mulai bakar** → **🔔 panggil** (HP pelanggan berbunyi/bergetar).
-- Komplain pelanggan diteruskan ke WhatsApp owner dan dicatat sebagai informasi (tidak memengaruhi KPI). Kalau tidak valid, ubah Status menjadi BATAL di tab Komplain.
+- Komplain pelanggan diteruskan ke WhatsApp owner dan mengurangi kinerja KPI tim −2 per komplain. Kalau tidak valid, ubah Status menjadi BATAL di tab Komplain.
 - Pengaturan: `url_antrian` (link web app) dan `pin_kasir` (sama dengan PIN di Apps Script).
 
 ## Stok bahan baku closing (setiap hari)
@@ -594,11 +594,14 @@ Halaman web (Google Apps Script, lihat `apps-script/README.md`) yang menulis ke 
 - `#tugas` lihat pembagian hari ini · `#tukar Bima Tiara` (owner/PIC) tukar bagian hari ini.
 - KPI: laporan bagian yang tidak dikirim −2 untuk yang bertugas hari itu.
 
-## Informasi tambahan (tidak masuk skor KPI)
+## Pengganti penilaian kelompok
 
-- **Ketepatan stok**: selisih saat sidak dicatat sebagai informasi (tidak masuk skor KPI). Dendanya diatur terpisah di bawah.
+- **Omzet** tidak lagi masuk skor: omzet menentukan **bonus** (omzet tidak tercapai → bonus tidak ada atau kecil).
+- **Stok**: selisih saat sidak tidak mengurangi skor; yang lalai dikenai **denda** (di bawah).
+- **Komplain pelanggan**: **−2 kinerja per komplain** untuk seluruh tim event itu.
+- **Kinerja tim** dihapus.
 - **Denda selisih stok** (owner, setelah sidak): `denda 200rb Bima` (yang lalai) atau `denda 200rb rata` (dibagi rata ke senior event itu). Tercatat di tab **Denda**.
-- **Kecepatan layanan**: target rata-rata tunggu (struk difoto → dipanggil) di bawah 7 menit per hari; hari yang lebih lambat hanya ditampilkan sebagai informasi (tidak mengurangi KPI).
+- **Kecepatan layanan**: target rata-rata tunggu (struk difoto → dipanggil) di bawah 7 menit per hari; hari yang lebih lambat **−2 kinerja** untuk seluruh tim event itu.
 - `#gajian`: **semua denda** (telat absen, selisih stok, ganti rugi bahan rusak) **dipotong dari gaji pokok**, bukan dari bonus (bonus bisa kosong kalau event sepi). Kalau denda melebihi gaji pokok event itu, **sisanya dibawa ke event berikutnya**.
 
 ## Penilaian harian PIC (setelah tutup kasir)

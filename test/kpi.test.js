@@ -225,3 +225,26 @@ test('#bawaan: owner mengisi Pengaturan kinerja_default dan melihat dampaknya', 
   assert.match(await kirim(OWNER, '#bawaan JMB26-11 hapus'), /dihapus/);
   assert.equal((await store.all('Pengaturan')).find((p) => p.kunci === 'kinerja_default').nilai, '');
 });
+
+test('komplain & kecepatan layanan lambat mengurangi KINERJA (bukan skor kelompok); stok & omzet tidak memengaruhi skor', async () => {
+  const { skorEvent, teksOtomatis } = await import('../src/kpi.js');
+  const r = {
+    event: { kode: 'TGL', mulai: '2026-11-24', selesai: '2026-11-26', target_omzet: '100000000' }, omzetBersih: 1000,
+    barisTim: [{ nama: 'Veri', peran: 'Tetap', hari: 3 }],
+  };
+  const harian = [{ kode_event: 'TGL', nama: 'Veri', poin: 100, status: 'OK', tanggal: '2026-11-25' }];
+  const absensi = [{ kode_event: 'TGL', tanggal: '2026-11-25', nama: 'Veri', telat_menit: 0, status: 'OK' }];
+  const laporan = [{ kode_event: 'TGL', tag: 'pulang', nama: 'Veri', tanggal: '2026-11-25', status: 'OK' }];
+  const dasar = skorEvent(r, { harian, absensi, laporan, hariIni: '2026-11-27' })[0];
+  assert.equal(dasar.kinerja, 40);
+  assert.equal(dasar.total, 100);        // omzet jauh di bawah target & tanpa komplain: tetap 100 (omzet menentukan bonus, bukan skor)
+  const komplain = [{ kode_event: 'TGL', status: 'BARU' }, { kode_event: 'TGL', status: 'BARU' }];
+  const antrian = [{ kode_event: 'TGL', status: 'DIAMBIL', tanggal: '2026-11-25', dibuat: '2026-11-25 10:00:00', dipanggil: '2026-11-25 10:15:00' }]; // 15 menit > 7: hari lambat
+  const sidak = [{ kode_event: 'TGL', selisih: 2 }, { kode_event: 'TGL', selisih: 1 }];
+  const s = skorEvent(r, { harian, absensi, laporan, komplain, antrian, sidak, hariIni: '2026-11-27' })[0];
+  assert.equal(s.komplainMinus, 4);       // 2 komplain x 2
+  assert.equal(s.lambatMinus, 2);         // 1 hari lambat
+  assert.equal(s.kinerja, 34);            // 40 - 4 - 2
+  assert.equal(s.total, 94);              // stok selisih tidak mengurangi skor (diganti denda)
+  assert.match(teksOtomatis(s), /kinerja dipotong −6 \(komplain −4\) \(layanan lambat −2/);
+});
