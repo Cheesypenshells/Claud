@@ -5,7 +5,9 @@
 //    di atas/sama dengan batas.
 import { PERAN } from './parsers.js';
 
-export const BONUS_BAWAAN = { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000, upahTetapHarian: 150000, gajiPokok: 2500000 };
+// Upah harian karyawan tetap (senior) di event menurut jumlah senior yang jaga: 1 orang 250rb, 2 orang 200rb, 3-4 orang 150rb, 5+ orang 100rb.
+export const UPAH_SENIOR = { satu: 250000, dua: 200000, tigaEmpat: 150000, limaLebih: 100000 };
+export const BONUS_BAWAAN = { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000, upahTetapHarian: null, gajiPokok: 2500000 };
 
 export function aturBonus(atur = {}) {
   const angka = (v, d) => {
@@ -19,7 +21,12 @@ export function aturBonus(atur = {}) {
     absenEvent: angka(atur.bonus_absen_event, BONUS_BAWAAN.absenEvent),
     nilaiBatas: angka(atur.bonus_nilai_batas, BONUS_BAWAAN.nilaiBatas),
     nilaiNominal: angka(atur.bonus_nilai_nominal, BONUS_BAWAAN.nilaiNominal),
-    upahTetapHarian: angka(atur.upah_harian_tetap, BONUS_BAWAAN.upahTetapHarian),
+    // Kalau Pengaturan upah_harian_tetap diisi, dipakai sebagai upah datar; kalau kosong, memakai tingkat menurut jumlah senior.
+    upahTetapHarian: String(atur.upah_harian_tetap ?? '').trim() === '' ? null : angka(atur.upah_harian_tetap, null),
+    upahSenior: {
+      satu: angka(atur.upah_senior_1, UPAH_SENIOR.satu), dua: angka(atur.upah_senior_2, UPAH_SENIOR.dua),
+      tigaEmpat: angka(atur.upah_senior_3_4, UPAH_SENIOR.tigaEmpat), limaLebih: angka(atur.upah_senior_5, UPAH_SENIOR.limaLebih),
+    },
     gajiPokok: angka(atur.gaji_pokok_tetap, BONUS_BAWAAN.gajiPokok),
   };
 }
@@ -63,4 +70,10 @@ export function bonusKerajinanAbsen({ event, tim = [], absensi = [], izin = [], 
     }
   }
   return { nominal: a.absenEvent, orang, total: orang.length * a.absenEvent };
+}
+
+export function upahSeniorHarian(jumlahSenior, a) {
+  if (a.upahTetapHarian) return a.upahTetapHarian;
+  const t = a.upahSenior || UPAH_SENIOR;
+  return jumlahSenior <= 1 ? t.satu : jumlahSenior === 2 ? t.dua : jumlahSenior <= 4 ? t.tigaEmpat : t.limaLebih;
 }

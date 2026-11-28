@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aturBonus, bonusKerajinanAbsen } from '../src/bonusKerajinan.js';
+import { aturBonus, bonusKerajinanAbsen, upahSeniorHarian } from '../src/bonusKerajinan.js';
 
 const event = { kode: 'TGL26-11', mulai: '2026-11-24', selesai: '2026-11-26' };
 const tim = ['Veri', 'Adit', 'Bima', 'Alam'].map((nama) => ({ kode_event: 'TGL26-11', nama, peran: 'Tetap', status: 'AKTIF' })).concat([{ kode_event: 'TGL26-11', nama: 'George', peran: 'PIC', status: 'AKTIF' }]);
@@ -26,8 +26,18 @@ test('bonus kerajinan absensi: tidak pernah telat & tidak bolos; PIC tidak dihit
 });
 
 test('bonus kerajinan: nominal dari Pengaturan; event yang absensinya diarsipkan memakai KPI beku', () => {
-  assert.deepEqual(aturBonus({}), { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000, upahTetapHarian: 150000, gajiPokok: 2500000 });
-  assert.deepEqual(aturBonus({ bonus_absen_event: '150.000', bonus_nilai_batas: '95', bonus_nilai_nominal: '600000' }), { absenEvent: 150000, nilaiBatas: 95, nilaiNominal: 600000, upahTetapHarian: 150000, gajiPokok: 2500000 });
+  const d = aturBonus({});
+  assert.deepEqual([d.absenEvent, d.nilaiBatas, d.nilaiNominal, d.gajiPokok, d.upahTetapHarian], [200000, 90, 500000, 2500000, null]);
+  assert.deepEqual(d.upahSenior, { satu: 250000, dua: 200000, tigaEmpat: 150000, limaLebih: 100000 });
+  const x = aturBonus({ bonus_absen_event: '150.000', bonus_nilai_batas: '95', bonus_nilai_nominal: '600000', upah_senior_5: '120000' });
+  assert.deepEqual([x.absenEvent, x.nilaiBatas, x.nilaiNominal, x.upahSenior.limaLebih], [150000, 95, 600000, 120000]);
+  assert.equal(upahSeniorHarian(1, d), 250000);
+  assert.equal(upahSeniorHarian(2, d), 200000);
+  assert.equal(upahSeniorHarian(3, d), 150000);
+  assert.equal(upahSeniorHarian(4, d), 150000);
+  assert.equal(upahSeniorHarian(5, d), 100000);
+  assert.equal(upahSeniorHarian(7, d), 100000);
+  assert.equal(upahSeniorHarian(5, aturBonus({ upah_harian_tetap: '175000' })), 175000); // upah datar menggantikan tingkat
   const arsipKpi = [
     { kode_event: 'TGL26-11', nama: 'Veri', data_json: JSON.stringify({ otomatis: { absen: { telat: 0, tidakHadir: 0, hadir: 3 } } }) },
     { kode_event: 'TGL26-11', nama: 'Adit', data_json: JSON.stringify({ otomatis: { absen: { telat: 2, tidakHadir: 0, hadir: 3 } } }) },
