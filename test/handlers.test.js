@@ -1240,9 +1240,9 @@ test('#gajian: semua denda dipotong dari gaji pokok (bukan bonus); sisa melebihi
   const { rincianGajian } = await import('../src/gajian.js');
   const dasar = (await rincianGajian({ store }, { kode: 'SMR26-11' })).orang;
   const upahAlam = dasar.find((o) => o.nama === 'Alam').upah;
-  await store.append('Absensi', { kode_event: 'SMR26-11', nama: 'Adit', denda: 25000, status: 'OK' });
+  await store.append('Absensi', { kode_event: 'SMR26-11', nama: 'Adit', tanggal: '2026-11-15', telat_menit: 15, denda: 25000, status: 'OK' });
   await store.append('Denda', { kode_event: 'SMR26-11', nama: 'Adit', jumlah: 100000, jenis: 'Selisih stok', status: 'OK' });
-  await store.append('Absensi', { kode_event: 'SMR26-11', nama: 'Alam', denda: upahAlam + 50000, status: 'OK' });
+  await store.append('Absensi', { kode_event: 'SMR26-11', nama: 'Alam', tanggal: '2026-11-15', telat_menit: 40, denda: upahAlam + 50000, status: 'OK' });
   const g = await kirim(G_KELUAR, OWNER, '#gajian', nanti);
   const r1 = await rincianGajian({ store }, { kode: 'SMR26-11' });
   const adit = r1.orang.find((o) => o.nama === 'Adit');

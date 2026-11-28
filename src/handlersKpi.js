@@ -178,13 +178,14 @@ export async function perintahKpi(ctx, pesan, { argumen, isOwner }) {
       ...h.events.map((e) => `• ${e.kode} (${e.hari} hari): individu ${fmt(e.individu)}${e.laporanMinus ? ` − laporan ${e.laporanMinus}` : ''} = ${fmt(e.total)}${e.total === null ? ' _(belum dinilai)_' : ''}`),
       ...h.riwayatPoin.map((p) => `• ${p.poin > 0 ? '+' : ''}${p.poin} ${p.alasan}`),
       `Estimasi bonus: ${rupiah(h.bonusMaks)} × ${fmt(h.skor)}% = *${h.bonusDiterima === null ? '-' : rupiah(h.bonusDiterima)}*`,
+      h.reward ? `🏅 *Reward penilaian bulan ini: ${rupiah(h.reward)}* (skor ${fmt(h.skor)} ≥ ${h.rewardBatas})` : `Reward penilaian (skor ≥ ${h.rewardBatas}): belum tercapai`,
     ].join('\n')).join('\n\n'));
   }
   const bulan = bulanArg || rekap[0].bulan;
   const bln = rekap.filter((h) => h.bulan === bulan);
   return balas([
     `🏆 *KPI ${namaBulan(bulan)}*`,
-    ...bln.map((h) => `${h.peringkat ? `${h.peringkat}.` : '–'} ${h.nama} (${h.peran}): *${fmt(h.skor)}*${h.belumDinilai ? ` _(${h.belumDinilai} event belum dinilai)_` : ''} · bonus ${h.bonusDiterima === null ? '-' : rupiah(h.bonusDiterima)}`),
+    ...bln.map((h) => `${h.peringkat ? `${h.peringkat}.` : '–'} ${h.nama} (${h.peran}): *${fmt(h.skor)}*${h.belumDinilai ? ` _(${h.belumDinilai} event belum dinilai)_` : ''} · bonus ${h.bonusDiterima === null ? '-' : rupiah(h.bonusDiterima)}${h.reward ? ` · 🏅 reward ${rupiah(h.reward)}` : ''}`),
     '',
     'Detail: *#kpi Dena* · bulan lain: *#kpi 2026-09*',
   ].join('\n'));

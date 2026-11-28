@@ -73,8 +73,10 @@ export async function rincianGajian(ctx, event) {
     const dariLalu = bawa.get(kunci(o.nama)) || 0;
     const total = dariLalu + o.telat + o.lain;
     const potong = Math.min(total, Math.max(0, o.upah));
-    const transfer = o.upah - potong + (o.bonusDiterima ?? 0);
-    return { ...o, denda: { telat: o.telat, lain: o.lain, dariLalu, total, potong, dibawa: total - potong }, transfer, rekening: rek(o.nama) };
+    // Bonus kerajinan absensi: bersih (tidak terpotong denda), langsung masuk gaji.
+    const kerajinan = (r.bonusKerajinan?.orang || []).some((n) => sama(n, o.nama)) ? r.bonusKerajinan.nominal : 0;
+    const transfer = o.upah - potong + (o.bonusDiterima ?? 0) + kerajinan;
+    return { ...o, kerajinan, denda: { telat: o.telat, lain: o.lain, dariLalu, total, potong, dibawa: total - potong }, transfer, rekening: rek(o.nama) };
   });
   return { r, ev, orang, atur: data.atur };
 }
@@ -112,17 +114,19 @@ export async function perintahGajian(ctx, pesan, event, { isOwner }) {
         : `bonus ${rupiah(o.bonus)} × KPI ${Math.round(o.skor)}% = ${rupiah(o.bonusDiterima)}`;
     if (o.bonus && o.skor === null) adaBelumDinilai = true;
     totalTetap += o.transfer;
-    baris.push(`• *${o.nama}*: gaji pokok ${rupiah(o.upah)} + ${bonusTeks} → *${rupiah(o.transfer)}*${teksPotong(o)}${o.rekening ? `\n   🏦 ${o.rekening}` : '\n   🏦 _rekening belum ada_'}`);
+    baris.push(`• *${o.nama}*: gaji pokok ${rupiah(o.upah)} + ${bonusTeks}${o.kerajinan ? ` + 🎁 bonus kerajinan absensi ${rupiah(o.kerajinan)}` : ''} → *${rupiah(o.transfer)}*${teksPotong(o)}${o.rekening ? `\n   🏦 ${o.rekening}` : '\n   🏦 _rekening belum ada_'}`);
   }
   if (!tetap.length) baris.push('_(tidak ada karyawan tetap)_');
   baris.push(`*Total karyawan tetap: ${rupiah(totalTetap)}*`);
   if (harian.length) {
     baris.push('', '*DW & kasir* (upah harian, biasanya dibayar PIC di lokasi)');
-    for (const o of harian) baris.push(`• ${o.nama} (${o.peran}): ${o.hari} hari → ${rupiah(o.upah + o.bonus)}${o.bonus ? ` (termasuk bonus ${rupiah(o.bonus)})` : ''}${o.transfer !== o.upah + o.bonus ? ` → *${rupiah(o.transfer)}*` : ''}${teksPotong(o)}`);
+    for (const o of harian) baris.push(`• ${o.nama} (${o.peran}): ${o.hari} hari → ${rupiah(o.upah + o.bonus)}${o.bonus ? ` (termasuk bonus ${rupiah(o.bonus)})` : ''}${o.kerajinan ? ` + 🎁 bonus kerajinan absensi ${rupiah(o.kerajinan)}` : ''}${o.transfer !== o.upah + o.bonus ? ` → *${rupiah(o.transfer)}*` : ''}${teksPotong(o)}`);
   }
   const dwCatatan = r.barisTim.find((o) => o.catatanGaji);
   if (dwCatatan) baris.push('', `*DW & kasir* sesuai catatan gaji: ${rupiah(dwCatatan.upah)}`);
   if (r.setoranPic?.length) baris.push('', `*PIC*: ${r.setoranPic.map((p) => `${p.nama} ${rupiah(p.total)} (fee + uang terpakai, lihat *#setor*)`).join(', ')}`);
+  if (r.bonusKerajinan?.orang?.length) baris.push('', `🎁 *Bonus kerajinan absensi* ${rupiah(r.bonusKerajinan.nominal)}/orang (tidak pernah telat & tidak bolos): ${r.bonusKerajinan.orang.join(', ')}. Dibayar bersih langsung di gaji (tidak terpotong denda).`);
+  baris.push('_Reward penilaian bulanan (skor KPI bulan ≥ batas) dibayar terpisah: lihat *#kpi*._');
   baris.push('', adaBelumDinilai
     ? '_Bonus baru final setelah PIC menilai KPI (*#nilai*). Sehari setelah event selesai bot meminta penilaian otomatis._'
     : '_Bonus = bonus omzet × skor KPI. Gaji pokok 2,5 jt dibagi jumlah event yang dijaga dalam sebulan._');

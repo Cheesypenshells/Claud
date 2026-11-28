@@ -269,6 +269,7 @@ const KOLOM_KPI_BULAN = [
   { label: 'Poin Plus', lebar: 85, format: 'poin' }, { label: 'Poin Minus', lebar: 90, format: 'poin' },
   { label: 'SKOR AKHIR (maks 100)', lebar: 140, format: 'poin' },
   { label: 'Bonus Maksimal', lebar: 130, format: 'rupiah' }, { label: 'Estimasi Bonus Diterima', lebar: 160, format: 'rupiah' },
+  { label: 'Reward Penilaian Bulanan', lebar: 170, format: 'rupiah' },
   { label: 'Catatan', lebar: 260 },
 ];
 const KOLOM_KPI_EVENT = [
@@ -292,6 +293,7 @@ const CARA_HITUNG_KPI = [
   ['Nilai bawaan', 'Kalau belum ada penilaian harian sama sekali, owner bisa memberi nilai bawaan satu event (mis. 80%) lewat #bawaan. Penilaian harian yang masuk menggantikan nilai bawaan itu.'],
   ['Laporan per bagian', 'Pembagian tugas harian jam 08.00: Kasir #depan & #followers · Pemanggang #grill · Getok #cooler · Plating #nampan. Laporan bagian yang tidak dikirim −2 untuk yang bertugas hari itu.'],
   ['Skor bulan', 'Rata-rata skor semua event di bulan itu (ditimbang hari kerja), ditambah poin plus dan dikurangi poin minus.'],
+  ['Bonus kerajinan', 'Absensi: tidak pernah telat & tidak bolos dalam satu event → bonus tetap per event (bawaan Rp 200.000, Pengaturan bonus_absen_event), dibayar bersih langsung di gaji. Penilaian: skor KPI bulan ≥ batas (bawaan 90, Pengaturan bonus_nilai_batas) → reward bulanan (bawaan Rp 500.000, bonus_nilai_nominal), dibayar terpisah oleh owner.'],
   ['Poin plus / minus', 'Dicatat owner: #poin Dena +20 bantu masak bumbu · #poin Dena -10 SOP tidak dikerjakan · batalkan: #poinbatal K0001.'],
   ['Bonus', 'Poin = persen klaim bonus. Skor 100 → 100% bonus maksimal; skor 80 → 80%. Bonus maksimal dari hitungan event (karyawan tetap: % omzet; DW & kasir: bonus harian).'],
   ['Peringkat', 'Diurutkan dari skor akhir tertinggi per bulan. Karyawan yang eventnya belum dinilai PIC belum punya skor.'],
@@ -301,7 +303,7 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
   const rekap = rekapBulanKPI(hasil, { ...bahan, poin });
   const evIndex = new Map(hasil.map((r) => [r.event.kode, r.event]));
   const bulan = rekap.map((h) => [namaBulan(h.bulan), h.peringkat || '', h.nama, h.peran, h.jumlahEvent, h.hari,
-    h.individu ?? '', h.plus, h.minus, h.skor ?? '', h.bonusMaks, h.bonusDiterima ?? '',
+    h.individu ?? '', h.plus, h.minus, h.skor ?? '', h.bonusMaks, h.bonusDiterima ?? '', h.reward || 0,
     h.belumDinilai ? `${h.belumDinilai} event belum dinilai PIC` : '']);
   const perEvent = hasil.flatMap((r) => skorEventAtauArsip(r, bahan).map((s) => {
     const e = evIndex.get(s.kode);

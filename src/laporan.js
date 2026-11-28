@@ -213,6 +213,7 @@ export function hitungEvent(event, data) {
   const gajiTetap = barisTim.filter((o) => o.peran === PERAN.TETAP).reduce((s, o) => s + o.upah, 0);
   const upahHarian = barisTim.filter((o) => o.peran === PERAN.DW || o.peran === PERAN.KASIR).reduce((s, o) => s + o.upah, 0);
   const totalBonus = barisTim.reduce((s, o) => s + o.bonus, 0);
+  const bonusKerajinan = data.bonusAbsen?.[kode] || { nominal: 0, orang: [], total: 0 };
   const gajiTercatat = trxGaji.reduce((s, t) => s + num(t.nominal), 0);
 
   // ---------- Budget makan ----------
@@ -261,9 +262,9 @@ export function hitungEvent(event, data) {
     ['Upah DW + kasir', gajiTercatat || upahHarian, gajiTercatat
       ? `Dibayar lewat grup (${trxGaji.length} catatan), dicocokkan per nama di tabel Tim & Gaji`
       : 'Estimasi dari daftar tim'],
-    ['Estimasi bonus (poin KPI 100%)', totalBonus, omzetBersih > ATURAN.bonusTetap.batasOmzet
+    ['Estimasi bonus (poin KPI 100%)', totalBonus + bonusKerajinan.total, (omzetBersih > ATURAN.bonusTetap.batasOmzet
       ? `Senior: ${jumlahEventBulan >= 2 ? '1% omzet kotor per orang (2+ event dalam sebulan)' : `0,5% omzet kotor dibagi ${Math.max(1, jumlahTetap)} senior (1 event dalam sebulan)`}`
-      : 'Senior: omzet kotor belum di atas 100 jt, tidak ada bonus'],
+      : 'Senior: omzet kotor belum di atas 100 jt, tidak ada bonus') + (bonusKerajinan.total ? ` · Bonus kerajinan absensi ${bonusKerajinan.orang.length} orang × ${bonusKerajinan.nominal.toLocaleString('id-ID')}` : '')],
     ['Iklan & endorse', jumlahKategori(KATEGORI.IKLAN), ''],
     ['Tak terduga', jumlahKategori(KATEGORI.TAK_TERDUGA), 'Sakit, ganti rugi, lain-lain'],
     ['Lain-lain', lainnya, ''],
@@ -346,6 +347,7 @@ export function hitungEvent(event, data) {
   return {
     alokasi,
     setoranPic,
+    bonusKerajinan,
     event, hari, harian, omzetBersih, biaya, totalBiaya, nilaiSisaKembali, laba, nilaiGratis, jumlahHariJualan: tanggalJualan.length,
     labaSebelumFee, feePic, feePicPersen, namaPic, bagiHasil, potonganIO,
     penggantian,

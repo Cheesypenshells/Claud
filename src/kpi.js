@@ -19,6 +19,7 @@
 import { PERAN } from './parsers.js';
 import { tanggalLokal, tambahHari } from './util.js';
 import { komplainAktif } from './komplain.js';
+import { aturBonus } from './bonusKerajinan.js';
 
 // Semua data yang dipakai KPI, sekali baca (tab yang belum ada dianggap kosong).
 export async function bahanKpi(store) {
@@ -32,7 +33,8 @@ export async function bahanKpi(store) {
   const dispensasi = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'dispensasi_jobdesk')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{4}-\d{2}-\d{2})/g)].map((m) => [m[1], m[2]]));
   // Pengaturan "kinerja_default": "SMR26-11=80" = nilai harian bawaan (persen) untuk orang yang belum punya nilai harian.
   const kinerjaBawaan = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'kinerja_default')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{1,3}(?:[.,]\d+)?)/g)].map((m) => [m[1], Number(m[2].replace(',', '.'))]));
-  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, arsipKpi };
+  const aturBon = aturBonus(Object.fromEntries(pengaturan.map((r) => [r.kunci, r.nilai])));
+  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, arsipKpi, aturBonus: aturBon };
 }
 
 // Menit dari teks waktu "YYYY-MM-DD HH:MM[:SS]" (WIB).
@@ -225,6 +227,7 @@ export function teksOtomatis(s) {
 
 // Rekap per bulan per orang. hasilEvent = [hitungEvent...]; poin = baris tab "Poin KPI".
 export function rekapBulanKPI(hasilEvent, { poin = [], ...bahan } = {}) {
+  const aturB = bahan.aturBonus || aturBonus({});
   const peta = new Map(); // `${bulan}|${nama}` -> data
   const ambil = (bulan, nama, peran) => {
     const kunci = `${bulan}|${String(nama).trim().toLowerCase()}`;
@@ -259,6 +262,8 @@ export function rekapBulanKPI(hasilEvent, { poin = [], ...bahan } = {}) {
       hari: d.events.reduce((s, e) => s + (e.hari || 0), 0),
       individu: rata('individu'), kelompok: rata('kelompok'), skorKomponen, plus: d.plus, minus: d.minus, skor,
       bonusMaks, bonusDiterima: skor === null ? null : Math.round(bonusMaks * skor / 100),
+      // Reward penilaian bulanan: skor bulan >= batas -> nominal tetap (dibayar owner terpisah dari gaji event).
+      reward: skor !== null && aturB.nilaiNominal && skor >= aturB.nilaiBatas ? aturB.nilaiNominal : 0, rewardBatas: aturB.nilaiBatas,
       belumDinilai: belum, events: d.events, riwayatPoin: d.riwayatPoin,
     };
   });

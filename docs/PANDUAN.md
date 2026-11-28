@@ -652,3 +652,7 @@ Di **hari terakhir event**, bot mengirim chat pribadi ke owner: jam **08.00** (t
 
 ## Nilai bawaan KPI (`#bawaan`)
 Kalau penilaian harian belum ada sama sekali, owner bisa memberi **nilai bawaan** satu event, misalnya `#bawaan SMR26-11 80` (chat pribadi) atau `#bawaan 80` (grup event). Orang yang belum punya penilaian harian di event itu dihitung 80% (kinerja, attitude, karir). Begitu penilaian harian asli masuk, nilai asli menggantikan nilai bawaan. Hapus: `#bawaan SMR26-11 hapus`. Tersimpan di Pengaturan `kinerja_default`.
+
+## Bonus kerajinan
+- **Bonus absensi (per event):** Rp 200.000 untuk yang **tidak pernah telat dan tidak bolos** (tanpa izin) di event itu. Dibayar **bersih langsung di gaji** (tidak terpotong denda) dan diinfokan di `#gajian` sebagai "🎁 bonus kerajinan absensi". Telat yang dendanya dihapus owner ("bebas denda") dianggap tidak telat. PIC tidak ikut. Nominal diubah di Pengaturan `bonus_absen_event`. Biayanya ikut masuk baris bonus di rekap event.
+- **Reward penilaian (per bulan):** skor KPI bulan **≥ 90** → reward Rp 500.000, dibayar terpisah oleh owner. Terlihat di `#kpi` dan tab Peringkat & Bonus (kolom Reward Penilaian Bulanan). Batas dan nominal diubah di Pengaturan `bonus_nilai_batas` dan `bonus_nilai_nominal` (mis. 95).

@@ -1,5 +1,6 @@
 // Mengisi harga awal dan memperbarui data sheet Main dari semua tab.
 
+import { bonusKerajinanAbsen } from './bonusKerajinan.js';
 import { BAHAN_AWAL, MENU_AWAL } from './katalog.js';
 import { hitungEvent, barisDataMain } from './laporan.js';
 import { ubahInputManual } from './inputManual.js';
@@ -40,6 +41,13 @@ export async function bacaData(store) {
     data.bahan = [...bahan, ...manual.bahan.filter(milik)];
     data.gratis = [...gratis, ...manual.gratis.filter(milik)];
   }
+  // Bonus kerajinan absensi per event (lihat bonusKerajinan.js): dipakai biaya event & #gajian.
+  const bacaTab = async (t) => { try { return await store.all(t); } catch { return []; } };
+  const [absensi, izin, arsipKpi] = await Promise.all([bacaTab('Absensi'), bacaTab('Jadwal Absen'), bacaTab('Arsip KPI')]);
+  const mulaiGaji = /^\d{4}-\d{2}-\d{2}$/.test(String(atur.gaji_mulai || '')) ? atur.gaji_mulai : '2026-11-14';
+  const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  data.bonusAbsen = Object.fromEntries(data.events.filter((e) => String(e.mulai || '') >= mulaiGaji)
+    .map((e) => [e.kode, bonusKerajinanAbsen({ event: e, tim: data.tim, absensi, izin, arsipKpi, atur, hariIni })]));
   return data;
 }
 
