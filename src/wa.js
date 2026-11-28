@@ -140,6 +140,8 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
         const waktu = new Date(Number(m.messageTimestamp) * 1000);
         if (type === 'append' && Date.now() - waktu.getTime() > BATAS_TERTUNDA_MS) continue;
         const { teks, adaFoto, kutipan, diteruskan } = isiPesan(m);
+        // Orang yang di-tag (@) di pesan: dipakai untuk denda ("denda 100rb @Imam ...").
+        const mentions = [...new Set(Object.values(m.message || {}).flatMap((v) => (v && typeof v === 'object' && v.contextInfo?.mentionedJid) || []).map((j) => angkaId(j)).filter(Boolean))];
         if (!teks && !adaFoto) continue;
 
         if (!pribadi && !namaGrup.has(groupId)) {
@@ -157,6 +159,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
           text: teks,
           adaFoto,
           diteruskan,
+          mentions,
           waktu,
           kutipan,
           // Foto diunduh hanya kalau dibutuhkan (memeriksa bukti trf untuk catatan yang nominalnya sama).

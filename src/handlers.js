@@ -26,6 +26,7 @@ import { perintahRekening, jawabRekening, perintahSetor, tanyaRekeningPic, jawab
 import { perintahGajian } from './gajian.js';
 import { perintahJobdesk, jawabPandu } from './jobdesk.js';
 import { jawabTindak } from './tindakKomplain.js';
+import { prosesDendaNatural, lanjutDendaNatural, daftarDenda } from './dendaPintar.js';
 import { perintahStok, perintahSidak, jawabSidak, eventSidak } from './stokHarian.js';
 import { perintahRusak, jawabRusak, perintahDendaLangsung } from './bahanRusak.js';
 import { perintahRapor, perintahKpiSaya } from './raporKpi.js';
@@ -1129,6 +1130,13 @@ export async function handlePesan(ctx, pesan) {
     const j = await jawabAnggota(ctx, pesan, event);
     if (j) return balas(j.teks);
   }
+  // Denda / penurunan nilai dengan kalimat biasa ("denda 100rb imam pemanggang gosong"), oleh owner atau PIC.
+  if (!cmd && ctx.sesi && event && (grup.jenis === 'event' || grup.jenis === 'pengeluaran')) {
+    const lanjut = await lanjutDendaNatural(ctx, pesan, event, String(pesan.text || '').trim());
+    if (lanjut) return lanjut;
+    const dn = await prosesDendaNatural(ctx, pesan, event, String(pesan.text || '').trim());
+    if (dn) return dn;
+  }
   // Absensi foto di grup tim (dan reply owner/PIC "tolak" / "bebas denda" ke foto absen).
   if (event && grup.jenis === 'event' && (!cmd || (['absen', 'absensi', 'hadir'].includes(cmd.perintah) && !cmd.argumen.length))) {
     const absen = await tanganiAbsen(ctx, pesan, event, { isOwner });
@@ -1444,6 +1452,7 @@ export async function handlePesan(ctx, pesan) {
         return perintahRusak(ctx, pesan, event, cmd, { grupPengeluaran: gp });
       }
       case 'denda':
+        if (/^(daftar|lihat|rekap|list)$/i.test(cmd.argumen[0] || cmd.sisaBaris || '')) return event ? daftarDenda(ctx, event, cmd.argumen[1] || '') : balas('⚠️ Ketik di grup event.');
         return perintahDendaLangsung(ctx, pesan, event, cmd, { isOwner });
       case 'gantirugi': {
         // Dengan kode RS = keputusan bahan rusak; tanpa kode = denda langsung ke orangnya (#gantirugi imam 30rb).

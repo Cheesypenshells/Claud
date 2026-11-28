@@ -187,6 +187,7 @@ export const KOLOM = {
       k('tanggal', 'Tanggal', 105), k('kode_event', 'Kode Event', 110), k('nama', 'Nama', 140), k('jumlah', 'Jumlah', 110, { format: 'rupiah' }),
       k('jenis', 'Jenis', 120), k('alasan', 'Alasan', 320), k('oleh', 'Diputuskan Oleh', 160),
       k('status', 'Status', 85, { catatan: 'OK / BATAL' }), k('dicatat', 'Waktu Dicatat', 140),
+      k('bagian', 'Bagian', 110), k('tempat', 'Tempat (kota)', 120),
     ],
   },
   // Tindakan PIC atas komplain pelanggan: denda (masuk tab Denda) atau penurunan nilai (mengurangi skor KPI event -> bonus).

@@ -11,6 +11,7 @@ import { rupiah } from './util.js';
 import { bacaData } from './main.js';
 import { hitungEvent, ATURAN } from './laporan.js';
 import { skorEventAtauArsip, bahanKpi } from './kpi.js';
+import { daftarPotongan, teksPotongan } from './potongan.js';
 import { PERAN } from './parsers.js';
 import { komplainAktif } from './komplain.js';
 
@@ -41,7 +42,7 @@ function dasarGajian(ev, data, kpiBahan, absensi, dendaLain) {
     const telat = !absensiEv.length && s?.dendaTelat !== undefined ? Number(s.dendaTelat) || 0
       : absensiEv.filter((a) => sama(a.nama, o.nama) && String(a.status || 'OK').toUpperCase() !== 'DITOLAK').reduce((t, a) => t + (Number(a.denda) || 0), 0);
     const lain = dendaLain.filter((x) => x.kode_event === ev.kode && sama(x.nama, o.nama) && x.status !== 'BATAL').reduce((t, x) => t + (Number(x.jumlah) || 0), 0);
-    return { ...o, skor: total, bonusDiterima, telat, lain };
+    return { ...o, skor: total, bonusDiterima, telat, lain, potongan: daftarPotongan({ absensi, denda: dendaLain, tindakan: kpiBahan.tindakan || [] }, ev, o.nama) };
   });
   return { r, orang };
 }
@@ -84,9 +85,13 @@ export async function rincianGajian(ctx, event) {
 // Teks potongan satu orang (dari gaji pokok).
 function teksPotong(o) {
   const d = o.denda;
-  if (!d.total) return '';
-  const asal = [d.telat ? `telat absen ${rupiah(d.telat)}` : '', d.lain ? `selisih stok/ganti rugi ${rupiah(d.lain)}` : '', d.dariLalu ? `sisa event lalu ${rupiah(d.dariLalu)}` : ''].filter(Boolean).join(' + ');
-  return `\n   ✂️ denda ${rupiah(d.total)} (${asal}) → dipotong dari gaji pokok ${rupiah(d.potong)}${d.dibawa ? `, *sisa ${rupiah(d.dibawa)} dibawa ke event berikutnya*` : ''}`;
+  if (!d.total) {
+    const nilai = (o.potongan || []).filter((p) => !p.nominal);
+    return nilai.length ? `\n   📉 penurunan nilai (mengurangi bonus):${nilai.map((p) => `\n      • ${teksPotongan(p, { rupiah })}`).join('')}` : '';
+  }
+  const asal = [d.telat ? `telat absen ${rupiah(d.telat)}` : '', d.lain ? `denda lain (stok/ganti rugi/owner/PIC) ${rupiah(d.lain)}` : '', d.dariLalu ? `sisa event lalu ${rupiah(d.dariLalu)}` : ''].filter(Boolean).join(' + ');
+  const rinci = (o.potongan || []).map((p) => `\n      • ${teksPotongan(p, { rupiah })}`).join('');
+  return `\n   ✂️ denda ${rupiah(d.total)} (${asal}) → dipotong dari gaji pokok ${rupiah(d.potong)}${d.dibawa ? `, *sisa ${rupiah(d.dibawa)} dibawa ke event berikutnya*` : ''}${rinci}`;
 }
 
 export async function perintahGajian(ctx, pesan, event, { isOwner }) {

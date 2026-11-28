@@ -22,12 +22,13 @@ import { PERAN } from './parsers.js';
 import { tanggalLokal, tambahHari } from './util.js';
 import { komplainAktif } from './komplain.js';
 import { aturBonus } from './bonusKerajinan.js';
+import { daftarPotongan } from './potongan.js';
 
 // Semua data yang dipakai KPI, sekali baca (tab yang belum ada dianggap kosong).
 export async function bahanKpi(store) {
   const baca = async (tab) => { try { return await store.all(tab); } catch { return []; } };
-  const [nilai, absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, pengaturan, arsipKpi, tindakan] = await Promise.all(
-    ['Nilai KPI', 'Absensi', 'Jadwal Absen', 'Antrian', 'Laporan Foto', 'Jobdesk', 'Tugas Harian', 'Sidak Stok', 'Nilai Harian', 'Pengaturan', 'Arsip KPI', 'Tindakan Komplain'].map(baca));
+  const [nilai, absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, pengaturan, arsipKpi, tindakan, denda] = await Promise.all(
+    ['Nilai KPI', 'Absensi', 'Jadwal Absen', 'Antrian', 'Laporan Foto', 'Jobdesk', 'Tugas Harian', 'Sidak Stok', 'Nilai Harian', 'Pengaturan', 'Arsip KPI', 'Tindakan Komplain', 'Denda'].map(baca));
   // Pengaturan "bebas_laporan": tanggal (YYYY-MM-DD, pisah koma) yang laporan bagiannya tidak memotong KPI (mis. bot mati).
   const bebasLaporan = String(pengaturan.find((r) => r.kunci === 'bebas_laporan')?.nilai || '').match(/\d{4}-\d{2}-\d{2}/g) || [];
   // Pengaturan "dispensasi_jobdesk": "SMR26-11=2026-11-25, KODE=YYYY-MM-DD" = laporan jobdesk/loading yang belum masuk
@@ -36,7 +37,7 @@ export async function bahanKpi(store) {
   // Pengaturan "kinerja_default": "SMR26-11=80" = nilai harian bawaan (persen) untuk orang yang belum punya nilai harian.
   const kinerjaBawaan = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'kinerja_default')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{1,3}(?:[.,]\d+)?)/g)].map((m) => [m[1], Number(m[2].replace(',', '.'))]));
   const aturBon = aturBonus(Object.fromEntries(pengaturan.map((r) => [r.kunci, r.nilai])));
-  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, tindakan, arsipKpi, aturBonus: aturBon };
+  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, tindakan, denda, arsipKpi, aturBonus: aturBon };
 }
 
 // Menit dari teks waktu "YYYY-MM-DD HH:MM[:SS]" (WIB).
@@ -99,7 +100,7 @@ export function skorEventAtauArsip(r, bahan = {}) {
 }
 
 // Skor KPI tiap orang di satu event. r = hasil hitungEvent; nilai = baris tab "Nilai KPI".
-export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, kinerjaBawaan = {}, tindakan = [], hariIni = tanggalLokal(new Date()) } = {}) {
+export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, kinerjaBawaan = {}, tindakan = [], denda = [], hariIni = tanggalLokal(new Date()) } = {}) {
   const kode = r.event.kode;
   const milik = nilai.filter((n) => n.kode_event === kode && aktif(n));
   const target = num(r.event.target_omzet);
@@ -199,7 +200,7 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
     const individu = adaIndividu ? bulat(ASPEK.reduce((s, a) => s + (rinci[a] ?? 0), 0)) : null;
     return {
       kode, nama: o.nama, peran: o.peran, hari: o.hari, ...rinci, individu,
-      omzet, stok, selisihStok, komplain: komplainPoin, jumlahKomplain, potongNilai, tim, kelompok, tunggu, hariLambat: hariLambat.map(([t, m]) => `${t.slice(5)} ${m} mnt`), lambatMinus,
+      omzet, stok, selisihStok, komplain: komplainPoin, jumlahKomplain, potongNilai, potongan: daftarPotongan({ absensi, denda, tindakan }, r.event, o.nama), tim, kelompok, tunggu, hariLambat: hariLambat.map(([t, m]) => `${t.slice(5)} ${m} mnt`), lambatMinus,
       otomatis, laporanMinus, laporanTerlewat: [...new Set(terlewat)],
       total: individu === null || !(n || nh.length) ? null : Math.max(0, Math.min(100, bulat(individu - laporanMinus - potongNilai))),
       lengkap, bonusMaks: o.bonus || 0,

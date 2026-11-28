@@ -10,7 +10,8 @@ import { hitungEvent } from './laporan.js';
 import { bacaData } from './main.js';
 import { skorEventAtauArsip, bahanKpi, BOBOT, ATURAN_OTOMATIS } from './kpi.js';
 import { ikutGajian } from './gajian.js';
-import { tanggalLokal } from './util.js';
+import { tanggalLokal, rupiah } from './util.js';
+import { teksPotongan } from './potongan.js';
 
 const balas = (text) => [{ text }];
 const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -52,6 +53,7 @@ export function teksRapor(s, ev, { sementara = false } = {}) {
   baris.push(`${lampu(s.attitude, BOBOT.attitude)} Sikap kerja ${f(s.attitude)}/${BOBOT.attitude}`);
   baris.push(`${lampu(s.karir, BOBOT.karir)} Pengembangan ${f(s.karir)}/${BOBOT.karir}`);
   if (s.potongNilai) baris.push('', `🔻 Penurunan nilai −${s.potongNilai} atas komplain pelanggan (diputuskan PIC)`);
+  if (s.potongan?.length) baris.push('', '🔻 *Potongan & alasannya*', ...s.potongan.map((p) => `• ${teksPotongan(p, { rupiah })}`));
   if (s.laporanMinus) baris.push('', `🔻 Laporan terlewat −${s.laporanMinus}: ${tglTeks(s.laporanTerlewat.join(', '))}`);
 
   // Dua hal yang paling bisa ditingkatkan (rasio terendah, individu lebih dulu).
