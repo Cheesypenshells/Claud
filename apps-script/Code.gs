@@ -153,13 +153,23 @@ function ubah_(t, baris, o) {
 // PIN kasir (staf) ATAU PIN owner boleh masuk halaman kasir; riwayat omzet & riwayat transaksi hanya untuk PIN owner.
 function cekPin_(pin) {
   var benar = pinKasir_();
-  var owner = pinOwner_();
-  var sah = (benar && String(pin) === benar) || (owner && String(pin) === owner);
-  if (!sah) throw new Error('PIN salah');
+  var p = String(pin === undefined || pin === null ? '' : pin);
+  if (benar && p === benar) return;                 // PIN kasir tidak pernah dikunci (kasir jualan tetap lancar)
+  if (peranPin_(p) === 'owner') return;
+  gagalPin_();
+  throw new Error(ownerTerkunci_() ? 'Terlalu banyak PIN yang salah. Coba lagi beberapa menit lagi.' : 'PIN salah');
 }
+// Perlindungan PIN owner dari tebak-tebakan: 8 PIN salah dalam 10 menit -> PIN OWNER dikunci 15 menit (PIN kasir tetap jalan).
+function gagalPin_() {
+  var c = CacheService.getScriptCache();
+  var n = Number(c.get('gagal_pin') || 0) + 1;
+  c.put('gagal_pin', String(n), 600);
+  if (n >= 8) c.put('kunci_owner', '1', 900);
+}
+function ownerTerkunci_() { return CacheService.getScriptCache().get('kunci_owner') === '1'; }
 function peranPin_(pin) {
   var owner = pinOwner_();
-  return owner && String(pin) === owner ? 'owner' : 'kasir';
+  return owner && String(pin) === owner && !ownerTerkunci_() ? 'owner' : 'kasir';
 }
 
 function cekPinPic_(pin) {
@@ -479,7 +489,8 @@ function pinOwner_() { return prop_('OWNER_PIN') || atur_('pin_owner') || pinPic
 function cekPinOwner_(pin) {
   var benar = pinOwner_();
   if (!benar) throw new Error('PIN owner belum diatur. Owner: isi Pengaturan pin_owner.');
-  if (String(pin || '') !== benar) throw new Error('PIN owner salah. Riwayat transaksi hanya boleh diubah owner.');
+  if (ownerTerkunci_()) throw new Error('Terlalu banyak PIN yang salah. Coba lagi beberapa menit lagi.');
+  if (String(pin || '') !== benar) { gagalPin_(); throw new Error('PIN owner salah. Riwayat transaksi hanya boleh diubah owner.'); }
 }
 function tambahHariTgl_(ymd, n) {
   var p = String(ymd).split('-');
@@ -1201,7 +1212,7 @@ var GAYA =
 var HTML_KASIR =
   "<header><img src=\"__ASET__logo-putih.png\" alt=\"Cheesy Pen Shells\"><div class=\"merek\"><b>KASIR ANTRIAN</b><small>Cheesy Pen Shells</small></div><span id=\"ev\" class=\"kanan\"></span></header>\n" +
   "<main>\n" +
-  "<div id=\"masuk\" class=\"kartu\"><label for=\"pin\">PIN (kasir atau owner)</label><input id=\"pin\" type=\"password\" inputmode=\"numeric\"><br><br><button onclick=\"masuk()\">Masuk</button><p id=\"salah\" style=\"color:var(--merah)\"></p></div>\n" +
+  "<div id=\"masuk\" class=\"kartu\"><label for=\"pin\">Masukkan PIN</label><p class=\"redup\" style=\"margin:2px 0 6px\">PIN staf = mode kasir · PIN owner = mode owner</p><input id=\"pin\" type=\"password\" inputmode=\"numeric\"><br><br><button onclick=\"masuk()\">Masuk</button><p id=\"salah\" style=\"color:var(--merah)\"></p></div>\n" +
   "<div id=\"isi\" style=\"display:none\">\n" +
   "<div class=\"kartu\">\n" +
   "<label for=\"event\">Event</label><select id=\"event\" onchange=\"gantiEvent()\"></select>\n" +
@@ -1220,7 +1231,9 @@ var HTML_KASIR =
   "function ambil(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }\n" +
   "function simpan(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }\n" +
   "function hapus(k) { try { localStorage.removeItem(k); } catch (e) { } }\n" +
-  "var PIN = KUNCI || ambil(\"cps_pin\") || \"\";\n" +
+  "// PIN hanya dari link kasir dari bot (&k=...), TIDAK diingat di perangkat: perangkat yang membuka link tanpa PIN selalu diminta mengetik PIN.\n" +
+  "hapus(\"cps_pin\");\n" +
+  "var PIN = KUNCI || \"\";\n" +
   "var PERAN = \"kasir\", PIN_OWNER = \"\";\n" +
   "var data = [], sesi = null, saranKasir = {}, tandaSesi = \"\", events = [];\n" +
   "if (EVLINK) simpan(\"cps_ev\", EVLINK);\n" +
@@ -1251,7 +1264,7 @@ var HTML_KASIR =
   "  google.script.run.withSuccessHandler(function (r) {\n" +
   "    PIN = p; PERAN = r.peran || \"kasir\";\n" +
   "    // PIN owner TIDAK disimpan di perangkat: harus diketik lagi tiap kali halaman dibuka. PIN kasir (staf) boleh diingat.\n" +
-  "    if (PERAN === \"owner\") { PIN_OWNER = p; } else { simpan(\"cps_pin\", p); }\n" +
+  "    if (PERAN === \"owner\") { PIN_OWNER = p; }\n" +
   "    gambarOwner();\n" +
   "    el(\"masuk\").style.display = \"none\"; el(\"isi\").style.display = \"\";\n" +
   "    events = r.events;\n" +
@@ -1265,26 +1278,17 @@ var HTML_KASIR =
   "  }).withFailureHandler(function (e) { el(\"salah\").textContent = e.message; hapus(\"cps_pin\"); }).kasirMasuk(p);\n" +
   "}\n" +
   "function kode() { var k = el(\"event\").value; simpan(\"cps_ev\", k); el(\"ev\").textContent = k + (PERAN === \"owner\" ? \" 👑\" : \"\"); return k; }\n" +
-  "// ---- mode owner: riwayat omzet & riwayat transaksi hanya muncul setelah PIN owner diketik ----\n" +
+  "// ---- mode owner: ditentukan dari PIN yang diketik di layar login (tidak ada tombol \"masuk owner\" di dalam halaman kasir) ----\n" +
   "function gambarOwner() {\n" +
   "  var t = el(\"tombolOwner\"); if (!t) return;\n" +
   "  t.innerHTML = PERAN === \"owner\"\n" +
-  "    ? \"<button class=\\\"kecil abu\\\" style=\\\"margin-top:10px\\\" onclick=\\\"riwayat()\\\">📊 Riwayat omzet</button> <button class=\\\"kecil abu\\\" style=\\\"margin-top:10px\\\" onclick=\\\"riwayatTrx()\\\">📜 Riwayat transaksi</button> <button class=\\\"kecil merah\\\" style=\\\"margin-top:10px\\\" onclick=\\\"keluarOwner()\\\">🚪 Keluar mode owner</button>\"\n" +
-  "    : \"<button class=\\\"kecil abu\\\" style=\\\"margin-top:10px\\\" onclick=\\\"masukOwner()\\\">🔐 Masuk mode owner</button>\";\n" +
+  "    ? \"<button class=\\\"kecil abu\\\" style=\\\"margin-top:10px\\\" onclick=\\\"riwayat()\\\">📊 Riwayat omzet</button> <button class=\\\"kecil abu\\\" style=\\\"margin-top:10px\\\" onclick=\\\"riwayatTrx()\\\">📜 Riwayat transaksi</button> <button class=\\\"kecil merah\\\" style=\\\"margin-top:10px\\\" onclick=\\\"keluarOwner()\\\">🚪 Keluar (kunci lagi)</button>\"\n" +
+  "    : \"\";\n" +
   "  el(\"ev\").textContent = (el(\"event\") && el(\"event\").value ? el(\"event\").value : \"\") + (PERAN === \"owner\" ? \" 👑\" : \"\");\n" +
   "}\n" +
-  "function masukOwner() {\n" +
-  "  var p = prompt(\"Masukkan PIN owner:\");\n" +
-  "  if (!p) return;\n" +
-  "  google.script.run.withSuccessHandler(function (r) {\n" +
-  "    if (r.peran !== \"owner\") { pesan(\"⚠️ Itu bukan PIN owner.\"); return; }\n" +
-  "    PIN_OWNER = p; PERAN = \"owner\"; gambarOwner(); pesan(\"👑 Mode owner aktif (PIN tidak disimpan di perangkat ini).\");\n" +
-  "  }).withFailureHandler(function (e) { pesan(\"⚠️ \" + e.message); }).kasirMasuk(p);\n" +
-  "}\n" +
   "function keluarOwner() {\n" +
-  "  // Masuk lewat PIN owner di layar login: PIN kasir tidak diketahui, jadi muat ulang ke layar login.\n" +
-  "  if (PIN === PIN_OWNER) { PIN = \"\"; PIN_OWNER = \"\"; PERAN = \"kasir\"; hapus(\"cps_pin\"); location.reload(); return; }\n" +
-  "  PIN_OWNER = \"\"; PERAN = \"kasir\"; gambarOwner(); pesan(\"Mode owner ditutup.\");\n" +
+  "  // Kembali ke layar login (PIN owner tidak tersimpan di mana pun).\n" +
+  "  PIN = \"\"; PIN_OWNER = \"\"; PERAN = \"kasir\"; location.href = location.href.replace(/([?&])k=[^&]*&?/, \"$1\").replace(/[?&]$/, \"\");\n" +
   "}\n" +
   "function gantiEvent() { tandaSesi = \"\"; muat(); }\n" +
   "function muat() { google.script.run.withSuccessHandler(tampil).daftarAntrian(PIN, kode()); }\n" +

@@ -122,12 +122,12 @@ export async function perintahKasirnya(ctx, event, isi, { isOwner }) {
   return balas(teksMintaKasir(event, nama));
 }
 // Pengaturan: url_antrian (link /exec web app) dan pin_kasir (sama dengan KASIR_PIN di Apps Script).
-export function linkKasir(atur, kode = '') {
+export function linkKasir(atur, kode = '', { tanpaPin = false } = {}) {
   if (!atur.url_antrian) return '';
-  return `${atur.url_antrian}?p=kasir${atur.pin_kasir ? `&k=${encodeURIComponent(atur.pin_kasir)}` : ''}${kode ? `&e=${encodeURIComponent(kode)}` : ''}`;
+  return `${atur.url_antrian}?p=kasir${atur.pin_kasir && !tanpaPin ? `&k=${encodeURIComponent(atur.pin_kasir)}` : ''}${kode ? `&e=${encodeURIComponent(kode)}` : ''}`;
 }
 
-const teksKasir = (event, link) => `🧾 *Link kasir antrian ${event.kode}* (${event.kota})\n${link}\n\nBuka di HP/tablet kasir, langsung masuk (tanpa ketik PIN).\n1. *📷 Pesanan baru – foto struk* → nomor antrian & QR muncul, minta pelanggan scan QR-nya\n2. *📷 Foto & mulai bakar* saat pesanan dibakar\n3. *🔔 Panggil* saat siap → HP pelanggan berbunyi\n_Link ini khusus tim, jangan dibagikan ke pelanggan._`;
+const teksKasir = (event, link, linkOwner = '') => `🧾 *Link kasir antrian ${event.kode}* (${event.kota})\n${link}\n\nBuka di HP/tablet kasir, langsung masuk sebagai *kasir* (tanpa ketik PIN).${linkOwner ? `\n\n👑 *Link owner* (minta PIN dulu: PIN kasir = mode kasir, PIN owner = mode owner):\n${linkOwner}` : ''}\n1. *📷 Pesanan baru – foto struk* → nomor antrian & QR muncul, minta pelanggan scan QR-nya\n2. *📷 Foto & mulai bakar* saat pesanan dibakar\n3. *🔔 Panggil* saat siap → HP pelanggan berbunyi\n_Link ini khusus tim, jangan dibagikan ke pelanggan._`;
 
 // #kasir (owner/PIC): link kasir dibalas di grup tempat perintah diketik.
 export async function perintahKasir(ctx, event, { bolehLihat }) {
@@ -135,7 +135,7 @@ export async function perintahKasir(ctx, event, { bolehLihat }) {
   const atur = Object.fromEntries((await ctx.store.all('Pengaturan')).map((p) => [p.kunci, p.nilai]));
   const link = linkKasir(atur, event?.kode);
   if (!link) return balas('⚠️ Halaman kasir antrian belum dipasang (Pengaturan: url_antrian kosong).');
-  return balas(event ? teksKasir(event, link) : `🧾 *Link kasir antrian*\n${link}`);
+  return balas(event ? teksKasir(event, link, linkKasir(atur, event.kode, { tanpaPin: true })) : `🧾 *Link kasir antrian*\n${link}`);
 }
 
 // Setiap hari event, 2 jam sebelum booth buka (ikut jadwal khusus hari itu; jam buka kosong = 10.00), sekali per hari:

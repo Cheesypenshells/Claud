@@ -406,7 +406,7 @@ test('apps-script: riwayat transaksi (31 hari, hanya selesai/batal) dan ubah han
     cekPin_: () => {}, tab_: () => ({}), baca_: () => tabel.map((r, i) => ({ ...r, _baris: i + 2 })), hariIni_: () => '2026-11-27',
     pinPic_: () => '5555', atur_: () => '', prop_: () => '',
     ubah_: (t, b, isi) => { ubahan.push(isi); Object.assign(tabel[b - 2], isi); }, sekarang_: () => '2026-11-27 10:00:00', tulisBaris_: (t, o) => log.push(o),
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) },
   });
   c.pinKasir_ = () => '1234';
   const r = JSON.parse(JSON.stringify(c.riwayatTransaksi('5555', '2026-11-20')));
@@ -445,9 +445,29 @@ test('apps-script: masuk dengan PIN kasir = peran kasir, PIN owner = peran owner
   const c = {};
   vm.createContext(c);
   vm.runInContext(readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8'), c);
-  Object.assign(c, { pinKasir_: () => '1234', pinPic_: () => '5555', atur_: () => '', prop_: () => '', daftarEvent: () => [] });
+  const simpan = new Map();
+  const CacheService = { getScriptCache: () => ({ get: (k) => simpan.get(k) ?? null, put: (k, v) => simpan.set(k, v), remove: (k) => simpan.delete(k) }) };
+  Object.assign(c, { pinKasir_: () => '1234', pinPic_: () => '5555', atur_: () => '', prop_: () => '', daftarEvent: () => [], CacheService });
   assert.equal(c.kasirMasuk('1234').peran, 'kasir');
   assert.equal(c.kasirMasuk('5555').peran, 'owner');
   assert.throws(() => c.kasirMasuk('000000'), /PIN salah/);
   assert.throws(() => c.kasirMasuk(''), /PIN salah/);
+  // tebak-tebakan PIN: 8 PIN salah -> PIN OWNER dikunci, tetapi PIN kasir tetap jalan
+  for (let i = 0; i < 8; i++) { try { c.kasirMasuk(`9${i}99`); } catch { /* salah */ } }
+  assert.throws(() => c.kasirMasuk('5555'), /Terlalu banyak PIN yang salah/);
+  assert.throws(() => c.riwayatTransaksi('5555', ''), /Terlalu banyak PIN yang salah/);
+  assert.equal(c.kasirMasuk('1234').peran, 'kasir');
+  simpan.delete('kunci_owner'); simpan.delete('gagal_pin');
+  assert.equal(c.kasirMasuk('5555').peran, 'owner');
+});
+
+test('#kasir: link staf (PIN di dalam link, langsung masuk) dan link owner (tanpa PIN, harus diketik)', async () => {
+  const { MemoryStore } = await import('../src/store/memory.js');
+  const store = new MemoryStore();
+  await store.append('Pengaturan', { kunci: 'url_antrian', nilai: 'https://u/exec' });
+  await store.append('Pengaturan', { kunci: 'pin_kasir', nilai: '1234' });
+  const r = (await perintahKasir({ store }, { kode: 'TGL26-11', kota: 'Tegal' }, { bolehLihat: true }))[0].text;
+  assert.match(r, /https:\/\/u\/exec\?p=kasir&k=1234&e=TGL26-11/);
+  assert.match(r, /Link owner.*minta PIN dulu.*https:\/\/u\/exec\?p=kasir&e=TGL26-11(?!&k)/s);
+  assert.equal(linkKasir({ url_antrian: 'https://u/exec', pin_kasir: '1234' }, 'TGL26-11', { tanpaPin: true }), 'https://u/exec?p=kasir&e=TGL26-11');
 });
