@@ -643,3 +643,6 @@ Pasang sekali: script.google.com > Proyek baru > tempel isi `Alarm.gs` > jalanka
 - **Hanya owner yang bisa mengubah:** tombol ✏️ meminta **PIN owner** setiap kali menyimpan (tidak disimpan di HP). Bisa mengubah total, menu, membatalkan, atau memulihkan transaksi yang dibatalkan. PIN owner diisi di Pengaturan `pin_owner`; kalau belum diisi, PIN PIC (`pin_pic`) dipakai. Total yang diubah owner ditandai sumber `owner`.
 - Supaya riwayatnya masih ada, `#arsip` tidak langsung menghapus tab **Antrian** dan **Sesi Kasir**: ditahan **31 hari setelah event selesai** (salinannya tetap masuk file event), lalu dibersihkan otomatis tiap hari.
 - Fitur ini ada di kode Apps Script terbaru (Code.gs). Tempel & **Deploy versi baru** di luar jam kasir dipakai.
+
+## Bot menanyakan ke owner (pengingat pribadi)
+Di **hari terakhir event**, bot mengirim chat pribadi ke owner: jam **08.00** (tim & tugas, penilaian harian yang belum, nilai jobdesk yang belum) dan jam **22.30** setelah closing (sisa bahan, loading out, omzet IO, penilaian hari itu). Setiap hal dicek dari data: ✅ kalau sudah, ⏳ kalau belum. Sekali per hari per event.
