@@ -168,14 +168,14 @@ function gagalPin_() {
 }
 function ownerTerkunci_() { return CacheService.getScriptCache().get('kunci_owner') === '1'; }
 function peranPin_(pin) {
-  var owner = pinOwner_();
-  return owner && String(pin) === owner && !ownerTerkunci_() ? 'owner' : 'kasir';
+  return pinPemimpin_().indexOf(String(pin)) >= 0 && String(pin) !== '' && !ownerTerkunci_() ? 'owner' : 'kasir';
 }
 
+// Membatalkan struk: PIN PIC atau PIN owner (kasir/staf tidak boleh).
 function cekPinPic_(pin) {
-  var benar = pinPic_();
-  if (!benar) throw new Error('PIN PIC belum diatur. Owner: isi Pengaturan pin_pic.');
-  if (String(pin || '') !== benar) throw new Error('PIN PIC salah. Pembatalan struk hanya boleh oleh PIC.');
+  var daftar = pinPemimpin_();
+  if (!daftar.length) throw new Error('PIN PIC belum diatur. Owner: isi Pengaturan pin_pic.');
+  if (ownerTerkunci_() || daftar.indexOf(String(pin || '')) < 0) throw new Error('PIN PIC salah. Pembatalan struk hanya boleh oleh PIC atau owner.');
 }
 
 function url_() { return ScriptApp.getService().getUrl(); }
@@ -485,12 +485,21 @@ function riwayatOmzet(pin, kode) {
 
 var HARI_RIWAYAT = 31;
 // PIN owner (Pengaturan: pin_owner, atau Script Property OWNER_PIN). Kalau belum diisi, PIN PIC dipakai (owner = PIC).
-function pinOwner_() { return prop_('OWNER_PIN') || atur_('pin_owner') || pinPic_(); }
+// Akses "selayaknya owner" (riwayat, ubah data) HANYA untuk PIN owner dan PIN PIC. Kasir/staf yang ditunjuk tidak punya keduanya.
+function pinPemimpin_() {
+  var daftar = [];
+  var o = prop_('OWNER_PIN') || atur_('pin_owner');
+  if (o) daftar.push(String(o));
+  var p = pinPic_();
+  if (p && daftar.indexOf(String(p)) < 0) daftar.push(String(p));
+  return daftar;
+}
+function pinOwner_() { return pinPemimpin_()[0] || ''; }
 function cekPinOwner_(pin) {
-  var benar = pinOwner_();
-  if (!benar) throw new Error('PIN owner belum diatur. Owner: isi Pengaturan pin_owner.');
+  var daftar = pinPemimpin_();
+  if (!daftar.length) throw new Error('PIN owner belum diatur. Owner: isi Pengaturan pin_owner atau pin_pic.');
   if (ownerTerkunci_()) throw new Error('Terlalu banyak PIN yang salah. Coba lagi beberapa menit lagi.');
-  if (String(pin || '') !== benar) { gagalPin_(); throw new Error('PIN owner salah. Riwayat transaksi hanya boleh diubah owner.'); }
+  if (daftar.indexOf(String(pin || '')) < 0) { gagalPin_(); throw new Error('PIN owner salah. Riwayat transaksi hanya boleh diubah owner atau PIC.'); }
 }
 function tambahHariTgl_(ymd, n) {
   var p = String(ymd).split('-');
@@ -535,13 +544,15 @@ function tolakKalauSelesai_(o, pin) {
 }
 
 // Setiap perubahan riwayat oleh owner dicatat: kapan, transaksi mana, apa yang diubah, sebelum dan sesudahnya.
-var KOLOM_LOG = [['waktu', 'Waktu'], ['kode_event', 'Kode Event'], ['nomor', 'No. Antrian'], ['id', 'ID Pesanan'], ['bagian', 'Yang Diubah'], ['lama', 'Sebelum'], ['baru', 'Sesudah']];
-function catatLog_(o, isi) {
+var KOLOM_LOG = [['waktu', 'Waktu'], ['kode_event', 'Kode Event'], ['nomor', 'No. Antrian'], ['id', 'ID Pesanan'], ['bagian', 'Yang Diubah'], ['lama', 'Sebelum'], ['baru', 'Sesudah'], ['oleh', 'Diubah Oleh']];
+function catatLog_(o, isi, pin) {
+  var ownerPin = prop_('OWNER_PIN') || atur_('pin_owner');
+  var oleh = ownerPin && String(pin) === String(ownerPin) ? 'Owner' : 'PIC';
   var t = tab_('Log Ubah Transaksi', KOLOM_LOG);
   var nama = { total: 'Total belanja', menu: 'Menu', status: 'Status', sumber_total: 'Asal total' };
   Object.keys(isi).forEach(function (k) {
     if (k === 'sumber_total') return;
-    tulisBaris_(t, { waktu: sekarang_(), kode_event: o.kode_event, nomor: o.nomor, id: o.id, bagian: nama[k] || k, lama: String(o[k] === undefined ? '' : o[k]), baru: String(isi[k]) });
+    tulisBaris_(t, { waktu: sekarang_(), kode_event: o.kode_event, nomor: o.nomor, id: o.id, bagian: nama[k] || k, lama: String(o[k] === undefined ? '' : o[k]), baru: String(isi[k]), oleh: oleh });
   });
 }
 
@@ -566,7 +577,7 @@ function ubahRiwayat(pin, pinOwner, id, perubahan) {
     if (p.menu !== undefined) isi.menu = String(p.menu || '').slice(0, 500);
     if (p.status === STATUS.BATAL || p.status === STATUS.DIAMBIL) isi.status = p.status;
     if (!Object.keys(isi).length) throw new Error('Tidak ada yang diubah.');
-    catatLog_(o, isi);
+    catatLog_(o, isi, pinOwner);
     ubah_(t, o._baris, isi);
     CacheService.getScriptCache().remove('status:' + o.kode_event);
     return ringkas_(baca_(t).filter(function (x) { return x.id === id; })[0], false);

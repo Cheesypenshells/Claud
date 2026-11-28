@@ -116,7 +116,7 @@ test('apps-script: 2 HP kasir — tombol dari tampilan lama ditolak (tidak meman
   const baris = { _baris: 2, id: 'Q1', nomor: 7, status: 'SIAP', kode_event: 'SMR26-11', panggil_ke: 1 };
   Object.assign(c, {
     cekPin_: () => {}, tab_: () => ({}), baca_: () => [baris], ubah_: (t, b, isi) => Object.assign(baris, isi), sekarang_: () => 'x',
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) },
   });
   assert.equal(c.ubahStatus('1', 'Q1', 'DIAMBIL'), true);   // HP A: sudah diambil
   assert.throws(() => c.ubahStatus('1', 'Q1', 'SIAP'), /#7 sudah diubah dari HP lain \(sekarang: sudah diambil\)/); // HP B: panggil ulang
@@ -147,7 +147,7 @@ test('apps-script: mulai/tutup kasir, nomor mulai 1 tiap sesi, ringkasan & binta
     ubah_: (t, b, isi) => Object.assign(t.rows[b - 2], isi),
     simpanFoto_: () => ({ id: 'F', blob: null }), ocr_: () => '', bacaMenu_: () => '', linkFoto_: (id) => id,
     daftarEvent: () => [{ kode: 'SMR26-11', kota: 'Semarang', io: 'Kepo' }],
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) },
     Utilities: { formatDate: () => `2611${String(++seq).padStart(8, '0')}`, getUuid: () => `${Math.random()}`.replace('.', 'x').padEnd(20, 'a') },
   });
   assert.throws(() => c.buatPesanan('1', 'SMR26-11', 'data:'), /Kasir belum dibuka/);
@@ -172,7 +172,7 @@ test('apps-script: mulai/tutup kasir, nomor mulai 1 tiap sesi, ringkasan & binta
   c.ubahStatus('1', p3.id, 'SIAP');
   c.nilaiPesanan(tok(2), 2, 'lama');
   // hanya PIC yang boleh membatalkan struk (PIN PIC terpisah dari PIN kasir)
-  c.pinPic_ = () => '9999';
+  c.pinPic_ = () => '9999'; c.prop_ = () => ''; c.atur_ = () => '';
   assert.throws(() => c.ubahStatus('1', p2.id, 'BATAL'), /PIN PIC salah/);
   assert.throws(() => c.ubahStatus('1', p2.id, 'BATAL', '', '1'), /PIN PIC salah/);
   assert.equal(tabel.Antrian.rows[1].status, 'MENUNGGU');
@@ -239,7 +239,7 @@ test('apps-script: total belanja dibaca dari teks struk / bukti trf, omzet sesi 
     baca_: (t) => t.rows.map((r, i) => ({ ...r, _baris: i + 2 })),
     tulisBaris_: (t, o) => t.rows.push({ ...o }), ubah_: (t, b, isi) => Object.assign(t.rows[b - 2], isi),
     simpanFoto_: () => ({ id: 'F', blob: null }), ocr_: () => teks, bacaMenu_: () => '', linkFoto_: (id) => id,
-    daftarEvent: () => [], LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
+    daftarEvent: () => [], LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) },
     Utilities: { formatDate: () => '261114100000', getUuid: () => `${Math.random()}`.replace('.', 'x').padEnd(20, 'a') },
   });
   c.mulaiKasir('1', 'SMR26-11', 'Tiara');
@@ -496,4 +496,22 @@ test('#kasir lewat bot: owner & PIC event dapat dua link; kasir yang ditunjuk ha
   assert.match(kasir, /\?p=kasir&k=1234&e=TGL26-11/);
   assert.doesNotMatch(kasir, /PIC\/owner/);
   assert.match(await grup('6289695245762', '#kasir'), /hanya bisa diminta owner atau PIC/);                     // karyawan lain: ditolak
+});
+
+test('akses selayaknya owner hanya untuk PIN owner dan PIN PIC; PIN kasir (staf/kasir yang ditunjuk) tidak', async () => {
+  const { readFileSync } = await import('node:fs');
+  const vm = await import('node:vm');
+  const c = {};
+  vm.createContext(c);
+  vm.runInContext(readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8'), c);
+  const simpan = new Map();
+  const CacheService = { getScriptCache: () => ({ get: (k) => simpan.get(k) ?? null, put: (k, v) => simpan.set(k, v), remove: (k) => simpan.delete(k) }) };
+  Object.assign(c, { pinKasir_: () => '1234', pinPic_: () => '2222', atur_: (k) => (k === 'pin_owner' ? '7777' : ''), prop_: () => '', daftarEvent: () => [], CacheService });
+  assert.equal(c.kasirMasuk('1234').peran, 'kasir');   // kasir / staf yang ditunjuk
+  assert.equal(c.kasirMasuk('7777').peran, 'owner');   // owner
+  assert.equal(c.kasirMasuk('2222').peran, 'owner');   // PIC
+  assert.throws(() => c.riwayatOmzet('1234', 'X'), /PIN owner salah/);
+  assert.doesNotThrow(() => c.cekPinOwner_('2222'));
+  assert.doesNotThrow(() => c.cekPinPic_('7777'));      // owner juga boleh membatalkan struk
+  assert.throws(() => c.cekPinPic_('1234'), /PIN PIC salah/);
 });
