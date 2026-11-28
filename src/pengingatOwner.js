@@ -4,6 +4,7 @@
 // Setiap hal dicek dari data, jadi yang sudah beres tampil ✅ dan yang belum ⏳. Sekali per hari per event.
 import { tanggalLokal } from './util.js';
 import { STATUS } from './schema.js';
+import { jumlahMenunggu } from './tindakKomplain.js';
 
 const jamWib = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }).slice(0, 2));
 const menitWib = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', minute: '2-digit' }));
@@ -43,6 +44,8 @@ async function barisPenilaian(ctx, e, hariIni) {
   const out = [];
   out.push(`2️⃣ *Penilaian ${e.kode}*:`);
   out.push(`   ${centang(!belum.length)} Penilaian harian${belum.length ? `: belum tanggal ${belum.map(tgl).join(', ')} (ketik *#nilaiharian*)` : ': semua hari sudah'}`);
+  const kom = await jumlahMenunggu(ctx);
+  if (kom) out.push(`   ⏳ Komplain pelanggan menunggu tindakan Anda: ${kom} (reply pertanyaan "Tindakan komplain": denda / turun nilai / teguran)`);
   out.push(`   ${centang(!lap.length)} Nilai jobdesk loading in${lap.length ? `: ${lap.length} belum (balas pertanyaan "Cek jobdesk" di chat ini)` : ': semua sudah'}`);
   return out;
 }
@@ -61,6 +64,7 @@ async function barisMalam(ctx, e, hariIni) {
     `${centang(sisa.length)} *Sisa bahan* ${sisa.length ? '(sudah tercatat)' : '- tulis di grup pengeluaran, satu bahan per baris, contoh:\n   #sisa\n   mozzarella 12 pack\n   bumbu garlic 5 pack\n   saus keju 3 kg\n   topping cumi 2,5 kantong'}`,
     `${centang(out.length)} *Loading out* ${out.length ? `(${out.length} laporan masuk; cek *#loadingout*)` : '- tim melapor foto (#bongkaratas, #bongkarbawah, #cuci, #alat, #koli, #stokakhir). Cek: *#loadingout*'}`,
     `${centang(omzet.length)} *Omzet hari ini* ${omzet.length ? '(sudah tercatat)' : '- kirim rekap IO (cash, EDC, total, 70%) ke grup pengeluaran'}`,
+    ...((await jumlahMenunggu(ctx)) ? [`⏳ *Komplain menunggu tindakan*: ${await jumlahMenunggu(ctx)} (reply pertanyaan "Tindakan komplain")`] : []),
     `${centang(nilai.length)} *Penilaian harian hari ini* ${nilai.length ? '(sudah)' : '- ketik *#nilaiharian*'}`,
   ];
 }

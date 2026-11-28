@@ -189,6 +189,18 @@ export const KOLOM = {
       k('status', 'Status', 85, { catatan: 'OK / BATAL' }), k('dicatat', 'Waktu Dicatat', 140),
     ],
   },
+  // Tindakan PIC atas komplain pelanggan: denda (masuk tab Denda) atau penurunan nilai (mengurangi skor KPI event -> bonus).
+  'Tindakan Komplain': {
+    warna: '#D93025',
+    kolom: [
+      k('id', 'ID', 110), k('komplain_id', 'ID Komplain', 140), k('kode_event', 'Kode Event', 110), k('tanggal', 'Tanggal', 105),
+      k('bagian', 'Bagian', 110), k('nama', 'Nama', 140),
+      k('tindakan', 'Tindakan', 120, { catatan: 'DENDA / NILAI (turun nilai) / SOLUSI (teguran) / ABAIKAN' }),
+      k('nominal', 'Denda (Rp)', 110, { format: 'rupiah' }), k('poin', 'Penurunan Nilai (poin)', 140, { format: 'angka' }),
+      k('catatan', 'Catatan', 280), k('oleh', 'Diputuskan Oleh', 160),
+      k('status', 'Status', 85, { catatan: 'OK / BATAL' }), k('dicatat', 'Waktu Dicatat', 140),
+    ],
+  },
   // ARSIP PERMANEN: hasil akhir KPI per orang per event, dibekukan saat #arsip (dipakai rapor, gaji, rekap bulanan,
   // menggantikan perhitungan ulang dari data harian yang sudah dibersihkan). JANGAN dihapus.
   'Arsip KPI': {

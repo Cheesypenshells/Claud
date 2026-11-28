@@ -25,6 +25,7 @@ import { tanganiLaporan } from './laporanFoto.js';
 import { perintahRekening, jawabRekening, perintahSetor, tanyaRekeningPic, jawabRekeningPribadi } from './rekening.js';
 import { perintahGajian } from './gajian.js';
 import { perintahJobdesk, jawabPandu } from './jobdesk.js';
+import { jawabTindak } from './tindakKomplain.js';
 import { perintahStok, perintahSidak, jawabSidak, eventSidak } from './stokHarian.js';
 import { perintahRusak, jawabRusak, perintahDendaLangsung } from './bahanRusak.js';
 import { perintahRapor, perintahKpiSaya } from './raporKpi.js';
@@ -989,6 +990,7 @@ async function handlePribadi(ctx, pesan) {
   const cmd = parsePerintah(teks);
   const isOwner = ctx.ownerIds.has(pesan.senderId);
   if (cmd?.perintah === 'gantirugi') return (await jawabRusak(ctx, pesan, { isOwner })) || [];
+  if (!cmd && /Tindakan komplain/i.test(pesan.kutipan?.teks || '')) { const tk = await jawabTindak(ctx, pesan); if (tk) return tk; }
   if (!cmd && /Cek jobdesk/i.test(pesan.kutipan?.teks || '')) { const nj = await jawabNilaiJobdesk(ctx, pesan); if (nj) return nj; }
   if (!cmd) return (await jawabPanduJobdesk(ctx, pesan, isOwner)) || (await jawabRusak(ctx, pesan, { isOwner })) || (await jawabNilaiHarian(ctx, pesan)) || (await jawabSidak(ctx, pesan)) || (await jawabNilaiJobdesk(ctx, pesan)) || (await jawabPenilaian(ctx, pesan)) || (await jawabRekeningPribadi(ctx, pesan)) || [];
   if (cmd.perintah === 'bawaan' || cmd.perintah === 'nilaibawaan') return perintahBawaan(ctx, pesan, null, cmd.argumen, { isOwner });

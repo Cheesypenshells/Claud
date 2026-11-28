@@ -12,9 +12,11 @@
 // Pengganti penilaian kelompok:
 //   omzet   -> menentukan BONUS (bonus dari omzet), bukan skor
 //   stok    -> denda (tab Denda, dipotong dari gaji pokok), bukan skor
-//   komplain pelanggan  -> mengurangi KINERJA (-2 per komplain, seluruh tim event)
-//   kecepatan layanan   -> mengurangi KINERJA (-2 per hari rata-rata tunggu di atas 7 menit, seluruh tim event)
+//   komplain pelanggan -> ditentukan PIC per kasus untuk bagian yang bertanggung jawab (tab Tindakan Komplain):
+//                         DENDA (tab Denda) atau PENURUNAN NILAI (poin, mengurangi skor event -> bonus berkurang). Tidak otomatis.
+//   kecepatan layanan   -> hanya informasi (hari lambat), tindakannya lewat komplain pelanggan
 //   kinerja tim -> dihapus
+// Yang otomatis hanya: absensi (telat/bolos) dan laporan foto terlewat.
 
 import { PERAN } from './parsers.js';
 import { tanggalLokal, tambahHari } from './util.js';
@@ -24,8 +26,8 @@ import { aturBonus } from './bonusKerajinan.js';
 // Semua data yang dipakai KPI, sekali baca (tab yang belum ada dianggap kosong).
 export async function bahanKpi(store) {
   const baca = async (tab) => { try { return await store.all(tab); } catch { return []; } };
-  const [nilai, absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, pengaturan, arsipKpi] = await Promise.all(
-    ['Nilai KPI', 'Absensi', 'Jadwal Absen', 'Antrian', 'Laporan Foto', 'Jobdesk', 'Tugas Harian', 'Sidak Stok', 'Nilai Harian', 'Pengaturan', 'Arsip KPI'].map(baca));
+  const [nilai, absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, pengaturan, arsipKpi, tindakan] = await Promise.all(
+    ['Nilai KPI', 'Absensi', 'Jadwal Absen', 'Antrian', 'Laporan Foto', 'Jobdesk', 'Tugas Harian', 'Sidak Stok', 'Nilai Harian', 'Pengaturan', 'Arsip KPI', 'Tindakan Komplain'].map(baca));
   // Pengaturan "bebas_laporan": tanggal (YYYY-MM-DD, pisah koma) yang laporan bagiannya tidak memotong KPI (mis. bot mati).
   const bebasLaporan = String(pengaturan.find((r) => r.kunci === 'bebas_laporan')?.nilai || '').match(/\d{4}-\d{2}-\d{2}/g) || [];
   // Pengaturan "dispensasi_jobdesk": "SMR26-11=2026-11-25, KODE=YYYY-MM-DD" = laporan jobdesk/loading yang belum masuk
@@ -34,7 +36,7 @@ export async function bahanKpi(store) {
   // Pengaturan "kinerja_default": "SMR26-11=80" = nilai harian bawaan (persen) untuk orang yang belum punya nilai harian.
   const kinerjaBawaan = Object.fromEntries([...String(pengaturan.find((r) => r.kunci === 'kinerja_default')?.nilai || '').matchAll(/([A-Za-z]{3}\d{2}-\d{2}[\w-]*)\s*=\s*(\d{1,3}(?:[.,]\d+)?)/g)].map((m) => [m[1], Number(m[2].replace(',', '.'))]));
   const aturBon = aturBonus(Object.fromEntries(pengaturan.map((r) => [r.kunci, r.nilai])));
-  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, arsipKpi, aturBonus: aturBon };
+  return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, tindakan, arsipKpi, aturBonus: aturBon };
 }
 
 // Menit dari teks waktu "YYYY-MM-DD HH:MM[:SS]" (WIB).
@@ -97,7 +99,7 @@ export function skorEventAtauArsip(r, bahan = {}) {
 }
 
 // Skor KPI tiap orang di satu event. r = hasil hitungEvent; nilai = baris tab "Nilai KPI".
-export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, kinerjaBawaan = {}, hariIni = tanggalLokal(new Date()) } = {}) {
+export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [], antrian = [], laporan = [], jobdesk = [], tugas = [], sidak = [], harian = [], bebasLaporan = [], dispensasi = {}, kinerjaBawaan = {}, tindakan = [], hariIni = tanggalLokal(new Date()) } = {}) {
   const kode = r.event.kode;
   const milik = nilai.filter((n) => n.kode_event === kode && aktif(n));
   const target = num(r.event.target_omzet);
@@ -164,11 +166,9 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
       if (rinci[a] === null && dasarPersen !== null) { rinci[a] = bulat((dasarPersen / 100) * BOBOT[a]); otomatis.turunan = true; }
     }
 
-    // Komplain pelanggan & kecepatan layanan lambat mengurangi KINERJA (seluruh tim event).
-    const komplainMinus = jumlahKomplain * POIN_KOMPLAIN;
-    const potongKinerja = komplainMinus + lambatMinus;
-    if (rinci.kinerja !== null && rinci.kinerja !== undefined && potongKinerja) rinci.kinerja = Math.max(0, bulat(rinci.kinerja - potongKinerja));
-    else if (rinci.kinerja === null) { /* belum dinilai: tidak ada yang dipotong */ }
+    // Penurunan nilai atas komplain: diputuskan PIC (Tindakan Komplain, tindakan NILAI), mengurangi skor event.
+    const potongNilai = tindakan.filter((x) => x.kode_event === kode && aktif(x) && String(x.tindakan).toUpperCase() === 'NILAI' && sama(x.nama, o.nama))
+      .reduce((t, x) => t + (Number(x.poin) || 0), 0);
 
     // Laporan foto wajib yang terlewat
     const terlewat = [];
@@ -199,9 +199,9 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
     const individu = adaIndividu ? bulat(ASPEK.reduce((s, a) => s + (rinci[a] ?? 0), 0)) : null;
     return {
       kode, nama: o.nama, peran: o.peran, hari: o.hari, ...rinci, individu,
-      omzet, stok, selisihStok, komplain: komplainPoin, jumlahKomplain, komplainMinus, potongKinerja: rinci.kinerja === null ? 0 : potongKinerja, tim, kelompok, tunggu, hariLambat: hariLambat.map(([t, m]) => `${t.slice(5)} ${m} mnt`), lambatMinus,
+      omzet, stok, selisihStok, komplain: komplainPoin, jumlahKomplain, potongNilai, tim, kelompok, tunggu, hariLambat: hariLambat.map(([t, m]) => `${t.slice(5)} ${m} mnt`), lambatMinus,
       otomatis, laporanMinus, laporanTerlewat: [...new Set(terlewat)],
-      total: individu === null || !(n || nh.length) ? null : Math.max(0, Math.min(100, bulat(individu - laporanMinus))),
+      total: individu === null || !(n || nh.length) ? null : Math.max(0, Math.min(100, bulat(individu - laporanMinus - potongNilai))),
       lengkap, bonusMaks: o.bonus || 0,
       catatanTarget: target ? '' : 'event tanpa target omzet (poin omzet penuh)',
     };
@@ -218,7 +218,7 @@ export function teksOtomatis(s) {
   const t = s.otomatis?.bintang;
   if (t) b.push(t.kurang ? `⭐ ${String(t.rata).replace('.', ',')} dari ${t.jumlah} penilaian (belum ${ATURAN_OTOMATIS.minBintang})` : `⭐ ${String(t.rata).replace('.', ',')} dari ${t.jumlah} penilaian`);
   if (h || (t && !t.kurang)) b[b.length - 1] += ` → kinerja ${s.kinerja}/40${h && t && !t.kurang ? ' (harian 50% + bintang 50%)' : ''}`;
-  if (s.potongKinerja) b.push(`kinerja dipotong −${s.potongKinerja}${s.komplainMinus ? ` (komplain −${s.komplainMinus})` : ''}${s.lambatMinus ? ` (layanan lambat −${s.lambatMinus}: ${s.hariLambat.join(', ')})` : ''}`);
+  if (s.potongNilai) b.push(`nilai turun −${s.potongNilai} (diputuskan PIC atas komplain pelanggan)`);
   if (s.laporanMinus) b.push(`laporan terlewat ${s.laporanTerlewat.join(', ')} (−${s.laporanMinus})`);
   if (s.selisihStok) b.push(`stok ${s.stok}/10 (${s.selisihStok} selisih saat sidak)`);
   if (s.lambatMinus) b.push(`layanan lambat (> ${ATURAN_OTOMATIS.targetTungguMenit} mnt): ${s.hariLambat.join(', ')} (−${s.lambatMinus})`);

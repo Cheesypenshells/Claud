@@ -1,11 +1,12 @@
 // Komplain pelanggan dari QR di depan booth (halaman Google Apps Script, lihat apps-script/Code.gs):
 // baris baru di tab "Komplain" (status BARU) diteruskan bot ke WhatsApp owner, lalu ditandai DITERUSKAN.
-// Komplain yang tidak dibatalkan owner (Status BATAL di tab) mengurangi nilai KINERJA KPI tim event itu (−2 per komplain).
+// Setelah diteruskan ke owner, PIC ditanya tindakan untuk bagian yang bertanggung jawab (tindakKomplain.js): denda atau turun nilai.
 // #qr (owner): link halaman kasir antrian & QR komplain (disimpan di Pengaturan: url_antrian).
 
 import { waktuLokal, tanggalLokal, rupiah } from './util.js';
 import { jadwalHari, aturanHari } from './absensi.js';
 import { tugasHariIni, buatTugas } from './tugasHarian.js';
+import { mulaiTindak } from './tindakKomplain.js';
 
 const balas = (text) => [{ text }];
 
@@ -24,9 +25,13 @@ export async function tugasKomplain(ctx, sekarang = new Date()) {
       r.nama || r.kontak ? `👤 ${[r.nama, r.kontak].filter(Boolean).join(' · ')}` : '👤 (anonim)',
       `🕒 ${r.waktu}`,
       '',
-      '_Mengurangi nilai kinerja KPI tim event ini (−2). Kalau komplain tidak valid, ubah Status jadi BATAL di tab Komplain._',
+      '_Bot akan menanyakan tindakan (denda / turun nilai) untuk bagian yang bertanggung jawab. Komplain tidak valid: ubah Status jadi BATAL di tab Komplain._',
     ].join('\n');
     for (const n of owner) keluar.push({ nomor: n, text: teks });
+    try {
+      const event = (await ctx.store.all('Event')).find((e) => e.kode === r.kode_event);
+      keluar.push(...await mulaiTindak(ctx, r, event, sekarang));
+    } catch { /* tindakan ditanyakan lagi lewat pengingat */ }
     await ctx.store.updateWhere('Komplain', (x) => x.id === r.id && String(x.status).toUpperCase() === 'BARU', { status: 'DITERUSKAN', diteruskan: waktuLokal(sekarang) });
   }
   return keluar;

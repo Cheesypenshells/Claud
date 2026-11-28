@@ -226,25 +226,32 @@ test('#bawaan: owner mengisi Pengaturan kinerja_default dan melihat dampaknya', 
   assert.equal((await store.all('Pengaturan')).find((p) => p.kunci === 'kinerja_default').nilai, '');
 });
 
-test('komplain & kecepatan layanan lambat mengurangi KINERJA (bukan skor kelompok); stok & omzet tidak memengaruhi skor', async () => {
+test('komplain/lambat/stok/omzet tidak memotong otomatis; penurunan nilai dari PIC (Tindakan Komplain) mengurangi skor event & bonus', async () => {
   const { skorEvent, teksOtomatis } = await import('../src/kpi.js');
   const r = {
     event: { kode: 'TGL', mulai: '2026-11-24', selesai: '2026-11-26', target_omzet: '100000000' }, omzetBersih: 1000,
-    barisTim: [{ nama: 'Veri', peran: 'Tetap', hari: 3 }],
+    barisTim: [{ nama: 'Veri', peran: 'Tetap', hari: 3, bonus: 1000000 }, { nama: 'Bima', peran: 'Tetap', hari: 3, bonus: 1000000 }],
   };
-  const harian = [{ kode_event: 'TGL', nama: 'Veri', poin: 100, status: 'OK', tanggal: '2026-11-25' }];
-  const absensi = [{ kode_event: 'TGL', tanggal: '2026-11-25', nama: 'Veri', telat_menit: 0, status: 'OK' }];
-  const laporan = [{ kode_event: 'TGL', tag: 'pulang', nama: 'Veri', tanggal: '2026-11-25', status: 'OK' }];
-  const dasar = skorEvent(r, { harian, absensi, laporan, hariIni: '2026-11-27' })[0];
-  assert.equal(dasar.kinerja, 40);
-  assert.equal(dasar.total, 100);        // omzet jauh di bawah target & tanpa komplain: tetap 100 (omzet menentukan bonus, bukan skor)
+  const harian = ['Veri', 'Bima'].map((nama) => ({ kode_event: 'TGL', nama, poin: 100, status: 'OK', tanggal: '2026-11-25' }));
+  const absensi = ['Veri', 'Bima'].map((nama) => ({ kode_event: 'TGL', tanggal: '2026-11-25', nama, telat_menit: 0, status: 'OK' }));
+  const laporan = ['Veri', 'Bima'].map((nama) => ({ kode_event: 'TGL', tag: 'pulang', nama, tanggal: '2026-11-25', status: 'OK' }));
   const komplain = [{ kode_event: 'TGL', status: 'BARU' }, { kode_event: 'TGL', status: 'BARU' }];
-  const antrian = [{ kode_event: 'TGL', status: 'DIAMBIL', tanggal: '2026-11-25', dibuat: '2026-11-25 10:00:00', dipanggil: '2026-11-25 10:15:00' }]; // 15 menit > 7: hari lambat
-  const sidak = [{ kode_event: 'TGL', selisih: 2 }, { kode_event: 'TGL', selisih: 1 }];
-  const s = skorEvent(r, { harian, absensi, laporan, komplain, antrian, sidak, hariIni: '2026-11-27' })[0];
-  assert.equal(s.komplainMinus, 4);       // 2 komplain x 2
-  assert.equal(s.lambatMinus, 2);         // 1 hari lambat
-  assert.equal(s.kinerja, 34);            // 40 - 4 - 2
-  assert.equal(s.total, 94);              // stok selisih tidak mengurangi skor (diganti denda)
-  assert.match(teksOtomatis(s), /kinerja dipotong −6 \(komplain −4\) \(layanan lambat −2/);
+  const antrian = [{ kode_event: 'TGL', status: 'DIAMBIL', tanggal: '2026-11-25', dibuat: '2026-11-25 10:00:00', dipanggil: '2026-11-25 10:15:00' }];
+  const sidak = [{ kode_event: 'TGL', selisih: 2 }];
+  const dasar = Object.fromEntries(skorEvent(r, { harian, absensi, laporan, komplain, antrian, sidak, hariIni: '2026-11-27' }).map((x) => [x.nama, x]));
+  assert.equal(dasar.Veri.total, 100);   // 2 komplain, hari lambat, selisih stok, omzet jauh di bawah target: tidak ada potongan otomatis
+  assert.equal(dasar.Veri.kinerja, 40);
+  // PIC memutuskan: Veri turun 20 poin (bagian plating) -> total 80; Bima tidak kena; denda tidak memengaruhi skor
+  const tindakan = [
+    { kode_event: 'TGL', nama: 'Veri', tindakan: 'NILAI', poin: 20, status: 'OK' },
+    { kode_event: 'TGL', nama: 'Bima', tindakan: 'DENDA', nominal: 100000, status: 'OK' },
+    { kode_event: 'TGL', nama: 'Bima', tindakan: 'NILAI', poin: 30, status: 'BATAL' },
+  ];
+  const s = Object.fromEntries(skorEvent(r, { harian, absensi, laporan, komplain, antrian, sidak, tindakan, hariIni: '2026-11-27' }).map((x) => [x.nama, x]));
+  assert.equal(s.Veri.total, 80);
+  assert.equal(s.Veri.potongNilai, 20);
+  assert.equal(s.Bima.total, 100);
+  assert.match(teksOtomatis(s.Veri), /nilai turun −20/);
+  // dampak ke bonus: skor 80 -> bonus 1.000.000 x 80% = 800.000
+  assert.equal(Math.round((1000000 * s.Veri.total) / 100), 800000);
 });

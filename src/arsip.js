@@ -40,6 +40,7 @@ export const TAB_ARSIP = [
   { tab: 'Jadwal Absen', nama: 'Arsip Jadwal Absen', ket: 'jadwal khusus & izin absen' },
   { tab: 'Sesi Kasir', nama: 'Arsip Sesi Kasir', ket: 'ringkasan sesi kasir' },
   { tab: 'Komplain', nama: 'Arsip Komplain', ket: 'komplain pelanggan' },
+  { tab: 'Tindakan Komplain', nama: 'Arsip Tindakan Komplain', ket: 'tindakan komplain (denda/turun nilai)' },
   { tab: 'Bahan Rusak', nama: 'Arsip Bahan Rusak', ket: 'laporan bahan rusak' },
   { tab: 'Pengiriman', nama: 'Arsip Pengiriman', ket: 'data pengiriman & koli' },
 ];
