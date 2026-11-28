@@ -11,6 +11,7 @@ import { rekapBulanKPI, skorEventAtauArsip, bahanKpi, teksOtomatis } from './kpi
 import { namaBulan } from './util.js';
 import { rekapBulan } from './finance.js';
 import { PERAN, KATEGORI } from './parsers.js';
+import { gajiBulanan, bonusBulananPerBulan } from './gajiBulanan.js';
 
 const NAMA_BULAN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const PENANDA_CADANGAN = '(kosong)';
@@ -103,16 +104,17 @@ export const KOLOM_TAHUN = [
   { label: 'Periode', lebar: 150 }, { label: 'Event', lebar: 260 }, { label: 'Jumlah Event', lebar: 90, format: 'angka' },
   { label: 'Omzet Kotor', lebar: 140, format: 'rupiah' }, { label: 'Total Pengeluaran Event', lebar: 150, format: 'rupiah' },
   { label: 'Laba Event', lebar: 140, format: 'rupiah' }, { label: 'Biaya Ruko', lebar: 130, format: 'rupiah' },
+  { label: 'Bonus Bulanan Karyawan', lebar: 160, format: 'rupiah' },
   { label: 'LABA BERSIH', lebar: 145, format: 'rupiah' }, { label: 'Catatan', lebar: 300 },
 ];
 
 // Event masuk ke bulan selesainya. Event di daftar `tunda` (menunggu omzet resmi IO) belum dihitung.
-export function barisTahun(hasil, data, tahun, tunda = []) {
+export function barisTahun(hasil, data, tahun, tunda = [], bonusBulan = {}) {
   const tundaSet = new Set(tunda);
   const baris = [];
   const akum = (rows) => {
     const jml = (i) => rows.reduce((s, x) => s + (Number(x[i]) || 0), 0);
-    return [jml(2), jml(3), jml(4), jml(5), jml(6), jml(7)];
+    return [jml(2), jml(3), jml(4), jml(5), jml(6), jml(7), jml(8)];
   };
   const perKuartal = [];
   for (let q = 0; q < 4; q++) {
@@ -127,17 +129,18 @@ export function barisTahun(hasil, data, tahun, tunda = []) {
       const keluar = hitung.reduce((s, r) => s + r.totalBiaya, 0);
       const laba = hitung.reduce((s, r) => s + r.laba, 0);
       const catatan = menunggu.length ? `${menunggu.join(', ')}: MENUNGGU omzet resmi IO, belum dihitung` : '';
-      const row = [`${namaBulan(ym)}`, [...hitung.map((r) => r.event.kode), ...menunggu.map((k) => `${k} (menunggu)`)].join(', '), hitung.length, kotor, keluar, laba, ruko, laba - ruko, catatan];
+      const bonusBln = Math.round(bonusBulan[ym] || 0);
+      const row = [`${namaBulan(ym)}`, [...hitung.map((r) => r.event.kode), ...menunggu.map((k) => `${k} (menunggu)`)].join(', '), hitung.length, kotor, keluar, laba, ruko, bonusBln, laba - ruko - bonusBln, catatan + (bonusBln ? `${catatan ? ' · ' : ''}Bonus bulanan karyawan (surplus + reward kinerja) ${bonusBln.toLocaleString('id-ID')}` : '')];
       bulanQ.push(row);
       baris.push(row);
     }
     const a = akum(bulanQ);
-    const sub = [`TRIWULAN ${q + 1} ${tahun}`, '', a[0], a[1], a[2], a[3], a[4], a[5], ''];
+    const sub = [`TRIWULAN ${q + 1} ${tahun}`, '', a[0], a[1], a[2], a[3], a[4], a[5], a[6], ''];
     perKuartal.push(sub);
     baris.push(sub);
   }
   const t = akum(perKuartal);
-  baris.push([`TOTAL ${tahun}`, '', t[0], t[1], t[2], t[3], t[4], t[5], '']);
+  baris.push([`TOTAL ${tahun}`, '', t[0], t[1], t[2], t[3], t[4], t[5], t[6], '']);
   return baris;
 }
 
@@ -326,6 +329,15 @@ const KOLOM_KPI_EVENT = [
   { label: 'TOTAL (100)', lebar: 100, format: 'poin' },
   { label: 'Status', lebar: 200 }, { label: 'Nilai Otomatis', lebar: 360 },
 ];
+const KOLOM_GAJI_BULAN = [
+  { label: 'Bulan', lebar: 110 }, { label: 'Nama', lebar: 130 }, { label: 'Event', lebar: 200 }, { label: 'Hari Kerja', lebar: 85, format: 'angka' },
+  { label: 'Upah Harian', lebar: 110, format: 'rupiah' }, { label: 'Penghasilan Event (hari × upah)', lebar: 190, format: 'rupiah' },
+  { label: 'Gaji Pokok', lebar: 115, format: 'rupiah' }, { label: 'Potongan (denda)', lebar: 130, format: 'rupiah' },
+  { label: 'Gaji Pokok Dibayar', lebar: 145, format: 'rupiah' }, { label: 'Surplus', lebar: 190 },
+  { label: 'Bonus Bulanan (surplus)', lebar: 160, format: 'rupiah' }, { label: 'Bonus Event (omzet)', lebar: 145, format: 'rupiah' },
+  { label: 'Bonus Kerajinan', lebar: 125, format: 'rupiah' }, { label: 'Bonus Kinerja Bagus', lebar: 140, format: 'rupiah' },
+  { label: 'TOTAL DITERIMA', lebar: 140, format: 'rupiah' }, { label: 'Catatan', lebar: 520 },
+];
 const KOLOM_KPI_POIN = [
   { label: 'Tanggal', lebar: 100 }, { label: 'No.', lebar: 70 }, { label: 'Nama', lebar: 140 }, { label: 'Poin', lebar: 70, format: 'angka' },
   { label: 'Alasan', lebar: 300 }, { label: 'Kode Event', lebar: 100 }, { label: 'Dicatat Oleh', lebar: 190 },
@@ -356,10 +368,15 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
       s.individu ?? '', s.laporanMinus ? -s.laporanMinus : '', s.total ?? '',
       s.total === null ? '⏳ Belum dinilai PIC' : (s.otomatis?.harian?.bawaan ? '🟡 Nilai bawaan (belum dinilai PIC)' : '✅ Dinilai'), teksOtomatis(s)];
   }));
+  const gajiBln = gajiBulanan(hasil, bahan).map((b) => [namaBulan(b.bulan), b.nama, b.events.map((e) => `${e.kode} (${e.hari} hari)`).join(' + '), b.hari, b.upahHarian,
+    b.penghasilan, b.pokok, b.potongan ? -b.potongan : 0, b.pokokDibayar, b.surplus ? `🟢 Surplus ${Math.round(b.surplus).toLocaleString('id-ID')}` : '⚪ tanpa surplus',
+    b.surplus, b.bonusEvent, b.kerajinan, b.reward, b.total, b.catatan.join(' | ')]);
   const riwayat = poin.filter((p) => p.status !== 'BATAL').map((p) => [p.tanggal, p.id, p.nama, Number(p.poin) || 0, p.alasan, p.kode_event, p.dicatat_oleh]);
   return [
     { tab: 'Peringkat & Bonus', judul: 'PERINGKAT KPI & ESTIMASI BONUS PER BULAN', warna: '#3949AB', kolom: KOLOM_KPI_BULAN, baris: bulan,
       total: bulan.reduce((s, b) => s + (Number(b[11]) || 0), 0) },
+    { tab: 'Gaji Bulanan', judul: 'GAJI BULANAN KARYAWAN TETAP (gaji pokok pasti + surplus + bonus-bonus, lengkap dengan catatan)', warna: '#2E7D32', kolom: KOLOM_GAJI_BULAN, baris: gajiBln,
+      total: gajiBln.reduce((t, b) => t + (Number(b[14]) || 0), 0) },
     { tab: 'Nilai per Event', judul: 'NILAI KPI PER EVENT (100% individu)', warna: '#00897B', kolom: KOLOM_KPI_EVENT, baris: perEvent,
       total: `${perEvent.filter((b) => String(b[13]).startsWith('✅')).length}/${perEvent.length} dinilai` },
     { tab: 'Riwayat Poin', judul: 'RIWAYAT POIN PLUS / MINUS', warna: '#E8710A', kolom: KOLOM_KPI_POIN, baris: riwayat,
@@ -433,7 +450,10 @@ export async function perbaruiPembukuan(store) {
   const rekap = hasil.map((r) => barisRekap(r, data.tim));
   const tahun = String(atur.tahun_pembukuan || new Date().getFullYear());
   const tunda = String(atur.tunda_pembukuan || '').split(/[,\s]+/).filter(Boolean);
-  const barisThn = barisTahun(hasil, data, tahun, tunda);
+  // Gaji bulanan (surplus + reward kinerja) = biaya bulanan di luar biaya event: ikut mengurangi laba bulanan.
+  const bahanK = await bahanKpi(store);
+  const gajiRows = gajiBulanan(hasil.filter((r) => ikutGajian(r.event, atur)), bahanK, atur);
+  const barisThn = barisTahun(hasil, data, tahun, tunda, bonusBulananPerBulan(gajiRows));
   const barisJual = barisPenjualan(hasil);
   const isiPembukuan = JSON.stringify({ rekap, gaji: hasil.flatMap(barisGaji), uang: hasil.flatMap(barisPenggantian), thn: barisThn, jual: barisJual });
   if (terakhirDitulis.get('PEMBUKUAN') !== isiPembukuan) {
@@ -449,7 +469,7 @@ export async function perbaruiPembukuan(store) {
   // File KPI KARYAWAN (tab Peringkat & Bonus, Nilai per Event, Riwayat Poin, Cara Hitung).
   if (atur.file_kpi) {
     // Event sebelum batas penggajian (sudah dibayar owner) tidak ikut KPI & bonus.
-    const tabel = tabelKpi(hasil.filter((r) => ikutGajian(r.event, atur)), { ...(await bahanKpi(store)), poin: (await store.all('Poin KPI')).filter((p) => String(p.tanggal || '') >= gajiMulai(atur)) });
+    const tabel = tabelKpi(hasil.filter((r) => ikutGajian(r.event, atur)), { ...bahanK, poin: (await store.all('Poin KPI')).filter((p) => String(p.tanggal || '') >= gajiMulai(atur)) });
     const isiKpi = JSON.stringify(tabel);
     if (terakhirDitulis.get('KPI') !== isiKpi) {
       await store.tulisBanyakTabel(atur.file_kpi, tabel, { hapus: ['Sheet1'], mulaiIndex: 0 });

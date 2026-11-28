@@ -27,6 +27,7 @@ import { perintahGajian } from './gajian.js';
 import { perintahJobdesk, jawabPandu } from './jobdesk.js';
 import { jawabTindak } from './tindakKomplain.js';
 import { prosesDendaNatural, lanjutDendaNatural, daftarDenda } from './dendaPintar.js';
+import { perintahGajiBulan } from './gajiBulanan.js';
 import { perintahStok, perintahSidak, jawabSidak, eventSidak } from './stokHarian.js';
 import { perintahRusak, jawabRusak, perintahDendaLangsung } from './bahanRusak.js';
 import { perintahRapor, perintahKpiSaya } from './raporKpi.js';
@@ -994,6 +995,7 @@ async function handlePribadi(ctx, pesan) {
   if (!cmd && /Tindakan komplain/i.test(pesan.kutipan?.teks || '')) { const tk = await jawabTindak(ctx, pesan); if (tk) return tk; }
   if (!cmd && /Cek jobdesk/i.test(pesan.kutipan?.teks || '')) { const nj = await jawabNilaiJobdesk(ctx, pesan); if (nj) return nj; }
   if (!cmd) return (await jawabPanduJobdesk(ctx, pesan, isOwner)) || (await jawabRusak(ctx, pesan, { isOwner })) || (await jawabNilaiHarian(ctx, pesan)) || (await jawabSidak(ctx, pesan)) || (await jawabNilaiJobdesk(ctx, pesan)) || (await jawabPenilaian(ctx, pesan)) || (await jawabRekeningPribadi(ctx, pesan)) || [];
+  if (cmd.perintah === 'gajibulan' || cmd.perintah === 'gajibulanan') return perintahGajiBulan(ctx, pesan, cmd.argumen, { isOwner });
   if (cmd.perintah === 'bawaan' || cmd.perintah === 'nilaibawaan') return perintahBawaan(ctx, pesan, null, cmd.argumen, { isOwner });
   if (cmd.perintah === 'nilaiharian') {
     const evs = await eventSidak(ctx, pesan, isOwner);
@@ -1410,6 +1412,9 @@ export async function handlePesan(ctx, pesan) {
         if (!boleh) return balas('⚠️ Sidak stok hanya oleh owner atau PIC event ini.');
         return perintahSidak(ctx, pesan, event, cmd);
       }
+      case 'gajibulan':
+      case 'gajibulanan':
+        return perintahGajiBulan(ctx, pesan, cmd.argumen, { isOwner });
       case 'bawaan':
       case 'nilaibawaan':
         return perintahBawaan(ctx, pesan, event, cmd.argumen, { isOwner });

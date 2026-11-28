@@ -672,3 +672,10 @@ Kalau penilaian harian belum ada sama sekali, owner bisa memberi **nilai bawaan*
 
 ## Tab "Penjualan per Bulan"
 Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan per bulan (tanggal jualan; event yang melewati pergantian bulan dipecah). Tiap baris: kode, lokasi, IO, hari jualan, omzet kotor, rata-rata per hari, bagi hasil IO, dan omzet setelah bagi hasil. Ada baris **TOTAL** tiap bulan dan **TOTAL SEMUA**. Diperbarui otomatis oleh bot.
+
+## Gaji bulanan karyawan tetap: pokok + surplus + bonus-bonus
+- **Gaji pokok Rp 2.500.000 per bulan pasti diterima.** Denda dan potongan dikurangkan dari gaji pokok. Upah harian karyawan tetap **Rp 150.000** (Pengaturan `upah_harian_tetap`, `gaji_pokok_tetap` untuk pokoknya).
+- **Penghasilan event** = total hari kerja dalam bulan itu × Rp 150.000. Kalau melebihi gaji pokok, selisihnya adalah **SURPLUS** (tanda 🟢) dan menjadi **bonus bulanan**. Contoh: 2 event, 25 hari × Rp 150.000 = Rp 3.750.000 − pokok Rp 2.500.000 = **surplus Rp 1.250.000**. Kalau kurang dari pokok, tetap dibayar pokok penuh.
+- Bonus lain: **bonus event** (omzet > Rp 100 jt), **bonus kerajinan** (absensi tanpa telat Rp 200.000 per event), **bonus kinerja bagus** (skor KPI bulan ≥ 90 → Rp 500.000). Setiap bonus punya **catatan alasannya**.
+- Lihat dengan **`#gajibulan`** (atau `#gajibulan 2026-11`, owner) dan di file KPI KARYAWAN tab **Gaji Bulanan**. Surplus dan reward kinerja juga masuk ke tab Pembukuan tahunan sebagai kolom **Bonus Bulanan Karyawan** (mengurangi laba bulanan). Bulan dihitung dari tanggal mulai event.
+- Gaji per event (`#gajian`) tetap menunjukkan porsi gaji pokok per event; surplus dibayar sebagai tambahan di akhir bulan.

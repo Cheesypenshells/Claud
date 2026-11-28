@@ -1,0 +1,89 @@
+// Gaji bulanan karyawan tetap (per bulan kalender dari tanggal mulai event):
+//   Gaji pokok Rp 2,5 jt PASTI diterima; denda/potongan dikurangkan dari gaji pokok.
+//   Penghasilan event = total hari kerja x upah harian tetap (bawaan Rp 150.000, Pengaturan upah_harian_tetap).
+//   Kalau penghasilan event > gaji pokok -> SURPLUS (tanda hijau) -> "bonus bulanan" (dibayar sebagai tambahan, dengan catatan).
+//   Bonus lain: bonus event (omzet), bonus kerajinan absensi, bonus kinerja bagus (reward bulanan KPI). Semua diberi catatan.
+import { PERAN } from './parsers.js';
+import { daftarPotongan } from './potongan.js';
+import { rekapBulanKPI } from './kpi.js';
+import { aturBonus } from './bonusKerajinan.js';
+import { namaBulan, rupiah } from './util.js';
+
+const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+export function gajiBulanan(hasil, bahan = {}, atur = {}) {
+  const a = bahan.aturBonus || aturBonus(atur);
+  const peta = new Map();
+  for (const r of hasil) {
+    const bulan = String(r.event.mulai || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(bulan)) continue;
+    for (const o of r.barisTim.filter((x) => x.peran === PERAN.TETAP && !x.owner && !x.catatanGaji)) {
+      const kunci = `${bulan}|${String(o.nama).trim().toLowerCase()}`;
+      const d = peta.get(kunci) || { bulan, nama: o.nama, events: [], hari: 0, potongan: 0, kerajinan: 0, catatanKerajinan: [] };
+      d.events.push({ kode: r.event.kode, hari: o.hari });
+      d.hari += o.hari || 0;
+      d.potongan += daftarPotongan({ absensi: bahan.absensi || [], denda: bahan.denda || [], tindakan: bahan.tindakan || [] }, r.event, o.nama).reduce((t, p) => t + p.nominal, 0);
+      if ((r.bonusKerajinan?.orang || []).some((n) => sama(n, o.nama))) { d.kerajinan += r.bonusKerajinan.nominal; d.catatanKerajinan.push(r.event.kode); }
+      peta.set(kunci, d);
+    }
+  }
+  const kpi = rekapBulanKPI(hasil, bahan);
+  const baris = [...peta.values()].map((d) => {
+    const k = kpi.find((x) => x.bulan === d.bulan && sama(x.nama, d.nama));
+    const penghasilan = d.hari * a.upahTetapHarian;
+    const pokok = a.gajiPokok;
+    const pokokDibayar = Math.max(0, pokok - d.potongan);
+    const surplus = Math.max(0, penghasilan - pokok);
+    const bonusEvent = k?.bonusDiterima || 0;
+    const reward = k?.reward || 0;
+    const catatan = [];
+    if (surplus) catatan.push(`Bonus bulanan ${rupiah(surplus)}: ${d.hari} hari × ${rupiah(a.upahTetapHarian)} = ${rupiah(penghasilan)}, melebihi gaji pokok ${rupiah(pokok)} (${d.events.map((e) => `${e.kode} ${e.hari} hari`).join(' + ')})`);
+    else catatan.push(`Penghasilan event ${rupiah(penghasilan)} (${d.hari} hari × ${rupiah(a.upahTetapHarian)}) di bawah gaji pokok: dibayar gaji pokok penuh`);
+    if (d.potongan) catatan.push(`Potongan ${rupiah(d.potongan)} dari gaji pokok (rincian: #denda daftar)`);
+    if (bonusEvent) catatan.push(`Bonus event (omzet) ${rupiah(bonusEvent)}`);
+    if (d.kerajinan) catatan.push(`Bonus kerajinan absensi ${rupiah(d.kerajinan)} (${d.catatanKerajinan.join(', ')})`);
+    if (reward) catatan.push(`Bonus kinerja bagus ${rupiah(reward)} (skor ${k.skor} ≥ ${k.rewardBatas})`);
+    return {
+      bulan: d.bulan, nama: d.nama, events: d.events, hari: d.hari, upahHarian: a.upahTetapHarian, penghasilan, pokok, potongan: d.potongan, pokokDibayar,
+      surplus, bonusEvent, kerajinan: d.kerajinan, reward, total: pokokDibayar + surplus + bonusEvent + d.kerajinan + reward, catatan,
+    };
+  });
+  return baris.sort((x, y) => x.bulan.localeCompare(y.bulan) || String(x.nama).localeCompare(String(y.nama)));
+}
+
+// Total biaya bulanan di luar biaya event: surplus (bonus bulanan) + reward kinerja, per bulan.
+export function bonusBulananPerBulan(baris) {
+  const hasil = {};
+  for (const b of baris) hasil[b.bulan] = (hasil[b.bulan] || 0) + b.surplus + b.reward;
+  return hasil;
+}
+
+export function teksGajiBulan(baris, bulan) {
+  const daftar = baris.filter((b) => b.bulan === bulan);
+  if (!daftar.length) return `Belum ada data gaji bulan ${namaBulan(bulan)}.`;
+  const garis = [`💰 *Gaji bulanan ${namaBulan(bulan)}* (karyawan tetap)`, ''];
+  for (const b of daftar) {
+    garis.push(`*${b.nama}*: ${b.hari} hari × ${rupiah(b.upahHarian)} = ${rupiah(b.penghasilan)}`,
+      `   Gaji pokok ${rupiah(b.pokok)}${b.potongan ? ` − potongan ${rupiah(b.potongan)} = ${rupiah(b.pokokDibayar)}` : ''}`,
+      b.surplus ? `   🟢 *Surplus ${rupiah(b.surplus)}* → bonus bulanan` : '   ⚪ tanpa surplus',
+      ...(b.bonusEvent ? [`   + bonus event ${rupiah(b.bonusEvent)}`] : []), ...(b.kerajinan ? [`   + 🎁 bonus kerajinan ${rupiah(b.kerajinan)}`] : []), ...(b.reward ? [`   + 🏅 bonus kinerja ${rupiah(b.reward)}`] : []),
+      `   *Total diterima: ${rupiah(b.total)}*`, '');
+  }
+  garis.push(`*Total semua: ${rupiah(daftar.reduce((t, b) => t + b.total, 0))}*`);
+  return garis.join('\n');
+}
+
+// #gajibulan [2026-11]  (owner): gaji bulanan karyawan tetap = pokok + potongan + surplus + semua bonus, dengan catatan.
+export async function perintahGajiBulan(ctx, pesan, argumen, { isOwner }) {
+  if (!isOwner) return [{ text: '🔒 Gaji bulanan hanya untuk owner.' }];
+  const { bacaData } = await import('./main.js');
+  const { hitungEvent } = await import('./laporan.js');
+  const { bahanKpi } = await import('./kpi.js');
+  const { ikutGajian } = await import('./gajian.js');
+  const data = await bacaData(ctx.store);
+  const hasil = data.events.filter((e) => ikutGajian(e, data.atur)).map((e) => hitungEvent(e, data));
+  const baris = gajiBulanan(hasil, await bahanKpi(ctx.store), data.atur);
+  if (!baris.length) return [{ text: 'Belum ada data gaji bulanan.' }];
+  const bulan = argumen.find((a) => /^\d{4}-\d{2}$/.test(a)) || [...new Set(baris.map((b) => b.bulan))].sort().pop();
+  return [{ text: `${teksGajiBulan(baris, bulan)}\n\n${baris.filter((b) => b.bulan === bulan).map((b) => `• ${b.nama}: ${b.catatan.join(' | ')}`).join('\n')}` }];
+}

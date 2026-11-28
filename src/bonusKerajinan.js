@@ -5,7 +5,7 @@
 //    di atas/sama dengan batas.
 import { PERAN } from './parsers.js';
 
-export const BONUS_BAWAAN = { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000 };
+export const BONUS_BAWAAN = { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000, upahTetapHarian: 150000, gajiPokok: 2500000 };
 
 export function aturBonus(atur = {}) {
   const angka = (v, d) => {
@@ -19,6 +19,8 @@ export function aturBonus(atur = {}) {
     absenEvent: angka(atur.bonus_absen_event, BONUS_BAWAAN.absenEvent),
     nilaiBatas: angka(atur.bonus_nilai_batas, BONUS_BAWAAN.nilaiBatas),
     nilaiNominal: angka(atur.bonus_nilai_nominal, BONUS_BAWAAN.nilaiNominal),
+    upahTetapHarian: angka(atur.upah_harian_tetap, BONUS_BAWAAN.upahTetapHarian),
+    gajiPokok: angka(atur.gaji_pokok_tetap, BONUS_BAWAAN.gajiPokok),
   };
 }
 

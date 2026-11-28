@@ -152,7 +152,7 @@ test('Pembukuan tahunan: per bulan, subtotal triwulan, total, dan event tertunda
   assert.equal(baris[3][5], 900);
   assert.equal(baris[16][0], 'TOTAL 2026');
   assert.equal(baris[16][5], 900);
-  assert.match(baris[13][8], /MENUNGGU/);
+  assert.match(baris[13][9], /MENUNGGU/);
 });
 
 test('Penjualan per bulan: semua event & lokasi, dipecah per bulan jualan, dengan total bulan dan total semua', async () => {

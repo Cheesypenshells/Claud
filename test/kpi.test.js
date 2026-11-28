@@ -106,8 +106,8 @@ test('tabel file KPI KARYAWAN', async () => {
   const data = await bacaData(store);
   const hasil = data.events.map((e) => hitungEvent(e, data));
   const t = tabelKpi(hasil, { nilai: await store.all('Nilai KPI'), poin: await store.all('Poin KPI') });
-  assert.deepEqual(t.map((x) => x.tab), ['Peringkat & Bonus', 'Nilai per Event', 'Riwayat Poin', 'Cara Hitung']);
-  const andi = t[1].baris.find((b) => b[3] === 'Andi');
+  assert.deepEqual(t.map((x) => x.tab), ['Peringkat & Bonus', 'Gaji Bulanan', 'Nilai per Event', 'Riwayat Poin', 'Cara Hitung']);
+  const andi = t.find((x) => x.tab === 'Nilai per Event').baris.find((b) => b[3] === 'Andi');
   assert.equal(andi[10], 100);
   assert.match(andi[13], /Dinilai/); // kolom Laporan Terlewat dan TOTAL ada sebelum Status
   assert.ok(skorEvent(hasil[0], {}).length === 3 && rekapBulanKPI(hasil, {}).length === 3);

@@ -26,8 +26,8 @@ test('bonus kerajinan absensi: tidak pernah telat & tidak bolos; PIC tidak dihit
 });
 
 test('bonus kerajinan: nominal dari Pengaturan; event yang absensinya diarsipkan memakai KPI beku', () => {
-  assert.deepEqual(aturBonus({}), { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000 });
-  assert.deepEqual(aturBonus({ bonus_absen_event: '150.000', bonus_nilai_batas: '95', bonus_nilai_nominal: '600000' }), { absenEvent: 150000, nilaiBatas: 95, nilaiNominal: 600000 });
+  assert.deepEqual(aturBonus({}), { absenEvent: 200000, nilaiBatas: 90, nilaiNominal: 500000, upahTetapHarian: 150000, gajiPokok: 2500000 });
+  assert.deepEqual(aturBonus({ bonus_absen_event: '150.000', bonus_nilai_batas: '95', bonus_nilai_nominal: '600000' }), { absenEvent: 150000, nilaiBatas: 95, nilaiNominal: 600000, upahTetapHarian: 150000, gajiPokok: 2500000 });
   const arsipKpi = [
     { kode_event: 'TGL26-11', nama: 'Veri', data_json: JSON.stringify({ otomatis: { absen: { telat: 0, tidakHadir: 0, hadir: 3 } } }) },
     { kode_event: 'TGL26-11', nama: 'Adit', data_json: JSON.stringify({ otomatis: { absen: { telat: 2, tidakHadir: 0, hadir: 3 } } }) },
