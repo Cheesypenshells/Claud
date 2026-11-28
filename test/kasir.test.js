@@ -401,11 +401,11 @@ test('apps-script: riwayat transaksi (31 hari, hanya selesai/batal) dan ubah han
     { id: 'A4', kode_event: 'TGL26-11', tanggal: '2026-11-25', nomor: 1, status: 'DIAMBIL', total: 120000, dibuat: '2026-11-25 11:00:00' },
     { id: 'A5', kode_event: 'KUNO', tanggal: '2026-09-01', nomor: 1, status: 'DIAMBIL', total: 90000, dibuat: '2026-09-01 11:00:00' },
   ];
-  const ubahan = [];
+  const ubahan = []; const log = [];
   Object.assign(c, {
     cekPin_: () => {}, tab_: () => ({}), baca_: () => tabel.map((r, i) => ({ ...r, _baris: i + 2 })), hariIni_: () => '2026-11-27',
     pinPic_: () => '5555', atur_: () => '', prop_: () => '',
-    ubah_: (t, b, isi) => { ubahan.push(isi); Object.assign(tabel[b - 2], isi); },
+    ubah_: (t, b, isi) => { ubahan.push(isi); Object.assign(tabel[b - 2], isi); }, sekarang_: () => '2026-11-27 10:00:00', tulisBaris_: (t, o) => log.push(o),
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, CacheService: { getScriptCache: () => ({ remove() {} }) },
   });
   c.pinKasir_ = () => '1234';
@@ -425,6 +425,15 @@ test('apps-script: riwayat transaksi (31 hari, hanya selesai/batal) dan ubah han
   assert.deepEqual(JSON.parse(JSON.stringify(ubahan[0])), { total: 110000, sumber_total: 'owner', menu: 'Garlic' });
   c.ubahRiwayat('1234', '5555', 'A2', { status: 'DIAMBIL' }); // pulihkan yang batal
   assert.equal(tabel[1].status, 'DIAMBIL');
+  // setiap perubahan riwayat tercatat: yang diubah, sebelum, sesudah
+  assert.deepEqual(log.filter((x) => x.id === 'A1').map((x) => [x.bagian, x.lama, x.baru]), [['Total belanja', '100000', '110000'], ['Menu', 'Mozzarella', 'Garlic']]);
+  assert.deepEqual(log.filter((x) => x.id === 'A2').map((x) => [x.bagian, x.lama, x.baru]), [['Status', 'BATAL', 'DIAMBIL']]);
+  // staf (PIN kasir) tidak bisa mengubah transaksi yang sudah selesai/batal lewat fungsi kasir biasa; yang masih berjalan boleh
+  c.cekPin_ = () => {};
+  assert.throws(() => c.ubahTotal('1234', 'A1', '99000'), /hanya bisa diubah owner/);
+  assert.throws(() => c.ubahMenu('1234', 'A1', 'x'), /hanya bisa diubah owner/);
+  assert.equal(c.ubahTotal('1234', 'A3', '60000'), 60000);   // A3 masih MENUNGGU: boleh
+  assert.equal(c.ubahTotal('5555', 'A1', '95000'), 95000);   // owner boleh
   assert.throws(() => c.ubahRiwayat('1234', '5555', 'A5', { total: '5000' }), /lebih dari 31 hari/);
   assert.throws(() => c.ubahRiwayat('1234', '5555', 'A1', { total: '12' }), /tidak masuk akal/);
   assert.throws(() => c.ubahRiwayat('1234', '5555', 'A1', { status: 'SIAP' }), /Tidak ada yang diubah/);

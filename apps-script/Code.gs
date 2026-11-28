@@ -516,6 +516,24 @@ function riwayatTransaksi(pin, tanggal) {
   return { tanggal: t, batas: batas, hariIni: hari, tanggalTersedia: tanggalTersedia, transaksi: transaksi };
 }
 
+// Transaksi yang sudah selesai (diambil) atau dibatalkan = riwayat: hanya PIN owner yang boleh mengubahnya, bukan kasir/staf.
+function tolakKalauSelesai_(o, pin) {
+  if ((o.status === STATUS.DIAMBIL || o.status === STATUS.BATAL) && peranPin_(pin) !== 'owner') {
+    throw new Error('Transaksi yang sudah selesai atau dibatalkan hanya bisa diubah owner (mode owner).');
+  }
+}
+
+// Setiap perubahan riwayat oleh owner dicatat: kapan, transaksi mana, apa yang diubah, sebelum dan sesudahnya.
+var KOLOM_LOG = [['waktu', 'Waktu'], ['kode_event', 'Kode Event'], ['nomor', 'No. Antrian'], ['id', 'ID Pesanan'], ['bagian', 'Yang Diubah'], ['lama', 'Sebelum'], ['baru', 'Sesudah']];
+function catatLog_(o, isi) {
+  var t = tab_('Log Ubah Transaksi', KOLOM_LOG);
+  var nama = { total: 'Total belanja', menu: 'Menu', status: 'Status', sumber_total: 'Asal total' };
+  Object.keys(isi).forEach(function (k) {
+    if (k === 'sumber_total') return;
+    tulisBaris_(t, { waktu: sekarang_(), kode_event: o.kode_event, nomor: o.nomor, id: o.id, bagian: nama[k] || k, lama: String(o[k] === undefined ? '' : o[k]), baru: String(isi[k]) });
+  });
+}
+
 // Hanya OWNER (PIN owner, tidak disimpan di HP): ubah total / menu, batalkan, atau pulihkan transaksi yang sudah selesai.
 function ubahRiwayat(pin, pinOwner, id, perubahan) {
   cekPin_(pin);
@@ -537,6 +555,7 @@ function ubahRiwayat(pin, pinOwner, id, perubahan) {
     if (p.menu !== undefined) isi.menu = String(p.menu || '').slice(0, 500);
     if (p.status === STATUS.BATAL || p.status === STATUS.DIAMBIL) isi.status = p.status;
     if (!Object.keys(isi).length) throw new Error('Tidak ada yang diubah.');
+    catatLog_(o, isi);
     ubah_(t, o._baris, isi);
     CacheService.getScriptCache().remove('status:' + o.kode_event);
     return ringkas_(baca_(t).filter(function (x) { return x.id === id; })[0], false);
@@ -741,6 +760,7 @@ function ubahTotal(pin, id, total) {
   var t = tab_('Antrian', KOLOM_ANTRIAN);
   var o = baca_(t).filter(function (x) { return x.id === id; })[0];
   if (!o) throw new Error('Pesanan tidak ditemukan');
+  tolakKalauSelesai_(o, pin);
   ubah_(t, o._baris, { total: n, sumber_total: 'manual' });
   return n;
 }
@@ -751,6 +771,7 @@ function buktiTransfer(pin, id, dataUrl) {
   var t = tab_('Antrian', KOLOM_ANTRIAN);
   var o = baca_(t).filter(function (x) { return x.id === id; })[0];
   if (!o) throw new Error('Pesanan tidak ditemukan');
+  tolakKalauSelesai_(o, pin);
   var foto = simpanFoto_(dataUrl, o.kode_event + '-' + tglStr_(o.tanggal) + '-no' + o.nomor + '-trf');
   var nominal = bacaNominalTrf_(ocr_(foto.blob));
   var isi = { foto_trf: foto.id };
@@ -764,6 +785,7 @@ function ubahMenu(pin, id, menu) {
   var t = tab_('Antrian', KOLOM_ANTRIAN);
   var o = baca_(t).filter(function (x) { return x.id === id; })[0];
   if (!o) throw new Error('Pesanan tidak ditemukan');
+  tolakKalauSelesai_(o, pin);
   ubah_(t, o._baris, { menu: String(menu || '').slice(0, 500) });
   return true;
 }
