@@ -39,57 +39,96 @@ function zip(berkas) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 const huruf = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 
-// Gaya: indeks cellXfs di styles.xml di bawah.
-const GAYA = { normal: 0, judul: 1, kepala: 2, tebal: 3, rupiah: 4, rupiahTebal: 5, hijau: 6, merah: 7, kuning: 8, catatan: 9, angka: 10, persen: 11 };
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot; #,##0"/><numFmt numFmtId="165" formatCode="0.0&quot;%&quot;"/></numFmts>
-<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF5F6368"/><name val="Calibri"/></font></fonts>
-<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A93"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9F2E0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBD9D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF3C4"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="12">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-<xf numFmtId="164" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-</cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
+// Gaya bernama -> spesifikasi. Daftar fonts/fills/borders/xfs dibuat otomatis dari gaya yang dipakai.
+const WARNA = { oranye: 'FFE8710A', ungu: 'FF8E24AA', hijau: 'FF188038', merah: 'FFC62828', biru: 'FF1F3A93' };
+const PUTIH = { b: 1, color: 'FFFFFFFF' };
+const FMT_RP = '"Rp" #,##0;[Red]-"Rp" #,##0';
+const SPEK = {
+  normal: {}, judul: { font: { b: 1, sz: 20, color: 'FF1F3A93' } }, sub: { font: { i: 1, sz: 10, color: 'FF5F6368' } },
+  catatan: { font: { i: 1, sz: 10, color: 'FF5F6368' }, align: { wrap: 1, v: 'top' } },
+  sel: { border: 1, align: { v: 'center', wrap: 1 } }, selPita: { border: 1, fill: 'FFF5F7FA', align: { v: 'center', wrap: 1 } },
+  selTengah: { border: 1, align: { h: 'center', v: 'center', wrap: 1 } }, selTengahPita: { border: 1, fill: 'FFF5F7FA', align: { h: 'center', v: 'center', wrap: 1 } },
+  rupiah: { border: 1, numFmt: FMT_RP, align: { h: 'right', v: 'center' } }, rupiahPita: { border: 1, fill: 'FFF5F7FA', numFmt: FMT_RP, align: { h: 'right', v: 'center' } },
+  rupiahTebal: { font: { b: 1 }, border: 1, numFmt: FMT_RP, align: { h: 'right', v: 'center' } },
+  angka: { border: 1, numFmt: '0.0', align: { h: 'center', v: 'center' } }, angkaPita: { border: 1, fill: 'FFF5F7FA', numFmt: '0.0', align: { h: 'center', v: 'center' } },
+  bulat: { border: 1, numFmt: '0', align: { h: 'center', v: 'center' } }, bulatPita: { border: 1, fill: 'FFF5F7FA', numFmt: '0', align: { h: 'center', v: 'center' } },
+  persen: { font: { b: 1 }, border: 1, numFmt: '0.0"%"', align: { h: 'center', v: 'center' } },
+  label: { font: { b: 1 }, fill: 'FFEEF2FB', border: 1, align: { v: 'center', wrap: 1 } },
+  tebal: { font: { b: 1 }, border: 1, align: { v: 'center', wrap: 1 } },
+  hijau: { font: { b: 1, color: 'FF0B6B2B' }, fill: 'FFD9F2E0', border: 1, align: { v: 'center', wrap: 1 } },
+  merah: { font: { b: 1, color: 'FFA61B1B' }, fill: 'FFFBD9D9', border: 1, align: { v: 'center', wrap: 1 } },
+  kuning: { font: { b: 1, color: 'FF7A5B00' }, fill: 'FFFFF3C4', border: 1, align: { v: 'center', wrap: 1 } },
+  totalLabel: { font: { b: 1, sz: 15, color: 'FFFFFFFF' }, fill: WARNA.hijau, border: 1, align: { h: 'left', v: 'center' } },
+  totalRp: { font: { b: 1, sz: 15, color: 'FFFFFFFF' }, fill: WARNA.hijau, border: 1, numFmt: FMT_RP, align: { h: 'right', v: 'center' } },
+};
+for (const [n, w] of Object.entries(WARNA)) {
+  SPEK[`bar_${n}`] = { font: { ...PUTIH, sz: 12 }, fill: w, border: 1, align: { v: 'center' } };
+  SPEK[`kepala_${n}`] = { font: PUTIH, fill: w, border: 1, align: { h: 'center', v: 'center', wrap: 1 } };
+}
+// Nama lama tetap bisa dipakai.
+SPEK.kepala = SPEK.kepala_biru; SPEK.rupiahTebal = SPEK.rupiahTebal;
 
-function xmlSheet({ baris, lebar = [], gabung = [] }) {
+function buatStyles(dipakai) {
+  const fonts = []; const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const numFmts = []; const xfs = []; const peta = new Map();
+  const cari = (arr, x) => { let i = arr.indexOf(x); if (i < 0) { arr.push(x); i = arr.length - 1; } return i; };
+  const font = (f = {}) => `<font>${f.b ? '<b/>' : ''}${f.i ? '<i/>' : ''}<sz val="${f.sz || 11}"/>${f.color ? `<color rgb="${f.color}"/>` : ''}<name val="Calibri"/></font>`;
+  fonts.push(font());
+  const border = '<border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom><diagonal/></border>';
+  for (const nama of ['normal', ...dipakai]) {
+    if (peta.has(nama)) continue;
+    const sp = SPEK[nama] || {};
+    const fo = cari(fonts, font(sp.font));
+    const fi = sp.fill ? cari(fills, `<fill><patternFill patternType="solid"><fgColor rgb="${sp.fill}"/></patternFill></fill>`) : 0;
+    let nf = 0;
+    if (sp.numFmt) { const k = cari(numFmts, sp.numFmt); nf = 164 + k; }
+    const al = sp.align ? `<alignment${sp.align.h ? ` horizontal="${sp.align.h}"` : ''}${sp.align.v ? ` vertical="${sp.align.v}"` : ''}${sp.align.wrap ? ' wrapText="1"' : ''}/>` : '';
+    xfs.push(`<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${sp.border ? 1 : 0}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${nf ? ' applyNumberFormat="1"' : ''}${al ? ' applyAlignment="1">' + al + '</xf>' : '/>'}`);
+    peta.set(nama, xfs.length - 1);
+  }
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + (numFmts.length ? `<numFmts count="${numFmts.length}">${numFmts.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${esc(f)}"/>`).join('')}</numFmts>` : '')
+    + `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${border}</borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`
+    + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return { xml, peta };
+}
+
+function xmlSheet({ baris, lebar = [], gabung = [], tinggi = {}, tanpaGaris = false, landscape = false }, peta) {
   const cols = lebar.length ? `<cols>${lebar.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
   const rows = baris.map((r, i) => {
     const sel = r.map((c, j) => {
-      if (c === null || c === undefined || c === '') return '';
+      if (c === null || c === undefined) return '';
+      const objek = typeof c === 'object';
+      const v = objek ? c.v : c;
+      const nama = objek && c.s ? c.s : (typeof v === 'number' ? 'bulat' : 'normal');
+      const s = peta.get(nama) ?? 0;
       const ref = `${huruf(j)}${i + 1}`;
-      const v = typeof c === 'object' ? c.v : c;
-      const s = typeof c === 'object' && c.s ? (GAYA[c.s] ?? 0) : (typeof v === 'number' ? GAYA.angka : 0);
+      if (v === '' || v === undefined || v === null) return objek && c.s ? `<c r="${ref}" s="${s}"/>` : '';
       if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
       return `<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
     }).join('');
-    return `<row r="${i + 1}">${sel}</row>`;
+    return `<row r="${i + 1}"${tinggi[i] ? ` ht="${tinggi[i]}" customHeight="1"` : ''}>${sel}</row>`;
   }).join('');
   const merge = gabung.length ? `<mergeCells count="${gabung.length}">${gabung.map((g) => `<mergeCell ref="${g}"/>`).join('')}</mergeCells>` : '';
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${rows}</sheetData>${merge}</worksheet>`;
+  const pr = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+  const view = `<sheetViews><sheetView${tanpaGaris ? ' showGridLines="0"' : ''} workbookViewId="0"/></sheetViews>`;
+  const cetak = `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pr}${view}${cols}<sheetData>${rows}</sheetData>${merge}${cetak}</worksheet>`;
 }
 
 export function buatXlsx(sheets) {
+  const dipakai = new Set();
+  for (const sh of sheets) for (const r of sh.baris) for (const c of r) { if (c && typeof c === 'object' && c.s) dipakai.add(c.s); else if (typeof c === 'number') dipakai.add('bulat'); }
+  const { xml: stylesXml, peta } = buatStyles([...dipakai]);
   const berkas = {
     '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${esc(String(s.nama).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-    'xl/styles.xml': STYLES,
+    'xl/styles.xml': stylesXml,
   };
-  sheets.forEach((s, i) => { berkas[`xl/worksheets/sheet${i + 1}.xml`] = xmlSheet(s); });
+  sheets.forEach((s, i) => { berkas[`xl/worksheets/sheet${i + 1}.xml`] = xmlSheet(s, peta); });
   return zip(berkas);
 }

@@ -52,48 +52,99 @@ const jamDari = (j) => String(j || '').replace('.', ':').slice(0, 5);
 export function buatSlipExcel({ g, kpi, skorEvent, rekening, bulan, harian = [] }) {
   const [th, bl] = bulan.split('-').map(Number);
   const berikut = bl === 12 ? `${th + 1}-01` : `${th}-${String(bl + 1).padStart(2, '0')}`;
-  const H = (v) => ({ v, s: 'kepala' });
-  const T = (v) => ({ v, s: 'tebal' });
-  const R = (v) => ({ v, s: 'rupiah' });
-  const RT = (v) => ({ v, s: 'rupiahTebal' });
-  const baris = [];
-  baris.push([{ v: `SLIP GAJI — ${g.nama}`, s: 'judul' }]);
-  baris.push([`${namaBulan(bulan)} · Karyawan Tetap · Cheesy Pen Shells · dibayar 3 ${namaBulan(berikut)}`]);
-  baris.push([]);
-  baris.push([T('A. RINCIAN HARIAN')]);
-  baris.push([H('Tanggal'), H('Ikut Event'), H('Lokasi'), H('Estimasi Gaji Pokok per Hari'), H('Absensi'), H('Telat (menit)'), H('Uang Absensi (Denda Telat)'), H('Nilai Harian PIC (Kinerja)'), H('Catatan')]);
-  for (const h of harian) baris.push([h.tanggalTeks, h.kode, h.kota, R(h.upahHari), h.absensi, h.telat === '' ? '' : { v: h.telat, s: 'angka' }, h.denda ? R(-h.denda) : R(0), h.nilai === '' ? '' : { v: h.nilai, s: 'angka' }, h.catatan]);
-  baris.push([T('TOTAL'), '', '', RT(g.penghasilan), `${g.hari} hari kerja`, '', RT(-harian.reduce((t, h) => t + (h.denda || 0), 0)), '', '']);
-  baris.push([]);
-  baris.push([T('B. PENILAIAN KPI PER EVENT')]);
-  baris.push([H('Event'), H('Absen (maks 20)'), H('Kinerja (maks 40)'), H('Sikap (maks 20)'), H('Pengembangan (maks 20)'), H('Laporan Terlewat (−)'), H('Nilai Turun Komplain (−)'), H('TOTAL KPI (%)'), H('Klaim Bonus Event (% dari maksimal)')]);
-  for (const s of skorEvent) baris.push([s.kode, { v: s.absen ?? '', s: 'angka' }, { v: s.kinerja ?? '', s: 'angka' }, { v: s.attitude ?? '', s: 'angka' }, { v: s.karir ?? '', s: 'angka' }, s.laporanMinus ? { v: -s.laporanMinus, s: 'angka' } : '', s.potongNilai ? { v: -s.potongNilai, s: 'angka' } : '', s.total === null ? 'belum dinilai' : { v: Math.round(s.total * 10) / 10, s: 'persen' }, s.total === null ? '' : { v: Math.round(s.total * 10) / 10, s: 'persen' }]);
-  if (kpi && kpi.skor !== null) baris.push([T('Skor KPI bulan ini'), '', '', '', '', '', '', { v: Math.round(kpi.skor * 10) / 10, s: 'persen' }, kpi.peringkat ? `peringkat ${kpi.peringkat}` : '']);
-  baris.push([]);
-  baris.push([T('C. GAJI')]);
+  const N = 9; // jumlah kolom
+  const baris = []; const gabung = []; const tinggi = {};
+  const kosong = (n) => Array(Math.max(0, n)).fill(null);
+  // Satu baris lebar penuh (digabung): judul bagian / keterangan.
+  const penuh = (isi, gaya, tgi) => {
+    const i = baris.length;
+    baris.push([{ v: isi, s: gaya }, ...Array(N - 1).fill({ v: '', s: gaya })]);
+    gabung.push(`A${i + 1}:${String.fromCharCode(64 + N)}${i + 1}`);
+    if (tgi) tinggi[i] = tgi;
+  };
+  const pita = (i) => (i % 2 ? 'Pita' : '');
+  const kepala = (warna, ...isi) => baris.push(isi.map((v) => ({ v, s: `kepala_${warna}` })));
   const bersih = !g.potongan;
-  const subsidi = g.defisit ? { v: `🔴 Subsidi perusahaan ${rupiah(g.defisit)} (event sedikit, gaji pokok tetap penuh)`, s: 'merah' } : g.surplus ? { v: `🟢 Surplus ${rupiah(g.surplus)} → bonus bulanan`, s: 'hijau' } : 'Pas dengan gaji pokok';
-  baris.push([T('Penghasilan event (hari kerja × upah per hari)'), RT(g.penghasilan)]);
-  baris.push([T('Gaji pokok bulanan'), RT(g.pokok)]);
-  baris.push([T('Potongan (uang absensi / denda)'), RT(-g.potongan), bersih ? { v: '✅ Bersih (tanpa potongan)', s: 'hijau' } : { v: '⚠️ Ada potongan', s: 'merah' }]);
-  baris.push([T('Gaji pokok sebenarnya diterima'), RT(g.pokokDibayar)]);
-  baris.push([T('Subsidi / surplus'), subsidi]);
-  baris.push([T('Bonus bulanan (surplus event banyak)'), RT(g.surplus)]);
-  baris.push([T('Bonus event (omzet) × klaim KPI'), RT(g.bonusEvent), g.bonusEvent ? `klaim ${Math.round(skorEvent.reduce((t, s) => t + (s.total || 0), 0) / Math.max(1, skorEvent.filter((s) => s.total !== null).length))}% dari bonus maksimal` : 'omzet belum melewati batas / belum dinilai']);
-  baris.push([T('Bonus kerajinan absensi (uang absensi)'), RT(g.kerajinan), g.kerajinan ? { v: '✅ Dapat (tidak pernah telat & tidak bolos)', s: 'hijau' } : { v: 'Tidak dapat', s: 'kuning' }]);
-  baris.push([T('Bonus kinerja bagus'), RT(g.reward), g.reward ? { v: `✅ Dapat (skor ${Math.round((kpi?.skor || 0) * 10) / 10} ≥ ${kpi?.rewardBatas})`, s: 'hijau' } : { v: 'Belum dapat', s: 'kuning' }]);
-  baris.push([{ v: 'TOTAL DITERIMA', s: 'hijau' }, RT(g.total)]);
-  if (rekening) baris.push([T('Rekening tujuan'), rekening]);
+  const klaimRata = (() => { const d = skorEvent.filter((s) => s.total !== null); return d.length ? Math.round((d.reduce((t, s) => t + s.total, 0) / d.length) * 10) / 10 : null; })();
+
+  // Judul & identitas
+  penuh(`SLIP GAJI KARYAWAN — ${g.nama}`, 'judul', 30);
+  penuh(`Cheesy Pen Shells · ${namaBulan(bulan)} · dibayar 3 ${namaBulan(berikut)}`, 'sub');
   baris.push([]);
+  baris.push([{ v: 'Nama', s: 'label' }, { v: g.nama, s: 'tebal' }, { v: '', s: 'tebal' }, { v: 'Jabatan', s: 'label' }, { v: 'Karyawan Tetap', s: 'sel' }, { v: 'Rekening', s: 'label' }, { v: rekening || '(belum ada)', s: 'sel' }, { v: '', s: 'sel' }, { v: '', s: 'sel' }]);
+  gabung.push(`B${baris.length}:C${baris.length}`, `G${baris.length}:I${baris.length}`);
+  baris.push([]);
+  // Kartu TOTAL (besar) di atas
+  const iTot = baris.length;
+  baris.push([{ v: 'TOTAL GAJI YANG DITERIMA', s: 'totalLabel' }, ...Array(4).fill({ v: '', s: 'totalLabel' }), { v: g.total, s: 'totalRp' }, ...Array(3).fill({ v: '', s: 'totalRp' })]);
+  gabung.push(`A${iTot + 1}:E${iTot + 1}`, `F${iTot + 1}:I${iTot + 1}`); tinggi[iTot] = 32;
+  baris.push([{ v: bersih ? '✅ Bersih (tanpa potongan)' : `⚠️ Ada potongan ${rupiah(g.potongan)}`, s: bersih ? 'hijau' : 'merah' }, ...Array(2).fill({ v: '', s: bersih ? 'hijau' : 'merah' }),
+    { v: g.defisit ? `🔴 Subsidi perusahaan ${rupiah(g.defisit)}` : g.surplus ? `🟢 Surplus ${rupiah(g.surplus)}` : 'Pas dengan gaji pokok', s: g.defisit ? 'merah' : g.surplus ? 'hijau' : 'kuning' }, ...Array(2).fill({ v: '', s: g.defisit ? 'merah' : g.surplus ? 'hijau' : 'kuning' }),
+    { v: g.kerajinan ? '🎁 Bonus kerajinan: Dapat' : 'Bonus kerajinan: Tidak', s: g.kerajinan ? 'hijau' : 'kuning' }, ...Array(2).fill({ v: '', s: g.kerajinan ? 'hijau' : 'kuning' })]);
+  gabung.push(`A${baris.length}:C${baris.length}`, `D${baris.length}:F${baris.length}`, `G${baris.length}:I${baris.length}`);
+  baris.push([]);
+
+  // A. Rincian harian
+  penuh('A. RINCIAN HARIAN', 'bar_oranye', 22);
+  kepala('oranye', 'Tanggal', 'Ikut Event', 'Lokasi', 'Estimasi Gaji Pokok per Hari', 'Absensi', 'Telat (menit)', 'Uang Absensi (Denda Telat)', 'Nilai Harian PIC (Kinerja)', 'Catatan PIC');
+  tinggi[baris.length - 1] = 34;
+  harian.forEach((h, i) => baris.push([{ v: h.tanggalTeks, s: `selTengah${pita(i)}` }, { v: h.kode, s: `selTengah${pita(i)}` }, { v: h.kota, s: `selTengah${pita(i)}` }, { v: h.upahHari, s: `rupiah${pita(i)}` },
+    { v: h.absensi, s: `sel${pita(i)}` }, { v: h.telat === '' ? '' : h.telat, s: `bulat${pita(i)}` }, { v: h.denda ? -h.denda : 0, s: `rupiah${pita(i)}` }, { v: h.nilai === '' ? '' : h.nilai, s: `bulat${pita(i)}` }, { v: h.catatan, s: `sel${pita(i)}` }]));
+  baris.push([{ v: 'TOTAL', s: 'label' }, { v: `${g.hari} hari kerja`, s: 'label' }, { v: '', s: 'label' }, { v: g.penghasilan, s: 'rupiahTebal' }, { v: '', s: 'label' }, { v: '', s: 'label' },
+    { v: -harian.reduce((t, h) => t + (h.denda || 0), 0), s: 'rupiahTebal' }, { v: '', s: 'label' }, { v: '', s: 'label' }]);
+  baris.push([]);
+
+  // B. KPI
+  penuh('B. PENILAIAN KPI PER EVENT', 'bar_ungu', 22);
+  kepala('ungu', 'Event', 'Absen (maks 20)', 'Kinerja (maks 40)', 'Sikap (maks 20)', 'Pengembangan (maks 20)', 'Laporan Terlewat (−)', 'Nilai Turun Komplain (−)', 'TOTAL KPI (%)', 'Klaim Bonus Event (% dari maksimal)');
+  tinggi[baris.length - 1] = 34;
+  skorEvent.forEach((s, i) => baris.push([{ v: s.kode, s: `selTengah${pita(i)}` }, { v: s.absen ?? '', s: `angka${pita(i)}` }, { v: s.kinerja ?? '', s: `angka${pita(i)}` }, { v: s.attitude ?? '', s: `angka${pita(i)}` }, { v: s.karir ?? '', s: `angka${pita(i)}` },
+    { v: s.laporanMinus ? -s.laporanMinus : '', s: `angka${pita(i)}` }, { v: s.potongNilai ? -s.potongNilai : '', s: `angka${pita(i)}` },
+    s.total === null ? { v: 'belum dinilai', s: 'kuning' } : { v: Math.round(s.total * 10) / 10, s: 'persen' }, s.total === null ? { v: '', s: 'kuning' } : { v: Math.round(s.total * 10) / 10, s: 'persen' }]));
+  if (kpi && kpi.skor !== null) {
+    baris.push([{ v: 'Skor KPI bulan ini', s: 'label' }, ...Array(6).fill({ v: '', s: 'label' }), { v: Math.round(kpi.skor * 10) / 10, s: 'persen' }, { v: kpi.peringkat ? `peringkat ${kpi.peringkat}` : '', s: 'label' }]);
+    gabung.push(`A${baris.length}:G${baris.length}`);
+  }
+  baris.push([]);
+
+  // C. Gaji
+  penuh('C. PERHITUNGAN GAJI', 'bar_hijau', 22);
+  kepala('hijau', 'Komponen', 'Jumlah', 'Keterangan', '', '', '', '', '', '');
+  gabung.push(`C${baris.length}:I${baris.length}`);
+  const gaji = (label, nilai, ket, gayaKet = 'sel', gayaNilai = 'rupiah') => {
+    baris.push([{ v: label, s: 'label' }, { v: nilai, s: gayaNilai }, { v: ket, s: gayaKet }, ...Array(6).fill({ v: '', s: gayaKet })]);
+    gabung.push(`C${baris.length}:I${baris.length}`);
+  };
+  gaji('Penghasilan event', g.penghasilan, `${g.hari} hari kerja × upah per hari (lihat tabel A)`);
+  gaji('Gaji pokok bulanan', g.pokok, 'Pasti diterima; potongan dikurangkan dari gaji pokok');
+  gaji('Potongan (uang absensi / denda)', -g.potongan, bersih ? '✅ Bersih, tidak ada potongan' : '⚠️ Ada potongan: rincian di tabel D', bersih ? 'hijau' : 'merah');
+  gaji('Gaji pokok sebenarnya diterima', g.pokokDibayar, 'Gaji pokok setelah potongan', 'sel', 'rupiahTebal');
+  gaji('Subsidi perusahaan', g.defisit, g.defisit ? '🔴 Event bulan ini sedikit: kekurangan dari gaji pokok ditanggung perusahaan' : 'Tidak ada subsidi', g.defisit ? 'merah' : 'sel');
+  gaji('Bonus bulanan (surplus)', g.surplus, g.surplus ? '🟢 Penghasilan event melebihi gaji pokok (event banyak)' : 'Tidak ada surplus', g.surplus ? 'hijau' : 'sel');
+  gaji('Bonus event (omzet × klaim KPI)', g.bonusEvent, g.bonusEvent ? `Klaim ${klaimRata === null ? '-' : klaimRata}% dari bonus maksimal` : 'Omzet belum melewati batas bonus, atau belum dinilai');
+  gaji('Bonus kerajinan absensi (uang absensi)', g.kerajinan, g.kerajinan ? '✅ Dapat: tidak pernah telat dan tidak bolos' : 'Tidak dapat (ada telat atau bolos)', g.kerajinan ? 'hijau' : 'kuning');
+  gaji('Bonus kinerja bagus', g.reward, g.reward ? `✅ Dapat: skor KPI ${Math.round((kpi?.skor || 0) * 10) / 10} ≥ ${kpi?.rewardBatas}` : 'Belum dapat', g.reward ? 'hijau' : 'kuning');
+  const iAkhir = baris.length;
+  baris.push([{ v: 'TOTAL GAJI YANG DITERIMA', s: 'totalLabel' }, ...Array(4).fill({ v: '', s: 'totalLabel' }), { v: g.total, s: 'totalRp' }, ...Array(3).fill({ v: '', s: 'totalRp' })]);
+  gabung.push(`A${iAkhir + 1}:E${iAkhir + 1}`, `F${iAkhir + 1}:I${iAkhir + 1}`); tinggi[iAkhir] = 32;
+  baris.push([]);
+
+  // D. Potongan
+  penuh('D. RINCIAN POTONGAN & PENURUNAN NILAI', 'bar_merah', 22);
   const pot = skorEvent.flatMap((s) => (s.potongan || []).map((p) => ({ ...p })));
-  baris.push([T('D. RINCIAN POTONGAN & PENURUNAN NILAI')]);
   if (pot.length) {
-    baris.push([H('Tanggal'), H('Tempat'), H('Bagian'), H('Jenis'), H('Potongan (Rp)'), H('Turun Nilai (poin)'), H('Alasan'), H('Diputuskan Oleh')]);
-    for (const p of pot) baris.push([tglPendekSlip(p.tanggal), p.tempat, p.bagian, p.jenis, p.nominal ? R(-p.nominal) : '', p.poin ? { v: -p.poin, s: 'angka' } : '', p.alasan, p.oleh]);
-  } else baris.push(['Tidak ada potongan bulan ini. Terima kasih! 🙏']);
+    kepala('merah', 'Tanggal', 'Tempat', 'Bagian', 'Jenis', 'Potongan (Rp)', 'Turun Nilai (poin)', 'Alasan', '', 'Diputuskan Oleh');
+    gabung.push(`G${baris.length}:H${baris.length}`);
+    pot.forEach((p, i) => {
+      baris.push([{ v: tglPendekSlip(p.tanggal), s: `selTengah${pita(i)}` }, { v: p.tempat, s: `selTengah${pita(i)}` }, { v: p.bagian, s: `selTengah${pita(i)}` }, { v: p.jenis, s: `sel${pita(i)}` },
+        { v: p.nominal ? -p.nominal : '', s: `rupiah${pita(i)}` }, { v: p.poin ? -p.poin : '', s: `bulat${pita(i)}` }, { v: p.alasan, s: `sel${pita(i)}` }, { v: '', s: `sel${pita(i)}` }, { v: p.oleh, s: `sel${pita(i)}` }]);
+      gabung.push(`G${baris.length}:H${baris.length}`);
+    });
+  } else penuh('Tidak ada potongan bulan ini. Terima kasih atas kerja kerasnya! 🙏', 'hijau');
   baris.push([]);
-  baris.push([{ v: 'Catatan gaji: ' + g.catatan.join(' | '), s: 'catatan' }]);
-  return buatXlsx([{ nama: `Slip ${g.nama}`.slice(0, 31), baris, lebar: [34, 18, 16, 22, 20, 16, 26, 26, 40] }]);
+  penuh(`Catatan: ${g.catatan.join(' | ')}`, 'catatan', 44);
+  penuh('Dibuat otomatis oleh bot Cheesy Pen Shells. Ada yang kurang jelas? Tanya langsung ke owner.', 'sub');
+  return buatXlsx([{ nama: `Slip ${g.nama}`.slice(0, 31), baris, lebar: [34, 18, 16, 24, 34, 14, 22, 24, 42], gabung, tinggi, tanpaGaris: true, landscape: true }]);
 }
 const tglPendekSlip = (t) => `${Number(String(t).slice(8, 10))} ${BULAN[Number(String(t).slice(5, 7)) - 1]}`;
 
