@@ -39,6 +39,7 @@ import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
 import { perintahCatatan, perintahSudahBeli } from './catatanHarian.js';
 import { perintahQr, perintahKasir, eventKasirUntuk, perintahKasirnya, perintahTanyaKasir, tanganiJawabKasir, adalahPicEvent } from './komplain.js';
 import { jawabNilaiJobdesk } from './nilaiJobdesk.js';
+import { tanganiPengeluaranPribadi, sambutanPribadi, BANTUAN_PRIBADI } from './pribadi.js';
 import { perintahLoading, tanganiInfoLoading } from './loadingInfo.js';
 import { tanganiKontak, cariKontak, simpanKontak, bacaKontak } from './kontak.js';
 import {
@@ -73,6 +74,7 @@ const BANTUAN = {
 *Bahan:* #keluar / #restock / #kembali + satu bahan per baris (mozzarella 20 pack)
 *Gratis:* #gratis 3 porsi mozzarella isi 4 untuk @influencer
 *Kategori otomatis:* sapu/etalase = barang non-konsumtif (kelalaian), sumpit/plastik = konsumtif, endorse = iklan, obat/ganti rugi = tak terduga, hotel 350rb x 3 malam = penginapan`,
+  pribadi: BANTUAN_PRIBADI,
   ruko: `*Grup kas ruko*
 • Ketik pengeluaran ruko: listrik 850rb, gaji Andi 2jt, air 150rb
 • #rekap - rekap bulan ini, #rekap bulan 2026-11
@@ -95,7 +97,7 @@ const BANTUAN = {
 • #mulai - bot menanyakan grup ini untuk apa
 • #ubah bagi hasil 27 / #ubah tanggal 1-16 Nov 2026 - ubah data event
 • #owner tidak / 1 hari / setengah / penuh - kehadiran owner (fee PIC 25/20/15/10%)
-• #daftar pengeluaran KODE | #daftar event KODE | #daftar ruko | #daftar gudang
+• #daftar pengeluaran KODE | #daftar event KODE | #daftar ruko | #daftar gudang | #daftar pribadi
 • #event (blok setup event sekaligus, lihat panduan)
 • #rekap bulan [YYYY-MM]`,
 };
@@ -718,6 +720,7 @@ async function perintahDaftar(ctx, pesan, grup, cmd) {
   };
   if (grup) await ctx.store.update('Grup', 'group_id', grup.group_id, data);
   else await ctx.store.append('Grup', data);
+  if (jenis === 'pribadi') return balas(sambutanPribadi(ctx));
   const teksDaftar = `✅ Grup ini terdaftar sebagai *grup ${jenis}*${kode ? ` untuk event ${kode}` : ''}.\nKetik *#bantuan* untuk daftar perintah.`;
   // Grup tim event yang belum selesai: langsung tanya data pengiriman & stok awal.
   const ev = jenis === 'event' && kode ? await cariEvent(ctx.store, kode) : null;
@@ -1127,6 +1130,7 @@ export async function handlePesan(ctx, pesan) {
   }
 
   if (grup.jenis === 'gudang') return []; // Tahap 2
+  if (grup.jenis === 'pribadi') return tanganiPengeluaranPribadi(ctx, pesan, { cmd, teks });
 
   const event = await cariEvent(ctx.store, grup.kode_event);
   // Daftar anggota grup (nama & peran) yang sedang ditanyakan; setelah selesai lanjut ke data pengiriman.

@@ -172,6 +172,42 @@ sewa ruko 5jt
 
 ---
 
+## 6b. Pengeluaran pribadi (contoh: grup "Pengeluaran George Valentino")
+
+Pembukuan pribadi yang **terpisah dari usaha**: hanya pengeluaran, tidak masuk rekap event/ruko/bulanan.
+
+**Membuat grup:** buat grup WhatsApp, masukkan nomor bot, lalu owner ketik `#mulai` dan balas **5** (atau `#daftar pribadi`).
+
+**Jatah:** Rp 5.000.000 per bulan (tanggal 1 s/d akhir bulan). Kalau sebulan **lewat jatah**, kelebihannya jadi **utang** yang memotong jatah bulan berikutnya (contoh: November terpakai 5,3 jt → jatah Desember 4,7 jt). Sisa yang tidak terpakai **tidak** dibawa ke bulan depan. Angka jatah bisa diganti lewat `JATAH_PRIBADI` di `.env`.
+
+**Mencatat:** kirim foto struk dengan caption:
+```
+#konsumsi
+Makan siang nasi padang
+25000
+cash
+```
+Atau singkat, satu per baris: `bensin 50rb` · `obat batuk 35rb qris` · `traktir mama 200rb tgl 25 nov`.
+- Tanggal kosong = hari ini. Metode kosong = Cash (bisa: transfer, qris, gopay, ovo, dana, shopeepay, debit, kartu kredit).
+- Foto tanpa nominal di caption: nominal & tanggal dibaca dari struk.
+- Tanpa tag, kategori ditebak dari kata kunci. Kalau belum jelas, masuk **Tak Terduga** dulu dan bot meminta reply angka 1-9.
+
+| # | Kategori | Tag |
+|---|---|---|
+| 1 | Konsumsi | `#konsumsi` `#makan` |
+| 2 | Transportasi | `#transport` |
+| 3 | Tagihan (listrik gudang ruko, nanti cicilan sewa rumah) | `#tagihan` `#listrik` |
+| 4 | Kebutuhan Pribadi | `#kebutuhan` |
+| 5 | Keinginan Pribadi | `#keinginan` |
+| 6 | Kesehatan | `#kesehatan` `#obat` |
+| 7 | Sosial & Keluarga | `#sosial` `#traktir` |
+| 8 | Pendidikan | `#pendidikan` |
+| 9 | Tak Terduga | `#takterduga` |
+
+**Perintah:** `#rekap` (bulan ini) · `#rekap oktober` · `#rekap bulan lalu` · `#sisa` · `#batal GV0012` · `#kategori GV0012 kesehatan` · `#ubah GV0012 30rb`.
+**Koreksi cepat:** reply pesan bot "Tercatat" dengan `batal`, `harusnya 30rb`, atau angka kategori.
+Data ada di Google Sheets PEMBUKUAN → tab **Pengeluaran Pribadi**.
+
 ## 7. Google Sheets
 
 Semua data bisa dilihat dan dikoreksi langsung di spreadsheet **CPS Kantor AI**:
