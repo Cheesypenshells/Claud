@@ -361,3 +361,28 @@ test('tugas harian: pemanggang baru ditetapkan = pindah dari bagiannya, bagian l
   const peta = hasil.map((d) => `${d.bagian}:${d.nama}`).sort();
   assert.deepEqual(peta, ['Getok:Bima', 'Getok:Veri', 'Kasir:Alam', 'Pemanggang:Imam', 'Plating:Adit']);
 });
+
+test('Tegal: Alam & Imam pulang -> #berhenti, #pemanggang, #kasirnya membentuk pembagian tetap Veri kasir+plating, Adit bakar, Bima getok', async () => {
+  const store = new MemoryStore();
+  const ctx = { store, ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
+  await store.append('Event', { kode: 'TGL26-11', kota: 'Tegal', mulai: '2026-11-24', selesai: '2026-11-29', status: 'AKTIF', kasir_antrian: 'Alam', pemanggang: 'Imam' });
+  await store.append('Grup', { group_id: 'p@g.us', kode_event: 'TGL26-11', jenis: 'pengeluaran', nama: 'Pengeluaran' });
+  for (const [nama, peran] of [['George', 'PIC'], ['Alam', 'Tetap'], ['Veri', 'Tetap'], ['Adit', 'Tetap'], ['Imam', 'Tetap'], ['Bima', 'Tetap']]) {
+    await store.append('Tim Event', { kode_event: 'TGL26-11', nama, peran, status: 'AKTIF', mulai: '2026-11-24', selesai: '2026-11-29' });
+  }
+  for (const [bagian, nama] of [['Kasir', 'Alam'], ['Pemanggang', 'Imam'], ['Plating', 'Adit'], ['Getok', 'Veri'], ['Getok', 'Bima']]) {
+    await store.append('Tugas Harian', { tanggal: '2026-11-27', kode_event: 'TGL26-11', bagian, nama, rangkap: '', status: 'OK', dicatat: 'tes' });
+  }
+  let n = 0;
+  const kirim = async (text) => (await handlePesan(ctx, { id: `t${++n}`, groupId: 'p@g.us', groupName: 'p', senderId: OWNER, senderName: 'George', text, adaFoto: false, waktu: new Date('2026-11-28T09:00:00+07:00') })).map((r) => r.text).join('\n');
+  assert.match(await kirim('#berhenti Alam Imam'), /Alam.*berhenti.*Imam.*berhenti.*2026-11-27/s);
+  await kirim('#pemanggang Adit');
+  await kirim('#kasirnya Veri');
+  const hasil = (await store.all('Tugas Harian')).filter((r) => r.tanggal === '2026-11-28' && r.status !== 'BATAL').map((r) => `${r.bagian}:${r.nama}${r.rangkap ? '*' : ''}`).sort();
+  assert.deepEqual(hasil, ['Getok:Bima', 'Kasir:Veri', 'Pemanggang:Adit', 'Plating:Veri*']);
+  // hari berikutnya menyalin pembagian ini
+  const { buatTugas } = await import('../src/tugasHarian.js');
+  const ev = (await store.all('Event'))[0];
+  const besok = (await buatTugas(ctx, ev, '2026-11-29')).map((d) => `${d.bagian}:${d.nama}${d.rangkap ? '*' : ''}`).sort();
+  assert.deepEqual(besok, hasil);
+});

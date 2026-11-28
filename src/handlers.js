@@ -30,7 +30,7 @@ import { perintahRusak, jawabRusak, perintahDendaLangsung } from './bahanRusak.j
 import { perintahRapor, perintahKpiSaya } from './raporKpi.js';
 import { perintahJobdeskOut } from './loadingOut.js';
 import { perintahArsip } from './arsip.js';
-import { perintahTugas, perintahPemanggang, perintahTukar } from './tugasHarian.js';
+import { perintahTugas, perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
 import { perintahCatatan, perintahSudahBeli } from './catatanHarian.js';
 import { perintahQr, perintahKasir, eventKasirUntuk, perintahKasirnya, perintahTanyaKasir, tanganiJawabKasir } from './komplain.js';
@@ -1450,7 +1450,7 @@ export async function handlePesan(ctx, pesan) {
       }
       case 'kasirnya':
       case 'kasirantrian':
-        return perintahKasirnya(ctx, event, (cmd.sisaBaris || cmd.argumen.join(' ')).trim(), { isOwner });
+        return [...await perintahKasirnya(ctx, event, (cmd.sisaBaris || cmd.argumen.join(' ')).trim(), { isOwner }), ...(isOwner && event && (cmd.sisaBaris || cmd.argumen.length) ? await segarkanTugasHariIni(ctx, event, pesan.waktu) : [])];
       case 'kontak':
       case 'kontaklokasi': {
         const isi = [cmd.sisaBaris, cmd.badan].filter(Boolean).join(' ');
@@ -1558,7 +1558,7 @@ export async function handlePesan(ctx, pesan) {
         if (grup.jenis !== 'pengeluaran' && !isOwner) return balas('⚠️ Perubahan tim hanya oleh owner, atau lewat grup pengeluaran.');
         if (cmd.perintah === 'tim') return perintahTim(ctx, pesan, event, cmd);
         if (cmd.perintah === 'tambah') return perintahTambah(ctx, pesan, event, cmd);
-        return perintahBerhenti(ctx, pesan, event, cmd);
+        return [...await perintahBerhenti(ctx, pesan, event, cmd), ...await segarkanTugasHariIni(ctx, event, pesan.waktu)];
       case 'gratis':
         if (!event) return balas('⚠️ Grup ini belum terhubung ke event.');
         return perintahGratis(ctx, pesan, event, cmd);

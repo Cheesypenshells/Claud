@@ -185,6 +185,15 @@ export async function perintahTugas(ctx, pesan, event) {
   return balas(teksTugas(event, tanggal, ada.length ? ada : await buatTugas(ctx, event, tanggal, waktuLokal(pesan.waktu)), await teksCatatanPagi(ctx, event, tanggal)));
 }
 
+// Dipanggil setelah tim / kasir berubah di tengah event: pembagian hari ini dihitung ulang dan ditampilkan.
+export async function segarkanTugasHariIni(ctx, event, waktu) {
+  const tanggal = tanggalLokal(waktu);
+  if (!event?.mulai || tanggal < event.mulai || (event.selesai && tanggal > event.selesai)) return [];
+  const terbaru = (await ctx.store.all('Event')).find((e) => e.kode === event.kode) || event;
+  const daftar = await buatTugas(ctx, terbaru, tanggal, waktuLokal(waktu));
+  return [{ text: `🔄 *Pembagian tugas hari ini diperbarui* (tim/kasir berubah)\n\n${teksTugas(terbaru, tanggal, daftar)}` }];
+}
+
 // #pemanggang Veri (owner/PIC): pemanggang tetap event ini; pembagian hari ini diperbarui.
 export async function perintahPemanggang(ctx, pesan, event, isi, { boleh }) {
   if (!boleh) return balas('⚠️ Pemanggang ditentukan owner atau PIC.');

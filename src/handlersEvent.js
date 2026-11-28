@@ -76,20 +76,26 @@ export async function perintahTambah(ctx, pesan, event, cmd) {
 // #berhenti Joko 9 Nov      -> hari kerja terakhir 9 Nov
 export async function perintahBerhenti(ctx, pesan, event, cmd) {
   const teks = cmd.argumen.join(' ');
-  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== 'BATAL');
-  const o = tim
-    .filter((x) => new RegExp(`(^|\\s)${x.nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|\\s)`, 'i').test(teks))
-    .sort((a, b) => b.nama.length - a.nama.length)[0];
-  if (!o) return balas(`⚠️ Nama tidak ditemukan di tim ${event.kode}.\n${await daftarTim(ctx, event)}`);
-  const tanggalTeks = bersihkan(teks.replace(new RegExp(o.nama, 'i'), ''));
+  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== 'BATAL' && o.status !== 'BERHENTI');
+  const cocok = (x) => new RegExp(`(^|\\s)${x.nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|\\s|,)`, 'i').test(teks);
+  // Boleh beberapa nama sekaligus: "#berhenti Alam Imam" / "#berhenti Alam, Imam 27 nov".
+  const yang = tim.filter(cocok);
+  if (!yang.length) return balas(`⚠️ Nama tidak ditemukan di tim ${event.kode}.\n${await daftarTim(ctx, event)}`);
+  let tanggalTeks = teks;
+  for (const o of yang) tanggalTeks = tanggalTeks.replace(new RegExp(o.nama, 'i'), '');
+  tanggalTeks = bersihkan(tanggalTeks.replace(/[,&]|\bdan\b/gi, ' '));
   const tahun = Number(tanggalLokal(pesan.waktu).slice(0, 4));
   const terakhir = parseRentangTanggal(tanggalTeks, tahun)?.mulai || tambahHari(tanggalLokal(pesan.waktu), -1);
-  await ctx.store.updateWhere('Tim Event', (x) => x.kode_event === event.kode && x.nama === o.nama, {
-    selesai: terakhir,
-    status: 'BERHENTI',
-    catatan: `Dihentikan oleh ${pesan.senderName || pesan.senderId} (${waktuLokal(pesan.waktu)})`,
-  });
-  return balas(`🚪 ${o.nama} (${o.peran}) ditandai berhenti. Hari kerja terakhir: *${terakhir}*.\nUpah & bonus setelah tanggal itu tidak dihitung.`);
+  const baris = [];
+  for (const o of yang) {
+    await ctx.store.updateWhere('Tim Event', (x) => x.kode_event === event.kode && x.nama === o.nama, {
+      selesai: terakhir,
+      status: 'BERHENTI',
+      catatan: `Dihentikan oleh ${pesan.senderName || pesan.senderId} (${waktuLokal(pesan.waktu)})`,
+    });
+    baris.push(`🚪 ${o.nama} (${o.peran}) ditandai berhenti. Hari kerja terakhir: *${terakhir}*.`);
+  }
+  return balas(`${baris.join('\n')}\nUpah & bonus setelah tanggal itu tidak dihitung.`);
 }
 
 // ---------- Bahan baku ----------
