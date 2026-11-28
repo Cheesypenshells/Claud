@@ -5,6 +5,7 @@
 import { tanggalLokal } from './util.js';
 import { STATUS } from './schema.js';
 import { jumlahMenunggu } from './tindakKomplain.js';
+import { perintahGajiBulan } from './gajiBulanan.js';
 
 const jamWib = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }).slice(0, 2));
 const menitWib = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', minute: '2-digit' }));
@@ -75,6 +76,23 @@ export async function tugasPengingatOwner(ctx, sekarang = new Date()) {
   const hariIni = tanggalLokal(sekarang);
   const jam = jamWib(sekarang);
   const mnt = menitWib(sekarang);
+  // Gajian bulanan: tanggal 1 jam 09.00 rincian gaji bulan lalu; tanggal 3 jam 08.00 pengingat hari gajian.
+  const tgl = Number(hariIni.slice(8));
+  if ((tgl === 1 && jam >= 9) || (tgl === 3 && jam >= 8)) {
+    const [th, bl] = hariIni.split('-').map(Number);
+    const bulanLalu = bl === 1 ? `${th - 1}-12` : `${th}-${String(bl - 1).padStart(2, '0')}`;
+    const kunci = `ingatowner:gaji:${hariIni}`;
+    if (!ctx.sesi.get(kunci)) {
+      ctx.sesi.set(kunci, { kirim: true });
+      try {
+        const [r] = await perintahGajiBulan(ctx, {}, [bulanLalu], { isOwner: true });
+        if (r?.text && !/^Belum ada/.test(r.text)) {
+          const kepala = tgl === 1 ? '📅 *Gaji bulan lalu sudah bisa dihitung.* Gajian tanggal 3. Rinciannya:' : '📅 *Hari ini gajian (tanggal 3).* Rincian gaji bulan lalu:';
+          for (const o of ctx.ownerIds) keluar.push({ nomor: o, text: `${kepala}\n\n${r.text}\n\n_Pakai *#gajian KODE* untuk rincian transfer per event (rekening, denda), dan *#denda daftar* untuk alasan potongan._` });
+        }
+      } catch { /* dicoba lagi di putaran berikutnya hari itu */ ctx.sesi.hapus(kunci); }
+    }
+  }
   const events = (await baca(ctx, 'Event')).filter((e) => e.status !== STATUS.BATAL && e.status !== 'SELESAI' && e.mulai && e.selesai === hariIni);
   for (const e of events) {
     if (jam >= 8 && !ctx.sesi.get(`ingatowner:pagi:${e.kode}:${hariIni}`)) {

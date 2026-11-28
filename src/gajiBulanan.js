@@ -7,7 +7,7 @@ import { PERAN } from './parsers.js';
 import { daftarPotongan } from './potongan.js';
 import { rekapBulanKPI } from './kpi.js';
 import { aturBonus, upahSeniorHarian } from './bonusKerajinan.js';
-import { namaBulan, rupiah } from './util.js';
+import { namaBulan, rupiah, bulanDominan } from './util.js';
 
 const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -15,14 +15,14 @@ export function gajiBulanan(hasil, bahan = {}, atur = {}) {
   const a = bahan.aturBonus || aturBonus(atur);
   const peta = new Map();
   for (const r of hasil) {
-    const bulan = String(r.event.mulai || '').slice(0, 7);
+    const bulan = bulanDominan(r.event.mulai, r.event.selesai);
     if (!/^\d{4}-\d{2}$/.test(bulan)) continue;
     const senior = r.barisTim.filter((x) => x.peran === PERAN.TETAP && !x.owner && !x.catatanGaji);
     const upahHari = upahSeniorHarian(senior.length, a);
     for (const o of senior) {
       const kunci = `${bulan}|${String(o.nama).trim().toLowerCase()}`;
       const d = peta.get(kunci) || { bulan, nama: o.nama, events: [], hari: 0, penghasilan: 0, potongan: 0, kerajinan: 0, catatanKerajinan: [] };
-      d.events.push({ kode: r.event.kode, hari: o.hari, senior: senior.length, upahHari });
+      d.events.push({ kode: r.event.kode, hari: o.hari, senior: senior.length, upahHari, mulai: r.event.mulai, selesai: r.event.selesai, kota: r.event.kota });
       d.hari += o.hari || 0;
       d.penghasilan += (o.hari || 0) * upahHari;
       d.potongan += daftarPotongan({ absensi: bahan.absensi || [], denda: bahan.denda || [], tindakan: bahan.tindakan || [] }, r.event, o.nama).reduce((t, p) => t + p.nominal, 0);
@@ -67,7 +67,13 @@ export function bonusBulananPerBulan(baris) {
 export function teksGajiBulan(baris, bulan) {
   const daftar = baris.filter((b) => b.bulan === bulan);
   if (!daftar.length) return `Belum ada data gaji bulan ${namaBulan(bulan)}.`;
-  const garis = [`💰 *Gaji bulanan ${namaBulan(bulan)}* (karyawan tetap)`, ''];
+  const [th, bl] = bulan.split('-').map(Number);
+  const berikut = bl === 12 ? `${th + 1}-01` : `${th}-${String(bl + 1).padStart(2, '0')}`;
+  const unik = new Map();
+  for (const b of daftar) for (const e of b.events) if (!unik.has(e.kode)) unik.set(e.kode, e);
+  const lamaHari = (e) => (e.mulai && e.selesai ? Math.round((new Date(`${e.selesai}T00:00:00Z`) - new Date(`${e.mulai}T00:00:00Z`)) / 86400000) + 1 : 0);
+  const garis = [`💰 *Gaji bulanan ${namaBulan(bulan)}* (karyawan tetap) — dibayar tanggal 3 ${namaBulan(berikut)}`,
+    `Event yang masuk bulan ini (menurut bulan dengan hari terbanyak): ${[...unik.values()].map((e) => `${e.kota || e.kode} ${e.mulai ? `${Number(e.mulai.slice(8))}–${Number(String(e.selesai).slice(8))}/${Number(String(e.selesai).slice(5, 7))}` : ''} (${lamaHari(e)} hari)`).join(' + ')}`, ''];
   for (const b of daftar) {
     garis.push(`*${b.nama}*: ${b.events.map((e) => `${e.kode} ${e.hari} hari × ${rupiah(e.upahHari)}`).join(' + ')} = ${rupiah(b.penghasilan)}`,
       `   Gaji pokok ${rupiah(b.pokok)}${b.potongan ? ` − potongan ${rupiah(b.potongan)} = ${rupiah(b.pokokDibayar)}` : ''}`,

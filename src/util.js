@@ -163,3 +163,18 @@ export function bersihkan(teks) {
 export function angkaId(jid) {
   return String(jid ?? '').split('@')[0].split(':')[0].replace(/\D/g, '');
 }
+
+// Bulan penggajian suatu event: bulan yang paling banyak hari event-nya (25 Nov–10 Des -> Desember). Seri: bulan mulai.
+export function bulanDominan(mulai, selesai) {
+  const a = String(mulai || '').slice(0, 10);
+  const b = String(selesai || mulai || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return '';
+  const hitung = new Map();
+  for (let t = new Date(`${a}T00:00:00Z`), i = 0; i < 400 && t <= new Date(`${(/^\d{4}-\d{2}-\d{2}$/.test(b) ? b : a)}T00:00:00Z`); t = new Date(t.getTime() + 86400000), i++) {
+    const bln = t.toISOString().slice(0, 7);
+    hitung.set(bln, (hitung.get(bln) || 0) + 1);
+  }
+  let terbaik = a.slice(0, 7);
+  for (const [bln, n] of hitung) if (n > (hitung.get(terbaik) || 0)) terbaik = bln;
+  return terbaik;
+}

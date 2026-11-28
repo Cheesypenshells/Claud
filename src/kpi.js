@@ -19,7 +19,7 @@
 // Yang otomatis hanya: absensi (telat/bolos) dan laporan foto terlewat.
 
 import { PERAN } from './parsers.js';
-import { tanggalLokal, tambahHari } from './util.js';
+import { tanggalLokal, tambahHari, bulanDominan } from './util.js';
 import { komplainAktif } from './komplain.js';
 import { aturBonus } from './bonusKerajinan.js';
 import { daftarPotongan } from './potongan.js';
@@ -236,7 +236,7 @@ export function rekapBulanKPI(hasilEvent, { poin = [], ...bahan } = {}) {
     return peta.get(kunci);
   };
   for (const r of hasilEvent) {
-    const bulan = String(r.event.mulai || '').slice(0, 7);
+    const bulan = bulanDominan(r.event.mulai, r.event.selesai);
     if (!bulan) continue;
     for (const s of skorEventAtauArsip(r, bahan)) ambil(bulan, s.nama, s.peran).events.push(s);
   }

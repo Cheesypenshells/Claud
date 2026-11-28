@@ -680,3 +680,8 @@ Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan pe
 - Bonus lain: **bonus event** (omzet > Rp 100 jt), **bonus kerajinan** (absensi tanpa telat Rp 200.000 per event), **bonus kinerja bagus** (skor KPI bulan ≥ 90 → Rp 500.000). Setiap bonus punya **catatan alasannya**.
 - Lihat dengan **`#gajibulan`** (atau `#gajibulan 2026-11`, owner) dan di file KPI KARYAWAN tab **Gaji Bulanan**. Surplus dan reward kinerja juga masuk ke tab Pembukuan tahunan sebagai kolom **Bonus Bulanan Karyawan** (mengurangi laba bulanan). Bulan dihitung dari tanggal mulai event.
 - Gaji per event (`#gajian`) tetap menunjukkan porsi gaji pokok per event; surplus dibayar sebagai tambahan di akhir bulan.
+
+## Bulan penggajian & jadwal gajian
+- **Event masuk ke bulan dengan hari terbanyak.** Contoh: event 25 Nov–10 Des = 6 hari November + 10 hari Desember → **dihitung di Desember**; event 20 Nov–2 Des → November. Kalau seri, bulan mulai event. Berlaku untuk gaji pokok/gaji bulanan, bonus bulanan, dan KPI bulanan.
+- Dalam satu bulan semua event dijumlah (3 event = 3-3-nya). Contoh November: Semarang 14–22 (9 hari) + Tegal 24–30 (7 hari) = 16 hari × Rp 100.000 = Rp 1.600.000; selisih ke gaji pokok **Rp 900.000 ditanggung perusahaan**.
+- **Gajian tanggal 3** bulan berikutnya. Bot mengirim rincian gaji bulan lalu ke owner tanggal 1 jam 09.00 dan mengingatkan tanggal 3 jam 08.00 (`#gajibulan`).

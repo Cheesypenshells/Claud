@@ -75,3 +75,30 @@ test('#gajibulan: owner melihat gaji bulanan lengkap; bukan owner ditolak', asyn
   const r = await dm(OWNER, '#gajibulan 2026-11');
   assert.match(r, /Gaji bulanan November 2026.*Veri.*TGL26-11 \d+ hari × Rp 250.000.*Gaji pokok Rp 2.500.000/s);
 });
+
+test('contoh owner: November = Semarang 9 hari + Tegal 7 hari = 16 hari x Rp 100.000 = Rp 1,6 jt; selisih Rp 900.000 ditanggung perusahaan; dibayar tgl 3', () => {
+  const lima = (hari) => ['A', 'B', 'C', 'D', 'E'].map((n) => tetap(n, hari));
+  const hasil = [{ ...hasilEvent('SMR', '2026-11-14', '2026-11-22', lima(9)), event: { kode: 'SMR', kota: 'Semarang', mulai: '2026-11-14', selesai: '2026-11-22' } },
+    { ...hasilEvent('TGL', '2026-11-24', '2026-11-30', lima(7)), event: { kode: 'TGL', kota: 'Tegal', mulai: '2026-11-24', selesai: '2026-11-30' } }];
+  const g = gajiBulanan(hasil, {}, {}).find((x) => x.nama === 'A');
+  assert.equal(g.hari, 16);
+  assert.equal(g.penghasilan, 1600000);
+  assert.equal(g.defisit, 900000);
+  assert.equal(g.total, 2500000);
+  const teks = teksGajiBulan(gajiBulanan(hasil, {}, {}), '2026-11');
+  assert.match(teks, /dibayar tanggal 3 Desember 2026/);
+  assert.match(teks, /Semarang 14–22\/11 \(9 hari\) \+ Tegal 24–30\/11 \(7 hari\)/);
+  assert.match(teks, /Minus Rp 900.000\* ditanggung perusahaan/);
+});
+
+test('bulan penggajian = bulan dengan hari event terbanyak (25 Nov–10 Des -> Desember; seri -> bulan mulai)', async () => {
+  const { bulanDominan } = await import('../src/util.js');
+  assert.equal(bulanDominan('2026-11-25', '2026-12-10'), '2026-12'); // Nov 6 hari, Des 10 hari
+  assert.equal(bulanDominan('2026-11-20', '2026-12-02'), '2026-11'); // Nov 11 hari, Des 2 hari
+  assert.equal(bulanDominan('2026-11-28', '2026-12-03'), '2026-11'); // seri 3-3: bulan mulai
+  assert.equal(bulanDominan('2026-12-30', '2027-01-08'), '2027-01'); // Des 2, Jan 8
+  assert.equal(bulanDominan('2026-11-14', '2026-11-22'), '2026-11');
+  const t = (n, h) => ({ nama: n, peran: 'Tetap', hari: h, upah: 0, bonus: 0, owner: false });
+  const hasil = [{ event: { kode: 'BDG', kota: 'Bandung', mulai: '2026-11-25', selesai: '2026-12-10' }, barisTim: [t('Veri', 16)], bonusKerajinan: { orang: [], nominal: 200000, total: 0 } }];
+  assert.equal(gajiBulanan(hasil, {}, {})[0].bulan, '2026-12');
+});
