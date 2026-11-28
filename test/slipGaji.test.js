@@ -22,34 +22,35 @@ async function siapkan() {
 }
 const waktu = (tgl, hhmm) => new Date(`${tgl}T${hhmm}:00+07:00`);
 
-test('slip gaji tanggal 3 jam 08.00: ke tiap karyawan (yang bernomor), laporan ke owner; sekali; bisa dimatikan; tanpa pengingat owner di hari lain', async () => {
+test('slip gaji tanggal 3 jam 08.00: semua slip ke OWNER saja (tidak ke karyawan), satu pesan per orang; sekali; bisa dimatikan', async () => {
   const { store, ctx } = await siapkan();
   assert.equal((await tugasSlipGaji(ctx, waktu('2026-12-02', '09:00'))).length, 0);
   assert.equal((await tugasSlipGaji(ctx, waktu('2026-12-03', '07:30'))).length, 0);
   const k = await tugasSlipGaji(ctx, waktu('2026-12-03', '08:05'));
-  const veri = k.find((x) => x.nomor === '6287781278232');
-  assert.match(veri.text, /SLIP GAJI NOVEMBER 2026.*Kepada: \*Veri\*.*Dibayar: 3 Desember 2026.*TGL26-11.*TOTAL DITERIMA.*PENILAIAN KPI/s);
-  const adit = k.find((x) => x.nomor === '6285183051702');
+  assert.ok(k.every((x) => x.nomor === OWNER)); // tidak pernah ke karyawan
+  assert.equal(k.length, 4);                    // 1 pengantar + 3 slip (Veri, Adit, Bima)
+  assert.match(k[0].text, /Bot tidak mengirim ke karyawan/);
+  const veri = k.find((x) => /Kepada: \*Veri\*/.test(x.text));
+  assert.match(veri.text, /SLIP GAJI NOVEMBER 2026.*Dibayar: 3 Desember 2026.*TGL26-11.*TOTAL DITERIMA.*PENILAIAN KPI/s);
+  const adit = k.find((x) => /Kepada: \*Adit\*/.test(x.text));
   assert.match(adit.text, /Potongan: −Rp 125.000.*Telat absen.*telat 20 menit.*Denda owner\/PIC.*oyster gosong.*oleh George/s);
-  const lapor = k.find((x) => x.nomor === OWNER);
-  assert.match(lapor.text, /terkirim ke: Adit, Veri.*Belum ada nomor WhatsApp: Bima/s);
   assert.equal((await tugasSlipGaji(ctx, waktu('2026-12-03', '12:00'))).length, 0);
-  // dimatikan lewat Pengaturan
   await store.append('Pengaturan', { kunci: 'slip_gaji_otomatis', nilai: 'tidak' });
-  const { ctx: ctx2 } = { ctx: { ...ctx, sesi: buatSesi(null) } };
-  assert.equal((await tugasSlipGaji(ctx2, waktu('2026-12-03', '08:05'))).length, 0);
+  assert.equal((await tugasSlipGaji({ ...ctx, sesi: buatSesi(null) }, waktu('2026-12-03', '08:05'))).length, 0);
 });
 
-test('#slip: pratinjau satu orang atau semua; #slip kirim mengirim ke chat pribadi karyawan; bukan owner ditolak', async () => {
+test('#slip: owner melihat semua atau satu orang, satu pesan per orang; tidak ada pengiriman ke karyawan; bukan owner ditolak', async () => {
   const { ctx } = await siapkan();
   const dm = (senderId, text) => handlePesan(ctx, { id: `s${Math.random()}`, groupId: `${senderId}@s.whatsapp.net`, senderId, senderName: 'X', text, pribadi: true, adaFoto: false, waktu: waktu('2026-12-02', '10:00') });
   assert.match((await dm('6281234567890', '#slip'))[0].text, /hanya untuk owner/);
   const satu = await dm(OWNER, '#slip Veri 2026-11');
   assert.equal(satu.length, 1);
   assert.match(satu[0].text, /Kepada: \*Veri\*/);
+  const semua = await dm(OWNER, '#slip');
+  assert.equal(semua.length, 3);
   const kirim = await dm(OWNER, '#slip kirim');
-  assert.deepEqual(kirim.filter((x) => x.nomor).map((x) => x.nomor).sort(), ['6285183051702', '6287781278232']);
-  assert.match(kirim.at(-1).text, /dikirim ke 2 orang.*Belum ada nomor: Bima/s);
+  assert.match(kirim[0].text, /Bot tidak mengirim slip ke karyawan/);
+  assert.ok(kirim.every((x) => !x.nomor));
 });
 
 test('#gajibulan: ringkasan "worth it" untuk owner (total gaji, ditanggung perusahaan, persen dari omzet)', async () => {

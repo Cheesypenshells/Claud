@@ -1,7 +1,7 @@
 // Slip gaji bulanan per karyawan tetap (seperti invoice): penghasilan event, gaji pokok, potongan beserta alasannya, semua bonus,
-// total diterima, rekening, dan penilaian KPI (skor bulan + rincian per event). Dikirim otomatis tanggal 3 jam 08.00 ke chat pribadi
-// tiap karyawan yang nomornya dikenal; owner mendapat laporan terkirim. Pengaturan "slip_gaji_otomatis" = tidak -> hanya manual.
-// Perintah owner: #slip [Nama] [2026-11] (pratinjau) · #slip kirim [2026-11] (kirim sekarang ke semua).
+// total diterima, rekening, dan penilaian KPI (skor bulan + rincian per event). Dikirim otomatis tanggal 3 jam 08.00 HANYA ke owner
+// (satu pesan per orang); owner mengecek lalu meneruskan sendiri ke karyawan. Pengaturan "slip_gaji_otomatis" = tidak -> hanya manual.
+// Perintah owner: #slip [Nama] [2026-11].
 import { bacaData } from './main.js';
 import { hitungEvent } from './laporan.js';
 import { ikutGajian } from './gajian.js';
@@ -63,7 +63,8 @@ export async function kumpulSlip(ctx, bulan) {
 
 const bulanLalu = (hariIni) => { const [th, bl] = hariIni.split('-').map(Number); return bl === 1 ? `${th - 1}-12` : `${th}-${String(bl - 1).padStart(2, '0')}`; };
 
-// Tanggal 3 jam 08.00 (WIB): slip ke tiap karyawan + laporan terkirim ke owner. Sekali per bulan.
+// Tanggal 3 jam 08.00 (WIB): SEMUA slip dikirim ke OWNER saja (satu pesan per orang, siap diteruskan); owner mengecek satu per satu
+// lalu meneruskan sendiri ke tiap karyawan. Bot tidak pernah mengirim slip langsung ke karyawan. Sekali per bulan.
 export async function tugasSlipGaji(ctx, sekarang = new Date()) {
   const keluar = [];
   if (!ctx.sesi) return keluar;
@@ -79,32 +80,23 @@ export async function tugasSlipGaji(ctx, sekarang = new Date()) {
   let slip;
   try { slip = await kumpulSlip(ctx, bulan); } catch { ctx.sesi.hapus(kunci); return keluar; }
   if (!slip.length) return keluar;
-  const terkirim = []; const tanpaNomor = [];
-  for (const s of slip) {
-    if (s.nomor) { keluar.push({ nomor: s.nomor, text: s.teks }); terkirim.push(s.g.nama); } else tanpaNomor.push(s.g.nama);
-  }
   for (const o of ctx.ownerIds || []) {
-    keluar.push({ nomor: o, text: `📨 Slip gaji ${namaBulan(bulan)} terkirim ke: ${terkirim.join(', ') || '(tidak ada)'}.${tanpaNomor.length ? `\n⚠️ Belum ada nomor WhatsApp: ${tanpaNomor.join(', ')} (lihat dengan *#slip Nama*, lalu teruskan manual).` : ''}\n_Lihat slip siapa pun: *#slip Nama*._` });
+    keluar.push({ nomor: o, text: `🧾 *Slip gaji ${namaBulan(bulan)}* — ${slip.length} slip, satu pesan per orang di bawah ini. Cek satu per satu, lalu teruskan sendiri ke masing-masing karyawan. (Bot tidak mengirim ke karyawan.)` });
+    for (const s of slip) keluar.push({ nomor: o, text: s.teks });
   }
   return keluar;
 }
 
-// #slip [Nama] [2026-11]  |  #slip kirim [2026-11]  (owner)
+// #slip [Nama] [2026-11]  (owner): tampilkan slip (semua atau satu orang) di chat ini, satu pesan per orang.
 export async function perintahSlip(ctx, pesan, argumen, { isOwner }) {
   if (!isOwner) return [{ text: '🔒 Slip gaji hanya untuk owner.' }];
   const kata = argumen.map(String);
   const bulan = kata.find((a) => /^\d{4}-\d{2}$/.test(a)) || bulanLalu(tanggalLokal(pesan.waktu));
-  const kirim = kata.some((a) => /^(kirim|send)$/i.test(a));
   const nama = kata.filter((a) => !/^\d{4}-\d{2}$/.test(a) && !/^(kirim|send)$/i.test(a)).join(' ');
   const slip = await kumpulSlip(ctx, bulan);
   if (!slip.length) return [{ text: `Belum ada data gaji ${namaBulan(bulan)}.` }];
-  if (kirim) {
-    const keluar = []; const tanpa = [];
-    for (const s of slip) { if (s.nomor) keluar.push({ nomor: s.nomor, text: s.teks }); else tanpa.push(s.g.nama); }
-    keluar.push({ text: `📨 Slip gaji ${namaBulan(bulan)} dikirim ke ${slip.length - tanpa.length} orang${tanpa.length ? `. Belum ada nomor: ${tanpa.join(', ')}` : ''}.` });
-    return keluar;
-  }
   const pilih = nama ? slip.filter((s) => sama(s.g.nama, nama) || String(s.g.nama).toLowerCase().startsWith(nama.toLowerCase())) : slip;
   if (!pilih.length) return [{ text: `Tidak ada slip untuk "${nama}" di ${namaBulan(bulan)}.` }];
-  return pilih.map((s) => ({ text: s.teks }));
+  const awal = kata.some((a) => /^(kirim|send)$/i.test(a)) ? [{ text: 'ℹ️ Bot tidak mengirim slip ke karyawan. Ini slipnya untuk Anda cek, lalu teruskan sendiri.' }] : [];
+  return [...awal, ...pilih.map((s) => ({ text: s.teks }))];
 }

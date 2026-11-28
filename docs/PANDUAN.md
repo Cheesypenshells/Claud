@@ -687,6 +687,7 @@ Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan pe
 - **Gajian tanggal 3** bulan berikutnya. Bot **tidak** mengingatkan owner soal gajian: tabel Gaji Bulanan dan `#gajibulan` hanya patokan owner untuk melihat seberapa besar gaji pokok memakan uang bulan itu (lihat ringkasan "worth it" di bawahnya).
 
 ## Slip gaji bulanan (seperti invoice) tiap tanggal 3
-- **Tanggal 3 jam 08.00** bot mengirim **slip gaji** ke chat pribadi tiap karyawan tetap (yang nomornya dikenal), lalu laporan terkirim ke owner. Isinya: event & hari kerja × upah harian, gaji pokok, **potongan beserta tanggal/tempat/alasan/yang memutuskan**, semua bonus (bulanan/surplus, event, kerajinan, kinerja bagus) dengan catatan, **total diterima**, rekening, dan **penilaian KPI** (skor bulan, peringkat, rincian per event: absen, kinerja, sikap, pengembangan, laporan terlewat, nilai turun).
-- Owner bisa lihat kapan saja: `#slip` (semua), `#slip Veri`, `#slip Veri 2026-11`; kirim sekarang ke semua: `#slip kirim`. Mematikan kiriman otomatis: Pengaturan `slip_gaji_otomatis` = `tidak`.
+- **Tanggal 3 jam 08.00** bot mengirim **semua slip gaji ke owner saja** (satu pesan per orang, siap diteruskan). Owner mengecek satu per satu lalu **meneruskan sendiri** ke tiap karyawan. **Bot tidak pernah mengirim slip langsung ke karyawan.**
+- Isi slip: event & hari kerja × upah harian, gaji pokok, **potongan beserta tanggal/tempat/alasan/yang memutuskan**, semua bonus (bulanan/surplus, event, kerajinan, kinerja bagus) dengan catatan, **total diterima**, rekening, dan **penilaian KPI** (skor bulan, peringkat, rincian per event).
+- Lihat kapan saja: `#slip` (semua), `#slip Veri`, `#slip Veri 2026-11`. Mematikan kiriman otomatis tanggal 3: Pengaturan `slip_gaji_otomatis` = `tidak`.
 - `#gajibulan` hanya **patokan owner** (bukan pengingat gajian): total gaji karyawan tetap bulan itu, berapa yang ditanggung perusahaan, dan persen terhadap omzet event bulan itu.
