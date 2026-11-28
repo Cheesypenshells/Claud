@@ -10,6 +10,7 @@ import { gajiBulanan } from './gajiBulanan.js';
 import { teksPotongan } from './potongan.js';
 import { namaBulan, rupiah, tanggalLokal, bulanDominan } from './util.js';
 import { buatXlsx } from './xlsx.js';
+import { readFileSync } from 'node:fs';
 
 const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const nomor62 = (n) => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
@@ -49,7 +50,16 @@ export function teksSlip({ g, kpi, skorEvent, rekening, bulan }) {
 // ---------- Slip dalam bentuk Excel (.xlsx): tabel harian + KPI + gaji + potongan ----------
 const jamDari = (j) => String(j || '').replace('.', ':').slice(0, 5);
 
-export function buatSlipExcel({ g, kpi, skorEvent, rekening, bulan, harian = [] }) {
+// Logo Cheesy Pen Shells (docs/img/logo.png); kalau berkas tidak ada, slip tetap dibuat tanpa logo.
+let logoCache;
+function logo() {
+  if (logoCache === undefined) {
+    try { logoCache = readFileSync(new URL('../docs/img/logo.png', import.meta.url)); } catch { logoCache = null; }
+  }
+  return logoCache;
+}
+
+export function buatSlipExcel({ g, kpi, skorEvent, rekening, rek = null, bulan, harian = [] }) {
   const [th, bl] = bulan.split('-').map(Number);
   const berikut = bl === 12 ? `${th + 1}-01` : `${th}-${String(bl + 1).padStart(2, '0')}`;
   const N = 9; // jumlah kolom
@@ -68,10 +78,12 @@ export function buatSlipExcel({ g, kpi, skorEvent, rekening, bulan, harian = [] 
   const klaimRata = (() => { const d = skorEvent.filter((s) => s.total !== null); return d.length ? Math.round((d.reduce((t, s) => t + s.total, 0) / d.length) * 10) / 10 : null; })();
 
   // Judul & identitas
-  penuh(`SLIP GAJI KARYAWAN — ${g.nama}`, 'judul', 30);
-  penuh(`Cheesy Pen Shells · ${namaBulan(bulan)} · dibayar 3 ${namaBulan(berikut)}`, 'sub');
+  // Kolom A diisi logo; judul di B:I.
+  const judulBaris = (isi, gaya, tgi) => { const i = baris.length; baris.push([null, { v: isi, s: gaya }, ...Array(N - 2).fill({ v: '', s: gaya })]); gabung.push(`B${i + 1}:${String.fromCharCode(64 + N)}${i + 1}`); if (tgi) tinggi[i] = tgi; };
+  judulBaris(`SLIP GAJI KARYAWAN — ${g.nama}`, 'judul', 46);
+  judulBaris(`Cheesy Pen Shells · ${namaBulan(bulan)} · dibayar 3 ${namaBulan(berikut)}`, 'sub', 24);
   baris.push([]);
-  baris.push([{ v: 'Nama', s: 'label' }, { v: g.nama, s: 'tebal' }, { v: '', s: 'tebal' }, { v: 'Jabatan', s: 'label' }, { v: 'Karyawan Tetap', s: 'sel' }, { v: 'Rekening', s: 'label' }, { v: rekening || '(belum ada)', s: 'sel' }, { v: '', s: 'sel' }, { v: '', s: 'sel' }]);
+  baris.push([{ v: 'Nama', s: 'label' }, { v: g.nama, s: 'tebal' }, { v: '', s: 'tebal' }, { v: 'Jabatan', s: 'label' }, { v: 'Karyawan Tetap', s: 'sel' }, { v: 'Periode', s: 'label' }, { v: namaBulan(bulan), s: 'sel' }, { v: '', s: 'sel' }, { v: '', s: 'sel' }]);
   gabung.push(`B${baris.length}:C${baris.length}`, `G${baris.length}:I${baris.length}`);
   baris.push([]);
   // Kartu TOTAL (besar) di atas
@@ -82,6 +94,19 @@ export function buatSlipExcel({ g, kpi, skorEvent, rekening, bulan, harian = [] 
     { v: g.defisit ? `🔴 Subsidi perusahaan ${rupiah(g.defisit)}` : g.surplus ? `🟢 Surplus ${rupiah(g.surplus)}` : 'Pas dengan gaji pokok', s: g.defisit ? 'merah' : g.surplus ? 'hijau' : 'kuning' }, ...Array(2).fill({ v: '', s: g.defisit ? 'merah' : g.surplus ? 'hijau' : 'kuning' }),
     { v: g.kerajinan ? '🎁 Bonus kerajinan: Dapat' : 'Bonus kerajinan: Tidak', s: g.kerajinan ? 'hijau' : 'kuning' }, ...Array(2).fill({ v: '', s: g.kerajinan ? 'hijau' : 'kuning' })]);
   gabung.push(`A${baris.length}:C${baris.length}`, `D${baris.length}:F${baris.length}`, `G${baris.length}:I${baris.length}`);
+  baris.push([]);
+
+  // Transfer ke rekening (rekening tujuan dari data karyawan)
+  penuh('TRANSFER KE REKENING', 'bar_biru', 22);
+  kepala('biru', 'Bank / E-wallet', 'Nomor Rekening', '', 'Atas Nama', '', 'Jumlah Ditransfer', '', 'Catatan', '');
+  const iRek = baris.length - 1;
+  gabung.push(`B${iRek + 1}:C${iRek + 1}`, `D${iRek + 1}:E${iRek + 1}`, `F${iRek + 1}:G${iRek + 1}`, `H${iRek + 1}:I${iRek + 1}`);
+  const adaRek = Boolean(rek?.nomor);
+  const sRek = adaRek ? 'tebal' : 'merah';
+  baris.push([{ v: adaRek ? rek.bank || '-' : '(belum ada)', s: sRek }, { v: adaRek ? String(rek.nomor) : '(belum ada)', s: sRek }, { v: '', s: sRek }, { v: adaRek ? (rek.atasNama || g.nama) : '', s: sRek }, { v: '', s: sRek },
+    { v: g.total, s: 'totalRp' }, { v: '', s: 'totalRp' }, { v: adaRek ? 'Dipakai untuk transfer gaji. Kalau rekening berubah, kirim nomor baru ke owner sebelum tanggal 3.' : '⚠️ Mohon kirim nomor rekening (bank, nomor, atas nama) ke owner sebelum tanggal 3.', s: adaRek ? 'sel' : 'merah' }, { v: '', s: adaRek ? 'sel' : 'merah' }]);
+  gabung.push(`B${baris.length}:C${baris.length}`, `D${baris.length}:E${baris.length}`, `F${baris.length}:G${baris.length}`, `H${baris.length}:I${baris.length}`);
+  tinggi[baris.length - 1] = 36;
   baris.push([]);
 
   // A. Rincian harian
@@ -144,7 +169,8 @@ export function buatSlipExcel({ g, kpi, skorEvent, rekening, bulan, harian = [] 
   baris.push([]);
   penuh(`Catatan: ${g.catatan.join(' | ')}`, 'catatan', 44);
   penuh('Dibuat otomatis oleh bot Cheesy Pen Shells. Ada yang kurang jelas? Tanya langsung ke owner.', 'sub');
-  return buatXlsx([{ nama: `Slip ${g.nama}`.slice(0, 31), baris, lebar: [34, 18, 16, 24, 34, 14, 22, 24, 42], gabung, tinggi, tanpaGaris: true, landscape: true }]);
+  const gambar = logo() ? { buffer: logo(), ext: 'png', kolom: 0, baris: 0, offsetX: 6, offsetY: 3, lebarPx: 84, tinggiPx: 83 } : null;
+  return buatXlsx([{ nama: `Slip ${g.nama}`.slice(0, 31), baris, lebar: [34, 18, 16, 24, 34, 14, 22, 24, 42], gabung, tinggi, tanpaGaris: true, landscape: true, gambar }]);
 }
 const tglPendekSlip = (t) => `${Number(String(t).slice(8, 10))} ${BULAN[Number(String(t).slice(5, 7)) - 1]}`;
 
@@ -181,6 +207,7 @@ export async function kumpulSlip(ctx, bulan) {
   return baris.map((g) => {
     const k = kary.find((x) => sama(x.nama, g.nama));
     const rekening = k?.no_rekening ? `${k.bank} ${k.no_rekening}${k.atas_nama ? ` a.n. ${k.atas_nama}` : ''}` : '';
+    const rek = k?.no_rekening ? { bank: k.bank, nomor: k.no_rekening, atasNama: k.atas_nama } : null;
     const skorEvent = hasil.filter((r) => bulanDominan(r.event.mulai, r.event.selesai) === bulan)
       .flatMap((r) => skorEventAtauArsip(r, bahan).filter((s) => sama(s.nama, g.nama)));
     const kpiOrang = kpi.find((x) => x.bulan === bulan && sama(x.nama, g.nama));
@@ -188,7 +215,7 @@ export async function kumpulSlip(ctx, bulan) {
     const harian = barisHarianOrang(hasilBulan, { ...bahan, tim: data.tim }, g);
     return {
       g, nomor: nomor62(k?.nomor_wa), teks: teksSlip({ g, kpi: kpiOrang, skorEvent, rekening, bulan }),
-      excel: buatSlipExcel({ g, kpi: kpiOrang, skorEvent, rekening, bulan, harian }), namaFile: `Slip Gaji ${g.nama} ${namaBulan(bulan)}.xlsx`,
+      excel: buatSlipExcel({ g, kpi: kpiOrang, skorEvent, rekening, rek, bulan, harian }), namaFile: `Slip Gaji ${g.nama} ${namaBulan(bulan)}.xlsx`,
     };
   });
 }

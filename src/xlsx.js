@@ -95,7 +95,7 @@ function buatStyles(dipakai) {
   return { xml, peta };
 }
 
-function xmlSheet({ baris, lebar = [], gabung = [], tinggi = {}, tanpaGaris = false, landscape = false }, peta) {
+function xmlSheet({ baris, lebar = [], gabung = [], tinggi = {}, tanpaGaris = false, landscape = false, gambar = null }, peta) {
   const cols = lebar.length ? `<cols>${lebar.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
   const rows = baris.map((r, i) => {
     const sel = r.map((c, j) => {
@@ -115,7 +115,7 @@ function xmlSheet({ baris, lebar = [], gabung = [], tinggi = {}, tanpaGaris = fa
   const pr = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
   const view = `<sheetViews><sheetView${tanpaGaris ? ' showGridLines="0"' : ''} workbookViewId="0"/></sheetViews>`;
   const cetak = `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`;
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pr}${view}${cols}<sheetData>${rows}</sheetData>${merge}${cetak}</worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pr}${view}${cols}<sheetData>${rows}</sheetData>${merge}${cetak}${gambar ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
 }
 
 export function buatXlsx(sheets) {
@@ -130,5 +130,20 @@ export function buatXlsx(sheets) {
     'xl/styles.xml': stylesXml,
   };
   sheets.forEach((s, i) => { berkas[`xl/worksheets/sheet${i + 1}.xml`] = xmlSheet(s, peta); });
+  // Gambar (logo) di lembar: drawing + media.
+  let adaGambar = false;
+  sheets.forEach((s, i) => {
+    if (!s.gambar) return;
+    adaGambar = true;
+    const g = s.gambar; const n = i + 1;
+    berkas[`xl/media/image${n}.${g.ext || 'png'}`] = g.buffer;
+    berkas[`xl/worksheets/_rels/sheet${n}.xml.rels`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/></Relationships>`;
+    berkas[`xl/drawings/_rels/drawing${n}.xml.rels`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${n}.${g.ext || 'png'}"/></Relationships>`;
+    berkas[`xl/drawings/drawing${n}.xml`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${g.kolom || 0}</xdr:col><xdr:colOff>${(g.offsetX || 0) * 9525}</xdr:colOff><xdr:row>${g.baris || 0}</xdr:row><xdr:rowOff>${(g.offsetY || 0) * 9525}</xdr:rowOff></xdr:from><xdr:ext cx="${g.lebarPx * 9525}" cy="${g.tinggiPx * 9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${n + 1}" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${g.lebarPx * 9525}" cy="${g.tinggiPx * 9525}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+  });
+  if (adaGambar) {
+    berkas['[Content_Types].xml'] = berkas['[Content_Types].xml'].replace('<Default Extension="xml"', '<Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="xml"')
+      .replace('</Types>', `${sheets.map((x, i) => (x.gambar ? `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : '')).join('')}</Types>`);
+  }
   return zip(berkas);
 }
