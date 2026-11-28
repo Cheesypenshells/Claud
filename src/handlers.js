@@ -37,7 +37,7 @@ import { perintahArsip } from './arsip.js';
 import { perintahTugas, perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
 import { perintahCatatan, perintahSudahBeli } from './catatanHarian.js';
-import { perintahQr, perintahKasir, eventKasirUntuk, perintahKasirnya, perintahTanyaKasir, tanganiJawabKasir } from './komplain.js';
+import { perintahQr, perintahKasir, eventKasirUntuk, perintahKasirnya, perintahTanyaKasir, tanganiJawabKasir, adalahPicEvent } from './komplain.js';
 import { jawabNilaiJobdesk } from './nilaiJobdesk.js';
 import { perintahLoading, tanganiInfoLoading } from './loadingInfo.js';
 import { tanganiKontak, cariKontak, simpanKontak, bacaKontak } from './kontak.js';
@@ -1047,10 +1047,10 @@ async function handlePribadi(ctx, pesan) {
     const evs = await eventKasirUntuk(ctx, pesan.senderId, tanggalLokal(new Date()));
     if (evs.length) {
       const hasil = [];
-      for (const e of evs) hasil.push(...(await perintahKasir(ctx, e, { bolehLihat: true })));
+      for (const e of evs) hasil.push(...(await perintahKasir(ctx, e, { bolehLihat: true, pemimpin: isOwner || (await adalahPicEvent(ctx, pesan.senderId, e)) })));
       return hasil;
     }
-    if (isOwner) return perintahKasir(ctx, null, { bolehLihat: true });
+    if (isOwner) return perintahKasir(ctx, null, { bolehLihat: true, pemimpin: true });
     return balas('⚠️ Kamu belum ditunjuk sebagai kasir antrian di event mana pun. Minta owner mengetik *#kasirnya <nama kamu>* di grup event.');
   }
   if (['kontak', 'kontaklokasi'].includes(cmd.perintah)) {
@@ -1406,7 +1406,9 @@ export async function handlePesan(ctx, pesan) {
         return perintahQr(ctx, event, { isOwner });
       case 'kasir': {
         const milikSaya = await eventKasirUntuk(ctx, pesan.senderId);
-        return perintahKasir(ctx, event, { bolehLihat: isOwner || milikSaya.some((e) => e.kode === event?.kode) });
+        const pic = isOwner || (await adalahPicEvent(ctx, pesan.senderId, event));
+        // Owner/PIC: dua link (staf + PIC/owner). Kasir/staf yang ditunjuk: hanya link staf.
+        return perintahKasir(ctx, event, { bolehLihat: pic || milikSaya.some((e) => e.kode === event?.kode), pemimpin: pic });
       }
       case 'sidak': {
         if (grup.jenis === 'event') return balas('🤫 Sidak dilakukan lewat *chat pribadi ke bot* atau di *grup pengeluaran*, supaya tetap dadakan.');

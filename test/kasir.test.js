@@ -461,13 +461,39 @@ test('apps-script: masuk dengan PIN kasir = peran kasir, PIN owner = peran owner
   assert.equal(c.kasirMasuk('5555').peran, 'owner');
 });
 
-test('#kasir: link staf (PIN di dalam link, langsung masuk) dan link owner (tanpa PIN, harus diketik)', async () => {
+test('#kasir: owner/PIC mendapat DUA link (staf + PIC/owner tanpa PIN); kasir/staf hanya link staf', async () => {
   const { MemoryStore } = await import('../src/store/memory.js');
   const store = new MemoryStore();
   await store.append('Pengaturan', { kunci: 'url_antrian', nilai: 'https://u/exec' });
   await store.append('Pengaturan', { kunci: 'pin_kasir', nilai: '1234' });
-  const r = (await perintahKasir({ store }, { kode: 'TGL26-11', kota: 'Tegal' }, { bolehLihat: true }))[0].text;
-  assert.match(r, /https:\/\/u\/exec\?p=kasir&k=1234&e=TGL26-11/);
-  assert.match(r, /Link owner.*minta PIN dulu.*https:\/\/u\/exec\?p=kasir&e=TGL26-11(?!&k)/s);
+  const ev = { kode: 'TGL26-11', kota: 'Tegal' };
+  const pemimpin = (await perintahKasir({ store }, ev, { bolehLihat: true, pemimpin: true }))[0].text;
+  assert.match(pemimpin, /https:\/\/u\/exec\?p=kasir&k=1234&e=TGL26-11/);
+  assert.match(pemimpin, /Link PIC\/owner.*minta PIN dulu.*https:\/\/u\/exec\?p=kasir&e=TGL26-11(?!&k)/s);
+  const staf = (await perintahKasir({ store }, ev, { bolehLihat: true }))[0].text;
+  assert.match(staf, /\?p=kasir&k=1234&e=TGL26-11/);
+  assert.doesNotMatch(staf, /PIC\/owner|Link owner/);
   assert.equal(linkKasir({ url_antrian: 'https://u/exec', pin_kasir: '1234' }, 'TGL26-11', { tanpaPin: true }), 'https://u/exec?p=kasir&e=TGL26-11');
+});
+
+test('#kasir lewat bot: owner & PIC event dapat dua link; kasir yang ditunjuk hanya link staf; orang lain ditolak', async () => {
+  const { MemoryStore } = await import('../src/store/memory.js');
+  const { buatSesi } = await import('../src/sesi.js');
+  const { handlePesan } = await import('../src/handlers.js');
+  const store = new MemoryStore();
+  const OWNER = '6285930250416';
+  const ctx = { store, ownerIds: new Set([OWNER]), sesi: buatSesi(null) };
+  await store.append('Pengaturan', { kunci: 'url_antrian', nilai: 'https://u/exec' });
+  await store.append('Pengaturan', { kunci: 'pin_kasir', nilai: '1234' });
+  await store.append('Event', { kode: 'TGL26-11', kota: 'Tegal', mulai: '2026-11-24', selesai: '2026-11-29', status: 'AKTIF', kasir_antrian: 'Veri', pic: 'Dina' });
+  await store.append('Grup', { group_id: 'g@g.us', kode_event: 'TGL26-11', jenis: 'event', nama: 'Tim' });
+  for (const [nama, hp] of [['George', '085930250416'], ['Veri', '087781278232'], ['Dina', '081111111111'], ['Bima', '089695245762']]) await store.append('Karyawan', { nama, nomor_wa: hp });
+  await store.append('Tim Event', { kode_event: 'TGL26-11', nama: 'Dina', peran: 'PIC', status: 'AKTIF' });
+  const grup = (senderId, text) => handlePesan(ctx, { id: `k${Math.random()}`, groupId: 'g@g.us', groupName: 'Tim', senderId, senderName: 'X', text, adaFoto: false, waktu: new Date('2026-11-29T03:00:00Z') }).then((r) => r.map((x) => x.text).join('\n'));
+  assert.match(await grup(OWNER, '#kasir'), /\?p=kasir&k=1234.*Link PIC\/owner.*\?p=kasir&e=TGL26-11/s);          // owner: dua link
+  assert.match(await grup('6281111111111', '#kasir'), /\?p=kasir&k=1234.*Link PIC\/owner.*\?p=kasir&e=TGL26-11/s); // PIC event: dua link
+  const kasir = await grup('6287781278232', '#kasir');                                                          // kasir yang ditunjuk: hanya link staf
+  assert.match(kasir, /\?p=kasir&k=1234&e=TGL26-11/);
+  assert.doesNotMatch(kasir, /PIC\/owner/);
+  assert.match(await grup('6289695245762', '#kasir'), /hanya bisa diminta owner atau PIC/);                     // karyawan lain: ditolak
 });

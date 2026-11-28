@@ -112,6 +112,14 @@ export async function eventKasirUntuk(ctx, nomor, tanggal) {
       || tim.some((o) => o.kode_event === e.kode && o.peran === 'PIC' && namaSaya.some((s) => sama(s, o.nama))));
 }
 
+// Apakah nomor ini PIC di event itu (dari tab Tim Event atau kolom PIC event)?
+export async function adalahPicEvent(ctx, nomor, event) {
+  if (!event) return false;
+  const [tim, karyawan] = await Promise.all([ctx.store.all('Tim Event'), ctx.store.all('Karyawan')]);
+  const namaSaya = karyawan.filter((k) => nomor62(k.nomor_wa) === String(nomor)).map((k) => k.nama);
+  return namaSaya.some((n) => sama(n, event.pic)) || tim.some((o) => o.kode_event === event.kode && o.peran === 'PIC' && o.status !== 'BATAL' && namaSaya.some((n) => sama(n, o.nama)));
+}
+
 // #kasirnya Tiara (owner, grup pengeluaran/tim event): tunjuk pemegang halaman kasir untuk event ini.
 export async function perintahKasirnya(ctx, event, isi, { isOwner }) {
   if (!isOwner) return balas('⚠️ Penunjukan kasir antrian hanya oleh owner.');
@@ -127,15 +135,18 @@ export function linkKasir(atur, kode = '', { tanpaPin = false } = {}) {
   return `${atur.url_antrian}?p=kasir${atur.pin_kasir && !tanpaPin ? `&k=${encodeURIComponent(atur.pin_kasir)}` : ''}${kode ? `&e=${encodeURIComponent(kode)}` : ''}`;
 }
 
-const teksKasir = (event, link, linkOwner = '') => `🧾 *Link kasir antrian ${event.kode}* (${event.kota})\n${link}\n\nBuka di HP/tablet kasir, langsung masuk sebagai *kasir* (tanpa ketik PIN).${linkOwner ? `\n\n👑 *Link owner* (minta PIN dulu: PIN kasir = mode kasir, PIN owner = mode owner):\n${linkOwner}` : ''}\n1. *📷 Pesanan baru – foto struk* → nomor antrian & QR muncul, minta pelanggan scan QR-nya\n2. *📷 Foto & mulai bakar* saat pesanan dibakar\n3. *🔔 Panggil* saat siap → HP pelanggan berbunyi\n_Link ini khusus tim, jangan dibagikan ke pelanggan._`;
+const teksKasir = (event, link, linkOwner = '') => `🧾 *Link kasir antrian ${event.kode}* (${event.kota})\n${link}\n\nBuka di HP/tablet kasir, langsung masuk sebagai *kasir* (tanpa ketik PIN).${linkOwner ? `\n\n👑 *Link PIC/owner* (minta PIN dulu; khusus PIC & owner, jangan dibagikan ke kasir/staf):\n${linkOwner}` : ''}\n1. *📷 Pesanan baru – foto struk* → nomor antrian & QR muncul, minta pelanggan scan QR-nya\n2. *📷 Foto & mulai bakar* saat pesanan dibakar\n3. *🔔 Panggil* saat siap → HP pelanggan berbunyi\n_Link ini khusus tim, jangan dibagikan ke pelanggan._`;
 
 // #kasir (owner/PIC): link kasir dibalas di grup tempat perintah diketik.
-export async function perintahKasir(ctx, event, { bolehLihat }) {
+// pemimpin = owner atau PIC event: mendapat DUA link (link kasir/staf + link PIC/owner yang meminta PIN). Kasir/staf hanya link staf.
+export async function perintahKasir(ctx, event, { bolehLihat, pemimpin = false }) {
   if (!bolehLihat) return balas('⚠️ Link kasir hanya bisa diminta owner atau PIC.');
   const atur = Object.fromEntries((await ctx.store.all('Pengaturan')).map((p) => [p.kunci, p.nilai]));
   const link = linkKasir(atur, event?.kode);
   if (!link) return balas('⚠️ Halaman kasir antrian belum dipasang (Pengaturan: url_antrian kosong).');
-  return balas(event ? teksKasir(event, link, linkKasir(atur, event.kode, { tanpaPin: true })) : `🧾 *Link kasir antrian*\n${link}`);
+  const linkPemimpin = pemimpin ? linkKasir(atur, event?.kode || '', { tanpaPin: true }) : '';
+  if (!event) return balas(`🧾 *Link kasir antrian*\n${link}${linkPemimpin ? `\n\n👑 *Link PIC/owner* (minta PIN dulu; khusus PIC & owner):\n${linkPemimpin}` : ''}`);
+  return balas(teksKasir(event, link, linkPemimpin));
 }
 
 // Setiap hari event, 2 jam sebelum booth buka (ikut jadwal khusus hari itu; jam buka kosong = 10.00), sekali per hari:
