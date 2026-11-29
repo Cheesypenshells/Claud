@@ -33,9 +33,9 @@ function warna(hex, terang = 0) {
 }
 
 // Judul kolom di Sheets -> key. Judul lama (berupa key) tetap dikenali.
-function petaJudul(tab) {
+function petaJudul(tab, daftarKolom = KOLOM) {
   const peta = new Map();
-  for (const c of KOLOM[tab].kolom) {
+  for (const c of daftarKolom[tab].kolom) {
     peta.set(c.label, c.key);
     peta.set(c.key, c.key);
   }
@@ -43,8 +43,10 @@ function petaJudul(tab) {
 }
 
 export class SheetsStore {
-  constructor({ spreadsheetId, keyFile }) {
+  // kolom: daftar tab yang dikelola file ini (default PEMBUKUAN; KOLOM_PRIBADI untuk file pribadi owner).
+  constructor({ spreadsheetId, keyFile, kolom = KOLOM }) {
     this.spreadsheetId = spreadsheetId;
+    this.kolom = kolom;
     const kunci = JSON.parse(readFileSync(keyFile, 'utf8'));
     const auth = new googleAuth.JWT({
       email: kunci.client_email,
@@ -53,6 +55,7 @@ export class SheetsStore {
       scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive'],
     });
     this.auth = auth;
+    this.emailBot = kunci.client_email;
     // Batas Google: ±60 penulisan per menit. Kalau terkena (429) atau server sibuk, ulangi dengan jeda bertambah.
     this.api = sheetsApi({
       version: 'v4',
@@ -80,7 +83,7 @@ export class SheetsStore {
     const id = this.spreadsheetId;
     let meta = await this.api.spreadsheets.get({ spreadsheetId: id });
     const ada = new Set(meta.data.sheets.map((s) => s.properties.title));
-    const baru = Object.keys(KOLOM).filter((t) => !ada.has(t));
+    const baru = Object.keys(this.kolom).filter((t) => !ada.has(t));
     if (baru.length) {
       await this.api.spreadsheets.batchUpdate({
         spreadsheetId: id,
@@ -89,11 +92,11 @@ export class SheetsStore {
     }
 
     // Judul kolom: ganti judul lama (key) menjadi label, tambahkan kolom yang belum ada.
-    const daftarTab = Object.keys(KOLOM);
+    const daftarTab = Object.keys(this.kolom);
     const judulLama = await this.bacaJudulSemua(daftarTab);
-    for (const [iTab, [tab, def]] of Object.entries(KOLOM).entries()) {
+    for (const [iTab, [tab, def]] of Object.entries(this.kolom).entries()) {
       const lama = judulLama[iTab];
-      const peta = petaJudul(tab);
+      const peta = petaJudul(tab, this.kolom);
       const judul = lama.map((h) => def.kolom.find((c) => c.key === peta.get(h))?.label ?? h);
       for (const c of def.kolom) if (!judul.includes(c.label)) judul.push(c.label);
       if (judul.join('\u0000') !== lama.join('\u0000')) {
@@ -108,7 +111,7 @@ export class SheetsStore {
 
     // Nilai jenis transaksi versi lama (KELUAR, MASUK_IO, ...) diganti nilai yang mudah dibaca.
     this.cache.clear();
-    const { header: hT, rows: rT } = await this.baca('Transaksi');
+    const { header: hT, rows: rT } = this.kolom.Transaksi ? await this.baca('Transaksi') : { header: [], rows: [] };
     const iJenis = hT.indexOf('jenis');
     const ganti = rT.map((r, i) => [i, r[iJenis]]).filter(([, v]) => JENIS_LAMA[v]);
     if (iJenis >= 0 && ganti.length) {
@@ -133,7 +136,7 @@ export class SheetsStore {
   async rapikan(sheets) {
     const id = this.spreadsheetId;
     const requests = [];
-    const urutan = Object.keys(KOLOM);
+    const urutan = Object.keys(this.kolom);
 
     // Hapus tab kosong bawaan ("Sheet1"/"Lembar1") kalau masih ada.
     for (const s of sheets) {
@@ -149,7 +152,7 @@ export class SheetsStore {
       const s = sheets.find((x) => x.properties.title === tab);
       if (!s) return;
       const sheetId = s.properties.sheetId;
-      const def = KOLOM[tab];
+      const def = this.kolom[tab];
       const judul = header[iTab];
       const jumlahKolom = Math.max(judul.length, def.kolom.length);
       const posisi = (key) => judul.indexOf(def.kolom.find((c) => c.key === key).label);
@@ -481,7 +484,7 @@ export class SheetsStore {
       dateTimeRenderOption: 'FORMATTED_STRING',
     });
     const [judul = [], ...rows] = res.data.values || [];
-    const peta = petaJudul(tab);
+    const peta = petaJudul(tab, this.kolom);
     const header = judul.map((h) => peta.get(h) ?? h);
     const data = { waktu: Date.now(), header, rows };
     this.cache.set(tab, data);

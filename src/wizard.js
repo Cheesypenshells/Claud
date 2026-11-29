@@ -91,7 +91,8 @@ Grup ini untuk apa? Balas dengan angka (khusus owner):
 1 = Grup *pengeluaran* event baru (Owner + PIC)
 2 = Grup *tim* event (PIC + karyawan)
 3 = Grup *kas ruko*
-4 = Grup *gudang*`;
+4 = Grup *gudang*
+5 = Grup *pengeluaran pribadi* (catatan pribadi, jatah per bulan)`;
 
 // Mulai sesi sapaan untuk grup baru.
 export function mulaiSapaan(ctx, groupId) {
@@ -107,7 +108,7 @@ export function mulaiEventBaru(ctx, groupId) {
 // Memproses jawaban owner. Mengembalikan:
 //   { balasan: string }                       -> kirim balasan, sesi lanjut/selesai
 //   { blok: '#event...', balasan }            -> handler membuat event dari blok ini
-//   { daftar: 'event'|'ruko'|'gudang', ... }  -> handler mendaftarkan grup
+//   { daftar: 'event'|'ruko'|'gudang'|'pribadi', ... }  -> handler mendaftarkan grup
 //   null                                      -> tidak ada sesi untuk grup ini
 export function prosesJawaban(ctx, pesan, { events = [] } = {}) {
   const sesi = ctx.sesi.get(pesan.groupId);
@@ -134,7 +135,8 @@ export function prosesJawaban(ctx, pesan, { events = [] } = {}) {
     }
     if (pilihan === '3') { ctx.sesi.hapus(pesan.groupId); return { daftar: 'ruko' }; }
     if (pilihan === '4') { ctx.sesi.hapus(pesan.groupId); return { daftar: 'gudang' }; }
-    return { balasan: 'Balas dengan angka 1, 2, 3, atau 4.' };
+    if (pilihan === '5') { ctx.sesi.hapus(pesan.groupId); return { daftar: 'pribadi' }; }
+    return { balasan: 'Balas dengan angka 1, 2, 3, 4, atau 5.' };
   }
 
   if (sesi.jenis === 'pilih_event') {

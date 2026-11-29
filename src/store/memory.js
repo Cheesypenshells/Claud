@@ -3,9 +3,13 @@
 
 import { TABS } from '../schema.js';
 
+const keyTab = (kolom) => Object.fromEntries(Object.entries(kolom).map(([tab, def]) => [tab, def.kolom.map((c) => c.key)]));
+
 export class MemoryStore {
-  constructor() {
-    this.data = Object.fromEntries(Object.keys(TABS).map((t) => [t, []]));
+  // kolom (opsional): daftar tab lain, contoh KOLOM_PRIBADI untuk file pribadi.
+  constructor(kolom = null) {
+    this.tabs = kolom ? keyTab(kolom) : TABS;
+    this.data = Object.fromEntries(Object.keys(this.tabs).map((t) => [t, []]));
     this.spreadsheetId = 'PEMBUKUAN';
     this.files = []; // file di "Drive" tiruan: { id, nama, folder }
     this.fileData = {};
@@ -58,7 +62,7 @@ export class MemoryStore {
   }
 
   async append(tab, row) {
-    const bersih = Object.fromEntries(TABS[tab].map((k) => [k, row[k] ?? '']));
+    const bersih = Object.fromEntries(this.tabs[tab].map((k) => [k, row[k] ?? '']));
     this.data[tab].push(bersih);
     return bersih;
   }
