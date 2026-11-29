@@ -1206,7 +1206,7 @@ test('rapor KPI: nilai harian PIC jadi dasar skor (attitude/karir/tim ikut), own
   const ring = await kirim(G_KELUAR, OWNER, '#rapor', w);
   assert.match(ring, /Rapor KPI SMR26-11.*Penilaian harian PIC terisi: 2 hari.*1\. \*Adit\*.*2\. \*Alam\*.*Belum ada nilai: Bima/s);
   const adit = await kirim(G_KELUAR, OWNER, '#rapor Adit', w);
-  assert.match(adit, /Rapor KPI SMR26-11.*Adit.*Skor: [\d,]+ \/ 100.*klaim bonus.*Absen.*telat 1×.*Kinerja.*nilai harian PIC rata-rata 85 \(2 hari\).*Yang bisa ditingkatkan/s);
+  assert.match(adit, /Rapor KPI SMR26-11.*Adit.*Skor: [\d,]+ \/ 100.*klaim bonus.*Absen.*telat 1×.*Kinerja.*nilai harian PIC rata-rata 85 \(2 hari\).*Pertahankan/s);
   assert.doesNotMatch(adit, /rahasia|main hp|bonus[^\n]*Rp /i); // tanpa catatan rahasia dan nominal bonus (potongan miliknya sendiri boleh tampil)
   assert.match(adit, /Potongan & alasannya.*Telat absen.*telat \d+ menit.*otomatis \(absensi\)/s);
   // kirim ke chat pribadi: Adit & Alam (Bima belum dinilai)

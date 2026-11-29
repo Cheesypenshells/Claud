@@ -156,11 +156,12 @@ test('KPI otomatis: absen (−2 telat, −6 tidak hadir tanpa izin), bintang kas
   assert.equal(s.Joko.absen, 18);             // DW: hanya telat yang dihitung
   assert.equal(s.Tiara.kinerja, 38.4);          // ⭐ 4,8 / 5 × 40 (angka PIC 1 tidak dipakai)
   assert.equal(s.Bima.kinerja, null);          // baru 2 penilaian
-  assert.deepEqual(s.Tiara.laporanTerlewat, ['#pulang 11-15']);
+  assert.deepEqual(s.Tiara.laporanTerlewat, []);   // #pulang tidak dihitung terlewat (formalitas)
   assert.deepEqual(s.Bima.laporanTerlewat, ['#gudang']);
-  assert.equal(s.Joko.laporanMinus, 6);
-  assert.equal(s.Tiara.total, 94.4);           // 18 + 38,4 + 20 + 20 − 2 (100% individu)
-  assert.match(teksOtomatis(s.Tiara), /absen otomatis 18\/20.*telat 1×.*⭐ 4,8 dari 5 penilaian → kinerja 38.4\/40.*laporan terlewat #pulang 11-15 \(−2\)/);
+  assert.equal(s.Joko.laporanMinus, 0);
+  assert.equal(s.Tiara.total, 96.4);           // 18 + 38,4 + 20 + 20 (100% individu; #pulang tidak memotong)
+  assert.match(teksOtomatis(s.Tiara), /absen otomatis 18\/20.*telat 1×.*⭐ 4,8 dari 5 penilaian → kinerja 38.4\/40.*/);
+  assert.doesNotMatch(teksOtomatis(s.Tiara), /laporan terlewat/);
   // event tanpa data absensi: absen tetap dari nilai PIC
   const lama = skorEvent(r, { nilai, hariIni: '2026-11-17' }).find((x) => x.nama === 'Tiara');
   assert.equal(lama.absen, 4);

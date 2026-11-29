@@ -5,7 +5,7 @@
 // Otomatis (kalau datanya ada):
 //   absen   = 20 - 2 x telat - 6 x tidak hadir tanpa izin (karyawan tetap), min 0; izin/dispensasi tidak dipotong
 //   kinerja = rata-rata bintang pelanggan / 5 x 40 untuk yang pegang kasir (minimal 5 penilaian), digabung 50:50 dengan nilai harian PIC
-//   laporan = -2 per laporan foto wajib yang terlewat (jobdesk loading in milik penanggung jawab, absen pulang tiap hari)
+//   laporan = -2 per laporan foto wajib yang terlewat (jobdesk loading in milik penanggung jawab + laporan bagian harian; #pulang tidak dihitung)
 // Nilai bawaan (Pengaturan "kinerja_default", mis. SMR26-11=80): dipakai untuk orang yang belum punya nilai harian sama sekali.
 // Skor bulan = rata-rata skor event (ditimbang hari kerja) + poin plus - poin minus, dibatasi 0-100.
 // Bonus diterima = bonus maksimal (dari hitungan event) x skor bulan / 100.
@@ -187,12 +187,7 @@ export function skorEvent(r, { nilai = [], komplain = [], absensi = [], izin = [
         }
       }
     }
-    if (absenOtomatis) {
-      for (const t of hariLewat) {
-        const hadirHari = absenEv.some((a) => sama(a.nama, o.nama) && String(a.tanggal) === t);
-        if (hadirHari && !lapEv.some((l) => l.tag === 'pulang' && String(l.tanggal) === t && sama(l.nama, o.nama))) terlewat.push(`#pulang ${t.slice(5)}`);
-      }
-    }
+    // #pulang hanya formalitas (jam pulang bebas): tidak dihitung terlewat, tidak memotong nilai.
     const laporanMinus = [...new Set(terlewat)].length * ATURAN_OTOMATIS.laporan;
 
     const adaIndividu = ASPEK.some((a) => rinci[a] !== null);
