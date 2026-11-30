@@ -125,10 +125,12 @@ export function prosesJawaban(ctx, pesan, { events = [] } = {}) {
     const pilihan = teks.replace(/\D/g, '');
     if (pilihan === '1') return { balasan: mulaiEventBaru(ctx, pesan.groupId) };
     if (pilihan === '2') {
-      const aktif = events.filter((e) => e.status !== 'SELESAI');
+      // Hanya event yang sedang berjalan atau akan datang: event yang tanggal selesainya sudah lewat tidak ditawarkan lagi.
+      const hariIni = tanggalLokal(pesan.waktu);
+      const aktif = events.filter((e) => e.status !== 'SELESAI' && String(e.selesai || '9999') >= hariIni);
       if (!aktif.length) {
         ctx.sesi.hapus(pesan.groupId);
-        return { balasan: '⚠️ Belum ada event aktif. Buat dulu di grup pengeluaran (masukkan bot ke grup itu dan pilih 1).' };
+        return { balasan: '⚠️ Belum ada event yang sedang berjalan atau akan datang. Buat dulu di grup pengeluaran (masukkan bot ke grup itu dan pilih 1).' };
       }
       ctx.sesi.set(pesan.groupId, { jenis: 'pilih_event', pilihan: aktif.map((e) => e.kode) });
       return { balasan: `Grup tim untuk event yang mana? Balas angkanya:\n${aktif.map((e, i) => `${i + 1} = ${e.kode} (${e.kota}, ${e.mulai} s/d ${e.selesai})`).join('\n')}` };
