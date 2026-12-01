@@ -120,8 +120,14 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
           rmSync(folderLogin, { recursive: true, force: true });
           process.exit(1);
         }
-        console.log('[WA] Koneksi terputus, menyambung ulang dalam 5 detik...');
-        setTimeout(sambung, 5000);
+        // Alasan putus ikut dicatat supaya bisa dibaca di layar. 440 = login ini dipakai bot/perangkat lain
+        // (dua bot berebut login yang sama akan saling memutus tanpa henti), jadi jeda dibuat lebih lama.
+        const alasan = u.lastDisconnect?.error?.message || 'tidak diketahui';
+        const diganti = kodeStatus === DisconnectReason.connectionReplaced;
+        const jeda = diganti ? 30000 : 5000;
+        console.log(`[WA] Koneksi terputus (kode ${kodeStatus ?? '?'}: ${alasan}), menyambung ulang dalam ${jeda / 1000} detik...`);
+        if (diganti) console.log('[WA] ⚠️ Login WhatsApp bot ini sedang dipakai di tempat lain (bot kedua / jendela Termux lain / WhatsApp Web). Matikan yang lain: ketik pkill -f node, lalu jalankan bot sekali saja.');
+        setTimeout(sambung, jeda);
       }
     });
 
