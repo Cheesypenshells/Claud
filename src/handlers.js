@@ -34,7 +34,8 @@ import { perintahRusak, jawabRusak, perintahDendaLangsung } from './bahanRusak.j
 import { perintahRapor, perintahKpiSaya } from './raporKpi.js';
 import { perintahJobdeskOut } from './loadingOut.js';
 import { perintahArsip } from './arsip.js';
-import { perintahTugas, perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
+import { perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
+import { perintahTugasFase } from './tugasFase.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
 import { perintahCatatan, perintahSudahBeli } from './catatanHarian.js';
 import { perintahQr, perintahKasir, eventKasirUntuk, perintahKasirnya, perintahTanyaKasir, tanganiJawabKasir, adalahPicEvent } from './komplain.js';
@@ -1449,7 +1450,7 @@ export async function handlePesan(ctx, pesan) {
         return perintahSudahBeli(ctx, pesan, event, cmd.argumen);
       case 'tugas':
       case 'tugasharian':
-        return perintahTugas(ctx, pesan, event);
+        return perintahTugasFase(ctx, pesan, event, cmd.argumen.join(' '));
       case 'pemanggang':
       case 'tukar': {
         const boleh = isOwner || (await eventSidak(ctx, pesan, false)).some((e) => e.kode === event?.kode);

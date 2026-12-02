@@ -11,13 +11,12 @@
 import { STATUS } from './schema.js';
 import { tanggalLokal, waktuLokal } from './util.js';
 import { teksCatatanPagi } from './catatanHarian.js';
-import { teksJobdeskAda } from './jobdesk.js';
 
 const balas = (text) => [{ text }];
 const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const aktif = (r) => r.status !== STATUS.BATAL;
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const tglPendek = (t) => `${Number(t.slice(8, 10))} ${BULAN[Number(t.slice(5, 7)) - 1]}`;
+export const tglPendek = (t) => `${Number(t.slice(8, 10))} ${BULAN[Number(t.slice(5, 7)) - 1]}`;
 
 export const BAGIAN = {
   Kasir: {
@@ -64,11 +63,11 @@ export function bagiTugas(anggota, { kasir, pemanggang, hariKe = 0 } = {}) {
   return hasil;
 }
 
-async function dataTim(ctx, event) {
+export async function dataTim(ctx, event) {
   const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI');
   return tim.filter((o) => o.peran !== 'PIC').map((o) => o.nama);
 }
-const kasirEvent = (event) => String(event.kasir_antrian || '').split(',').map((x) => x.replace(/\s*\(\d+\)\s*$/, '').trim()).filter(Boolean).pop() || '';
+export const kasirEvent = (event) => String(event.kasir_antrian || '').split(',').map((x) => x.replace(/\s*\(\d+\)\s*$/, '').trim()).filter(Boolean).pop() || '';
 const hariKeDari = (event, tanggal) => Math.max(0, Math.round((new Date(tanggal) - new Date(event.mulai)) / 86400000));
 
 export function teksTugas(event, tanggal, daftar, tambahan = '') {
@@ -182,20 +181,6 @@ export async function tugasPembagianHarian(ctx, sekarang = new Date()) {
 export async function perintahTugas(ctx, pesan, event) {
   if (!event) return balas('⚠️ Ketik di grup event.');
   const tanggal = tanggalLokal(pesan.waktu);
-  // Sebelum event mulai = masa LOADING IN: yang ditampilkan jobdesk loading in (siapa mengerjakan apa), bukan tugas harian.
-  // Tidak menulis apa pun ke Tugas Harian; pembagian harian hanya diberi pratinjau.
-  if (event.mulai && tanggal < event.mulai) {
-    const jobdesk = await teksJobdeskAda(ctx, event);
-    if (jobdesk) {
-      const anggota = await dataTim(ctx, event);
-      const bagi = bagiTugas(anggota, { kasir: kasirEvent(event), pemanggang: event.pemanggang });
-      const per = (b) => bagi.filter((d) => d.bagian === b).map((d) => d.nama).join(', ') || '–';
-      const pratinjau = anggota.length
-        ? `\n\n📅 *Tugas harian* mulai ${tglPendek(event.mulai)} (tetap sampai event selesai):\n🧾 Kasir: ${per('Kasir')} · 🔥 Pemanggang: ${per('Pemanggang')} · 🍽️ Plating: ${per('Plating')} · 🦪 Getok: ${per('Getok')}`
-        : '';
-      return balas(`🚚 *LOADING IN ${event.kode}* – ${tglPendek(tanggal)}\n\n${jobdesk}${pratinjau}\n\nCek laporan yang belum masuk: *#loadingin*`);
-    }
-  }
   const ada = await tugasHariIni(ctx, event, tanggal);
   return balas(teksTugas(event, tanggal, ada.length ? ada : await buatTugas(ctx, event, tanggal, waktuLokal(pesan.waktu)), await teksCatatanPagi(ctx, event, tanggal)));
 }
