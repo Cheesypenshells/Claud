@@ -48,7 +48,10 @@ db.exec(`
     photo_right  TEXT,
     price        INTEGER,
     due_date     TEXT,
-    done_at      TEXT
+    done_at      TEXT,
+    after_left   TEXT,           -- foto hasil setelah dicuci
+    after_right  TEXT,
+    after_front  TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_items_order ON items(order_id);
 `);
@@ -57,6 +60,10 @@ db.exec(`
 const cols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 for (const [name, type] of [['method', 'TEXT'], ['pickup_at', 'TEXT'], ['address', 'TEXT'], ['fee', 'INTEGER'], ['base_price', 'INTEGER'], ['received_at', 'TEXT']]) {
   if (!cols.includes(name)) db.exec(`ALTER TABLE orders ADD COLUMN ${name} ${type}`);
+}
+const itemCols = db.prepare('PRAGMA table_info(items)').all().map((c) => c.name);
+for (const name of ['after_left', 'after_right', 'after_front']) {
+  if (!itemCols.includes(name)) db.exec(`ALTER TABLE items ADD COLUMN ${name} TEXT`);
 }
 if (cols.includes('photo_top')) {
   const old = db.prepare('SELECT o.* FROM orders o WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.order_id = o.id)').all();
@@ -125,7 +132,8 @@ module.exports = {
   // Antrian kerja: sepatu dari pesanan yang sedang dikerjakan & belum selesai
   queue() {
     return db.prepare(`
-      SELECT i.*, o.code, o.name, o.phone, o.id AS oid
+      SELECT i.*, o.code, o.name, o.phone, o.id AS oid,
+        (SELECT COUNT(*) FROM items x WHERE x.order_id = i.order_id) AS total_items
       FROM items i JOIN orders o ON o.id = i.order_id
       WHERE o.status = 'dikerjakan' AND i.done_at IS NULL
       ORDER BY (i.due_date IS NULL), i.due_date, (i.service != 'instan'), o.id, i.pos

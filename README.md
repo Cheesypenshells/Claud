@@ -18,7 +18,8 @@ estimasi selesai ke customer lewat WhatsApp dengan satu tombol.
 1. Pesanan masuk → muncul di **Jadwal jemput & terima** sesuai tanggal/jam pilihan customer.
 2. Sepatu sudah di tangan → tekan **Sudah diterima**. Tenggat tiap sepatu dihitung otomatis
    (Reguler +3 hari, Instan +1 hari) dan sepatu masuk **Antrian cuci**.
-3. Antrian cuci diurutkan dari tenggat terdekat (instan didahulukan). Tekan **Selesai** per sepatu.
+3. Antrian cuci diurutkan dari tenggat terdekat (instan didahulukan). Tekan **Selesai + foto hasil** per sepatu,
+   unggah foto hasil sisi kiri, kanan, dan depan. Customer bisa melihat foto sebelum & sesudah di link pesanannya.
 4. Semua sepatu di satu pesanan selesai → pesanan pindah ke **Siap diambil**. Tekan **Kabari via WA**,
    lalu **Sudah diambil** saat diserahkan.
 5. **Pengingat** di atas menandai yang terlambat dan yang harus selesai/dijemput hari ini.

@@ -347,3 +347,18 @@ form.inline { display: inline; }
 @media (max-width: 380px) {
   .opts.two { grid-template-columns: 1fr; }
 }
+
+/* ---------- Foto sebelum & sesudah ---------- */
+.icard { border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.icard.has-after { border-color: #a7e0bd; background: #f6fcf8; }
+.ba { display: grid; gap: 10px; margin-top: 10px; }
+.ba-row { margin: 10px 0; }
+.ba .ba-row { margin: 0; }
+.ba-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+.ba-row.after .ba-label { color: #145c32; }
+.ba-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ba-pics a { position: relative; display: block; }
+.ba-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; }
+.ba-pics span { position: absolute; left: 6px; bottom: 6px; background: rgba(18,50,74,.7); color: #fff; font-size: 11px; padding: 1px 8px; border-radius: 99px; }
+.ba-row:not(.after) .ba-pics img { filter: saturate(.85); }
+.aitem .mini { margin: 8px 0 0; }

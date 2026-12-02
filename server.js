@@ -235,12 +235,52 @@ app.post('/admin/pesanan/:id/diambil', (req, res) => {
   res.redirect(303, back(req, '/admin'));
 });
 
+// Upload foto hasil (kiri, kanan, depan) lalu tandai sepatu selesai
+const AFTER_FIELDS = ['after_left', 'after_right', 'after_front'];
+const afterUpload = multer({
+  storage: multer.diskStorage({
+    destination: uploadDir,
+    filename: (req, file, cb) => cb(null, crypto.randomUUID() + (EXT[file.mimetype] || '.jpg')),
+  }),
+  limits: { fileSize: 15 * 1024 * 1024, files: 3, fields: 5 },
+  fileFilter: (req, file, cb) => cb(null, Boolean(EXT[file.mimetype]) && AFTER_FIELDS.includes(file.fieldname)),
+}).fields(AFTER_FIELDS.map((name) => ({ name, maxCount: 1 })));
+
+function finishPage(req, res, it, errors = []) {
+  const o = db.getById(it.order_id);
+  const items = db.items(o.id);
+  const pos = items.findIndex((x) => x.id === it.id) + 1;
+  res.status(errors.length ? 400 : 200).send(views.layout('Foto hasil', views.finishPage(o, it, pos, items.length, { errors, back: req.query.dari === 'detail' ? `/admin/pesanan/${o.id}` : '/admin' }), { admin: true, nav: 'jadwal' }));
+}
+
+app.get('/admin/sepatu/:id/selesai', (req, res) => {
+  const it = db.getItem(Number(req.params.id));
+  if (!it) return res.sendStatus(404);
+  finishPage(req, res, it);
+});
+
 app.post('/admin/sepatu/:id/selesai', (req, res) => {
   const it = db.getItem(Number(req.params.id));
   if (!it) return res.sendStatus(404);
-  db.updateItem(it.id, { done_at: nowWIB().stamp });
-  checkAllDone(it.order_id);
-  res.redirect(303, back(req, '/admin'));
+  afterUpload(req, res, (err) => {
+    const files = req.files || {};
+    const got = Object.fromEntries(AFTER_FIELDS.map((f) => [f, files[f]?.[0]?.filename || it[f] || null]));
+    const errors = [];
+    if (err) errors.push(err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran foto maksimal 15 MB.' : 'Gagal mengunggah foto, coba lagi.');
+    const missing = [['after_left', 'kiri'], ['after_right', 'kanan'], ['after_front', 'depan']].filter(([f]) => !got[f]).map(([, l]) => l);
+    if (missing.length) errors.push(`Lengkapi foto hasil: ${missing.join(', ')}.`);
+    if (errors.length) {
+      // simpan yang sudah terunggah supaya tidak perlu foto ulang
+      const partial = Object.fromEntries(AFTER_FIELDS.filter((f) => files[f]?.[0]).map((f) => [f, files[f][0].filename]));
+      if (Object.keys(partial).length) db.updateItem(it.id, partial);
+      return finishPage(req, res, db.getItem(it.id), errors);
+    }
+    // hapus foto hasil lama yang diganti
+    for (const f of AFTER_FIELDS) if (files[f]?.[0] && it[f]) fs.unlink(path.join(uploadDir, it[f]), () => {});
+    db.updateItem(it.id, { ...got, done_at: it.done_at || nowWIB().stamp });
+    checkAllDone(it.order_id);
+    res.redirect(303, req.query.dari === 'detail' ? `/admin/pesanan/${it.order_id}?ok=1` : '/admin');
+  });
 });
 
 app.post('/admin/pesanan/:id', (req, res) => {

@@ -30,6 +30,8 @@
     box.classList.remove('err');
     if (!f) { box.classList.remove('has'); img.style.backgroundImage = ''; return; }
     box.classList.add('has');
+    var pf2 = box.closest('[data-photo-form]');
+    if (pf2 && !pf2.querySelector('[data-photo]:not(.has)')) pf2.querySelector('[data-photo-err]').hidden = true;
     img.style.backgroundImage = 'url(' + URL.createObjectURL(f) + ')';
     pending++;
     compress(f).then(function (out) {
@@ -198,6 +200,28 @@
       document.getElementById('uploadStatus').hidden = false;
     });
   }
+
+  // ---------- Form foto hasil (admin) ----------
+  document.querySelectorAll('[data-photo-form]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var missing = false;
+      f.querySelectorAll('[data-photo]').forEach(function (box) {
+        if (!box.classList.contains('has')) { box.classList.add('err'); missing = true; }
+      });
+      f.querySelector('[data-photo-err]').hidden = !missing;
+      if (missing) { e.preventDefault(); return; }
+      var btn = f.querySelector('button[type=submit]');
+      if (pending > 0) {
+        e.preventDefault();
+        btn.textContent = 'Menyiapkan foto…';
+        setTimeout(function () { f.requestSubmit ? f.requestSubmit() : f.submit(); }, 400);
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Mengunggah…';
+      f.querySelector('[data-upload-status]').hidden = false;
+    });
+  });
 
   // ---------- Form admin: hitung total otomatis ----------
   var pf = document.getElementById('priceForm');

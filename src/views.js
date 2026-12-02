@@ -7,6 +7,31 @@ const LOGO = `<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle c
 const SHOE_SIDE = `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M5 29c0-5 3-9 9-11l9-8c2-2 5-1.5 6 1l2 5c7 1.5 15 3.5 21 7 4 2 4 7 0 7H7c-1 0-2-.5-2-1z" fill="currentColor" opacity=".9"/><path d="M5 33h52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
 const SHOE_TOP = `<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M20 4c9 0 13 9 12 20-.5 6-2 9-2 14 0 9 1 15-10 22C9 53 10 47 10 38c0-5-1.5-8-2-14C7 13 11 4 20 4z" fill="currentColor" opacity=".9"/><path d="M15 22h10M15 27h10M15 32h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
 
+const SHOE_FRONT = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 38c0-12 4-26 13-26s13 14 13 26z" fill="currentColor" opacity=".9"/><path d="M19 22h10M19 27h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 40h30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+
+function photoBox(name, label, icon, existing) {
+  return `
+        <label class="photo${existing ? ' has' : ''}" data-photo>
+          <input type="file" name="${name}" accept="image/*">
+          <span class="ph-img" aria-hidden="true"${existing ? ` style="background-image:url('/foto/${esc(existing)}')"` : ''}></span>
+          <span class="ph-ico">${icon}</span>
+          <span class="ph-cam">📷 Ketuk untuk foto</span>
+          <span class="ph-ok" aria-hidden="true">✓</span>
+          <span class="ph-label">${label}</span>
+        </label>`;
+}
+
+// Foto sebelum & sesudah satu sepatu
+function beforeAfter(it) {
+  const pics = (list) => list.filter(([f]) => it[f]).map(([f, l]) => `<a href="/foto/${esc(it[f])}" target="_blank"><img src="/foto/${esc(it[f])}" alt="${l}" loading="lazy"><span>${l}</span></a>`).join('');
+  const after = it.after_left || it.after_right || it.after_front;
+  return `
+    <div class="ba">
+      ${after ? `<div class="ba-row after"><div class="ba-label">✨ Sesudah</div><div class="ba-pics">${pics([['after_left', 'Kiri'], ['after_right', 'Kanan'], ['after_front', 'Depan']])}</div></div>` : ''}
+      <div class="ba-row"><div class="ba-label">Sebelum</div><div class="ba-pics">${pics([['photo_top', 'Atas'], ['photo_left', 'Kiri'], ['photo_right', 'Kanan']])}</div></div>
+    </div>`;
+}
+
 function layout(title, body, { admin = false, nav = '' } = {}) {
   const ig = business.instagram.replace(/^@/, '');
   return `<!doctype html>
@@ -281,6 +306,13 @@ function orderStatusPage(o, items, { justCreated = false, baseUrl = '' } = {}) {
   </section>
   ${adminWa ? `<a class="btn wa big" href="${esc(adminWa)}">💬 Kirim pesanan ke WhatsApp</a>` : ''}` : ''}
 
+  ${!justCreated && items.some((it) => it.after_front || it.after_left) ? `
+  <section class="hero success">
+    <div class="done-ico" aria-hidden="true">✨</div>
+    <h1>${items.every((it) => it.done_at) ? 'Sepatumu sudah bersih!' : 'Sebagian sepatumu sudah bersih!'}</h1>
+    <p>Lihat foto sebelum & sesudahnya di bawah.${o.status === 'selesai' ? ` Sepatu siap diambil di jam operasional ${esc(business.hours)}.` : ''}</p>
+  </section>` : ''}
+
   <section class="card">
     <div class="row-between">
       <div><small class="muted">Kode pesanan</small><div class="code">${esc(o.code)}</div></div>
@@ -297,13 +329,13 @@ function orderStatusPage(o, items, { justCreated = false, baseUrl = '' } = {}) {
       ${items.map((it, i) => {
         const t = describeItem(it);
         return `
-        <div class="irow">
-          <img src="/foto/${esc(it.photo_top)}" alt="" loading="lazy">
-          <div>
-            <b>Sepatu ${i + 1}: ${esc(itemTitle(it))}</b>
-            <div class="small muted">${esc(t.dirt)} · ${esc(t.service)}</div>
-            ${it.done_at ? '<div class="small ok-text">✓ Sudah selesai dicuci</div>' : ''}
+        <div class="icard${it.after_front || it.after_left ? ' has-after' : ''}">
+          <div class="row-between">
+            <div><b>Sepatu ${i + 1}: ${esc(itemTitle(it))}</b>
+            <div class="small muted">${esc(t.dirt)} · ${esc(t.service)}</div></div>
+            ${it.done_at ? '<span class="badge st-selesai">✓ Bersih</span>' : ''}
           </div>
+          ${beforeAfter(it)}
         </div>`;
       }).join('')}
     </div>
@@ -366,13 +398,13 @@ function schedulePage({ pickups, queue, ready, itemsByOrder, baseUrl }) {
         <td data-label="Sepatu"><div><div class="qitem"><img src="/foto/${esc(it.photo_top)}" alt="" loading="lazy"><span><b>${esc(t.category)}</b><br><small>${esc([t.material, t.dirtShort].filter(Boolean).join(' · '))}</small>${it.notes ? `<br><small>📝 ${esc(it.notes)}</small>` : ''}</span></div></div></td>
         <td data-label="Customer"><div><a href="/admin/pesanan/${it.oid}">${esc(it.name)}</a><br><small>${esc(it.code)}</small></div></td>
         <td data-label="Kecepatan"><div>${it.service === 'instan' ? '<span class="svc-instan">⚡ Instan</span>' : 'Reguler'}</div></td>
-        <td data-label="Aksi" class="actions"><div>${postButton(`/admin/sepatu/${it.id}/selesai`, '✓ Selesai', 'primary')}</div></td>
+        <td data-label="Aksi" class="actions"><div><a class="mini primary" href="/admin/sepatu/${it.id}/selesai">📷 Selesai + foto hasil</a></div></td>
       </tr>`;
   }).join('');
 
   const readyRows = ready.map((o) => {
     const its = itemsByOrder[o.id] || [];
-    const wa = waLink(o.phone, `Halo ${o.name}, sepatu kamu (pesanan ${o.code}) sudah bersih dan siap diambil di ${business.name} 🎉\nTotal: ${rupiah(finalTotal(o) || 0)}\nJam operasional ${business.hours}.\nCek status: ${baseUrl}/pesanan/${o.code}`);
+    const wa = waLink(o.phone, `Halo ${o.name}, sepatu kamu (pesanan ${o.code}) sudah bersih dan siap diambil di ${business.name} 🎉\nLihat foto hasilnya di sini: ${baseUrl}/pesanan/${o.code}\nTotal: ${rupiah(finalTotal(o) || 0)}\nJam operasional ${business.hours}.`);
     return `
       <tr>
         <td data-label="Customer"><div><a href="/admin/pesanan/${o.id}"><b>${esc(o.name)}</b></a><br><small>${esc(o.phone)}</small></div></td>
@@ -507,6 +539,10 @@ function adminDetail(o, items, { saved = false, baseUrl = '' } = {}) {
         .join('')}
     </div>
     ${it.notes ? `<p class="small">📝 ${esc(it.notes)}</p>` : ''}
+    ${it.after_left || it.after_right || it.after_front
+      ? `<div class="ba-row after"><div class="ba-label">✨ Foto hasil</div><div class="ba-pics">${[['after_left', 'Kiri'], ['after_right', 'Kanan'], ['after_front', 'Depan']].filter(([f]) => it[f]).map(([f, l]) => `<a href="/foto/${esc(it[f])}" target="_blank"><img src="/foto/${esc(it[f])}" alt="${l}"><span>${l}</span></a>`).join('')}</div></div>
+         <a class="mini" href="/admin/sepatu/${it.id}/selesai?dari=detail">📷 Ganti foto hasil</a>`
+      : `<a class="mini primary" href="/admin/sepatu/${it.id}/selesai?dari=detail">📷 Upload foto hasil & tandai selesai</a>`}
     <div class="grid2">
       <label class="field">Jenis cucian ${sel(n('category'), Object.entries(categories).map(([k, c]) => [k, `${c.label} (${rupiah(c.price)})`]), it.category)}</label>
       <label class="field">Bahan ${sel(n('material'), Object.entries(materials).map(([k, m]) => [k, `${m.label} (${plus(m.add)})`]), it.material, true)}</label>
@@ -545,8 +581,35 @@ function adminDetail(o, items, { saved = false, baseUrl = '' } = {}) {
   </section>`;
 }
 
+// Halaman admin: upload foto hasil satu sepatu
+function finishPage(o, it, pos, count, { errors = [], back = '/admin' } = {}) {
+  const t = describeItem(it);
+  return `
+  <p><a href="${esc(back)}">← Kembali</a></p>
+  ${errors.length ? `<div class="alert" role="alert">${errors.map((e) => `<p>• ${esc(e)}</p>`).join('')}</div>` : ''}
+  <form class="card" method="post" action="/admin/sepatu/${it.id}/selesai${back.startsWith('/admin/pesanan') ? '?dari=detail' : ''}" enctype="multipart/form-data" data-photo-form>
+    <h2>📷 Foto hasil sepatu</h2>
+    <dl class="kv">
+      <dt>Customer</dt><dd><b>${esc(o.name)}</b> · ${esc(o.code)}</dd>
+      <dt>Sepatu</dt><dd>${pos} dari ${count}: ${esc(itemTitle(it))}</dd>
+      <dt>Kondisi awal</dt><dd>${esc(t.dirt)}</dd>
+    </dl>
+    <div class="ba-row"><div class="ba-label">Foto sebelum</div><div class="ba-pics">${[['photo_top', 'Atas'], ['photo_left', 'Kiri'], ['photo_right', 'Kanan']].map(([f, l]) => `<a href="/foto/${esc(it[f])}" target="_blank"><img src="/foto/${esc(it[f])}" alt="${l}"><span>${l}</span></a>`).join('')}</div></div>
+    <h3>Foto setelah dicuci</h3>
+    <p class="hint">Foto sisi <b>kiri, kanan, dan depan</b> di tempat terang. Foto ini akan terlihat oleh customer di link pesanannya.</p>
+    <div class="photos">
+      ${photoBox('after_left', 'Kiri', SHOE_SIDE, it.after_left)}
+      ${photoBox('after_right', 'Kanan', `<span class="flip">${SHOE_SIDE}</span>`, it.after_right)}
+      ${photoBox('after_front', 'Depan', SHOE_FRONT, it.after_front)}
+    </div>
+    <p class="field-err" data-photo-err hidden>Lengkapi ketiga foto hasil (kiri, kanan, depan).</p>
+    <button class="btn" type="submit">✓ Simpan & tandai selesai</button>
+    <p class="muted small center" data-upload-status hidden>⏳ Mengunggah foto…</p>
+  </form>`;
+}
+
 function simplePage(title, text) {
   return layout(title, `<section class="card center"><h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="/">Kembali</a></p></section>`);
 }
 
-module.exports = { layout, orderForm, orderStatusPage, schedulePage, adminList, adminDetail, simplePage };
+module.exports = { layout, orderForm, orderStatusPage, schedulePage, adminList, adminDetail, finishPage, simplePage };
