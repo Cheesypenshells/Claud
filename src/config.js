@@ -3,8 +3,8 @@
 //  Ubah angka di file ini untuk mengganti harga. Semua dalam Rupiah,
 //  tulis tanpa titik (35000, bukan 35.000).
 //
-//  Total = harga jenis cucian + tambahan bahan + tambahan tingkat kotor
-//          + tambahan kecepatan + tambahan di luar jam operasional
+//  Per sepatu = jenis cucian + tambahan bahan + tambahan tingkat kotor + tambahan kecepatan
+//  Total pesanan = jumlah semua sepatu + biaya di luar jam operasional (sekali per pesanan)
 // ============================================================
 
 const business = {
@@ -65,10 +65,16 @@ const services = {
   instan: { label: 'Instan', days: 1, daysText: '1 hari', price: 75000, icon: '⚡' },
 };
 
-// 5. Waktu antar / ambil sepatu
-const handovers = {
-  jam: { label: 'Di jam operasional', desc: `Pukul ${business.hours}`, price: 0, icon: '🕘' },
-  luar: { label: 'Di luar jam operasional', desc: `Sebelum 09.00 atau setelah 17.00, jarak maks. ${business.maxDistanceKm} km`, price: 25000, icon: '🌙', needsAddress: true },
+// 5. Serah terima sepatu (sekali per pesanan, berlaku untuk semua sepatu di pesanan itu)
+const handover = {
+  methods: {
+    antar: { label: 'Saya antar sendiri', desc: 'Bawa sepatu ke lokasi Cipatu', icon: '🚶' },
+    jemput: { label: 'Dijemput Cipatu', desc: `Jarak maks. ${business.maxDistanceKm} km`, icon: '🛵', needsAddress: true },
+  },
+  openHour: 9, // jam operasional mulai
+  closeHour: 17, // jam operasional selesai
+  afterHoursFee: 25000, // biaya jika jam serah terima di luar jam operasional
+  slots: ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'],
 };
 
 // Untuk catatan admin saat cek sepatu
@@ -76,11 +82,11 @@ const damageLevels = ['Tidak ada', 'Ringan', 'Sedang', 'Berat'];
 
 const statuses = {
   baru: 'Baru masuk',
-  dikonfirmasi: 'Dikonfirmasi',
+  dikonfirmasi: 'Menunggu serah terima',
   dikerjakan: 'Sedang dikerjakan',
   selesai: 'Selesai, siap diambil',
   diambil: 'Sudah diambil',
   batal: 'Dibatalkan',
 };
 
-module.exports = { business, categories, materials, dirtLevels, services, handovers, damageLevels, statuses };
+module.exports = { business, categories, materials, dirtLevels, services, handover, damageLevels, statuses };

@@ -1,7 +1,10 @@
 (function () {
-  // ---------- Form customer ----------
-  var MAX = 1600; // perkecil foto agar upload cepat dari HP
+  var fmt = new Intl.NumberFormat('id-ID');
+  function rp(n) { return (n < 0 ? '−Rp' : 'Rp') + fmt.format(Math.abs(n)); }
 
+  // ---------- Perkecil foto agar upload cepat dari HP ----------
+  var MAX = 1600;
+  var pending = 0;
   function compress(file) {
     if (!window.createImageBitmap || !window.DataTransfer) return Promise.resolve(file);
     return createImageBitmap(file).then(function (bmp) {
@@ -18,90 +21,131 @@
       });
     }).catch(function () { return file; });
   }
-
-  var pending = 0;
-  document.querySelectorAll('[data-photo]').forEach(function (box) {
-    var input = box.querySelector('input');
+  document.addEventListener('change', function (e) {
+    var input = e.target;
+    if (input.type !== 'file' || !input.closest('[data-photo]')) return;
+    var box = input.closest('[data-photo]');
     var img = box.querySelector('.ph-img');
-    input.addEventListener('change', function () {
-      var f = input.files && input.files[0];
-      if (!f) { box.classList.remove('has'); img.style.backgroundImage = ''; return; }
-      box.classList.add('has');
-      img.style.backgroundImage = 'url(' + URL.createObjectURL(f) + ')';
-      pending++;
-      compress(f).then(function (out) {
-        if (out !== f) {
-          try { var dt = new DataTransfer(); dt.items.add(out); input.files = dt.files; } catch (e) {}
-        }
-      }).finally(function () { pending--; });
-    });
+    var f = input.files && input.files[0];
+    box.classList.remove('err');
+    if (!f) { box.classList.remove('has'); img.style.backgroundImage = ''; return; }
+    box.classList.add('has');
+    img.style.backgroundImage = 'url(' + URL.createObjectURL(f) + ')';
+    pending++;
+    compress(f).then(function (out) {
+      if (out !== f) { try { var dt = new DataTransfer(); dt.items.add(out); input.files = dt.files; } catch (err) {} }
+    }).finally(function () { pending--; });
   });
 
-  var fmt = new Intl.NumberFormat('id-ID');
-  function rp(n) { return (n < 0 ? '−Rp' : 'Rp') + fmt.format(Math.abs(n)); }
-
-  // Hitung rincian biaya, sama seperti di server (src/helpers.js)
-  function calc(P, v) {
+  // ---------- Hitung harga (sama dengan src/helpers.js) ----------
+  function itemPrice(P, v) {
     if (P.categories[v.category] == null) return null;
-    var lines = [['Jenis cucian', P.categories[v.category]]];
-    if (P.noMaterial.indexOf(v.category) < 0 && P.materials[v.material]) lines.push(['Tambahan bahan', P.materials[v.material]]);
-    if (P.dirt[v.dirt_level]) lines.push(['Tambahan tingkat kotor', P.dirt[v.dirt_level]]);
-    if (P.services[v.service]) lines.push(['Pengerjaan instan', P.services[v.service]]);
-    if (P.handovers[v.handover]) lines.push(['Di luar jam operasional', P.handovers[v.handover]]);
-    var total = lines.reduce(function (t, l) { return t + l[1]; }, 0);
-    return { lines: lines, total: total };
+    var t = P.categories[v.category];
+    if (P.noMaterial.indexOf(v.category) < 0) t += P.materials[v.material] || 0;
+    t += P.dirt[v.dirt_level] || 0;
+    t += P.services[v.service] || 0;
+    return t;
   }
-  function val(f, name) {
-    var el = f.querySelector('[name=' + name + ']:checked') || (f.elements[name] && f.elements[name].tagName === 'SELECT' ? f.elements[name] : null);
-    return el ? el.value : '';
+  function afterHours(P, time) {
+    var m = /^(\d{2}):(\d{2})/.exec(time || '');
+    if (!m) return false;
+    var mins = +m[1] * 60 + +m[2];
+    return mins < P.open * 60 || mins > P.close * 60;
   }
 
+  // ---------- Form pesanan customer ----------
   var form = document.getElementById('orderForm');
   if (form) {
     var P = JSON.parse(form.dataset.prices);
-    var est = document.getElementById('estimate');
-    var bill = document.getElementById('bill');
-    var billCard = document.getElementById('billCard');
-    var matStep = document.getElementById('materialStep');
-    var addr = document.getElementById('addressField');
+    var maxItems = +form.dataset.maxItems || 10;
+    var list = document.getElementById('items');
+    var tpl = document.getElementById('itemTpl');
+    var addBtn = document.getElementById('addItem');
+    var next = 1;
 
-    function needsMaterial() { return P.noMaterial.indexOf(val(form, 'category')) < 0; }
+    function checked(scope, field) {
+      var el = scope.querySelector('input[name$="[' + field + ']"]:checked');
+      return el ? el.value : '';
+    }
+    function itemValues(card) {
+      return { category: checked(card, 'category'), material: checked(card, 'material'), dirt_level: checked(card, 'dirt_level'), service: checked(card, 'service') };
+    }
+    function needsMaterial(card) { var c = checked(card, 'category'); return !c || P.noMaterial.indexOf(c) < 0; }
+    function cards() { return Array.prototype.slice.call(list.querySelectorAll('[data-item]')); }
 
     function refresh() {
-      matStep.hidden = !needsMaterial();
-      addr.hidden = val(form, 'handover') !== 'luar';
-      var v = { category: val(form, 'category'), material: val(form, 'material'), dirt_level: val(form, 'dirt_level'), service: val(form, 'service'), handover: val(form, 'handover') };
-      var r = calc(P, v);
-      var label = est.querySelector('b');
-      if (!r) { label.textContent = 'Pilih jenis cucian'; billCard.hidden = true; return; }
-      var incomplete = (needsMaterial() && !v.material) || !v.dirt_level;
-      label.textContent = rp(r.total) + (incomplete ? '*' : '');
-      est.querySelector('small').textContent = incomplete ? 'Total sementara' : 'Total biaya';
-      billCard.hidden = false;
+      var all = cards();
+      var total = 0, ready = 0, incomplete = false;
+      var bill = document.getElementById('bill');
       bill.innerHTML = '';
-      r.lines.forEach(function (l) {
+      function line(label, val, cls) {
         var li = document.createElement('li');
+        if (cls) li.className = cls;
         li.innerHTML = '<span></span><span></span>';
-        li.children[0].textContent = l[0]; li.children[1].textContent = rp(l[1]);
+        li.children[0].textContent = label; li.children[1].textContent = val;
         bill.appendChild(li);
+      }
+      all.forEach(function (card, idx) {
+        card.querySelector('.item-title').textContent = 'Sepatu ' + (idx + 1);
+        card.querySelector('[data-remove]').hidden = all.length === 1;
+        card.querySelector('[data-material-block]').hidden = !needsMaterial(card);
+        var v = itemValues(card);
+        var p = itemPrice(P, v);
+        card.querySelector('[data-subtotal]').textContent = p == null ? '–' : rp(p);
+        if (p != null) {
+          total += p; ready++;
+          if ((needsMaterial(card) && !v.material) || !v.dirt_level) incomplete = true;
+          var lab = card.querySelector('input[name$="[category]"]:checked').closest('label').querySelector('b').textContent;
+          line('Sepatu ' + (idx + 1) + ': ' + lab, rp(p));
+        } else incomplete = true;
       });
-      var t = document.createElement('li'); t.className = 'bill-total';
-      t.innerHTML = '<span>Total</span><span></span>'; t.children[1].textContent = rp(r.total);
-      bill.appendChild(t);
+      var time = form.elements.pickup_time.value;
+      var ah = afterHours(P, time);
+      document.getElementById('afterHoursNote').hidden = !ah;
+      if (ah) { total += P.fee; line('Di luar jam operasional', rp(P.fee)); }
+      document.getElementById('addressField').hidden = (form.querySelector('input[name=method]:checked') || {}).value !== 'jemput';
+      addBtn.hidden = all.length >= maxItems;
+
+      var est = document.getElementById('estimate');
+      var billCard = document.getElementById('billCard');
+      if (!ready) { est.querySelector('b').textContent = 'Pilih jenis cucian'; billCard.hidden = true; return; }
+      line('Total (' + all.length + ' sepatu)', rp(total), 'bill-total');
+      billCard.hidden = false;
+      est.querySelector('b').textContent = rp(total) + (incomplete ? '*' : '');
+      document.getElementById('estLabel').textContent = incomplete ? 'Total sementara' : 'Total · ' + all.length + ' sepatu';
     }
-    function show(id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; }
+
+    addBtn.addEventListener('click', function () {
+      var html = tpl.innerHTML.replace(/__i__/g, String(next++));
+      var wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      var card = wrap.firstElementChild;
+      list.appendChild(card);
+      refresh();
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    list.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-remove]');
+      if (!btn) return;
+      var card = btn.closest('[data-item]');
+      if (cards().length > 1 && confirm('Hapus ' + card.querySelector('.item-title').textContent + '?')) { card.remove(); refresh(); }
+    });
+
+    function showErr(scope, key, on) { var el = scope.querySelector('[data-err-for="' + key + '"]'); if (el) el.hidden = !on; }
 
     form.addEventListener('change', function (e) {
       var t = e.target;
-      refresh();
-      if (t.name === 'category') show('categoryErr', false);
-      if (t.name === 'material') show('materialErr', false);
-      if (t.name === 'dirt_level') show('dirtErr', false);
-      if (t.type === 'file') {
-        var all = Array.prototype.every.call(form.querySelectorAll('input[type=file]'), function (i) { return i.files.length; });
-        if (all) show('photoErr', false);
-        t.closest('[data-photo]').classList.remove('err');
+      var card = t.closest('[data-item]');
+      if (card) {
+        var m = /\[(\w+)\]$/.exec(t.name || '');
+        if (m) showErr(card, m[1], false);
+        if (t.type === 'file') {
+          var all = Array.prototype.every.call(card.querySelectorAll('input[type=file]'), function (i) { return i.files.length; });
+          if (all) showErr(card, 'photos', false);
+        }
       }
+      if (t.closest('.field')) t.closest('.field').classList.remove('err');
+      refresh();
     });
     form.addEventListener('input', function (e) {
       if (e.target.closest('.field')) e.target.closest('.field').classList.remove('err');
@@ -112,24 +156,29 @@
     function validate() {
       var first = null;
       function bad(el) { if (!first) first = el; }
-      var name = form.elements.name, phone = form.elements.phone;
-      if (!name.value.trim()) { name.closest('.field').classList.add('err'); bad(name); }
-      if (phone.value.replace(/\D/g, '').length < 9) { phone.closest('.field').classList.add('err'); bad(phone); }
-      var missing = false;
-      form.querySelectorAll('[data-photo]').forEach(function (box) {
-        if (!box.querySelector('input').files.length) { box.classList.add('err'); missing = true; }
+      function fieldErr(input, cond) { if (cond) { input.closest('.field').classList.add('err'); bad(input); } }
+      fieldErr(form.elements.name, !form.elements.name.value.trim());
+      fieldErr(form.elements.phone, form.elements.phone.value.replace(/\D/g, '').length < 9);
+      cards().forEach(function (card) {
+        var miss = false;
+        card.querySelectorAll('[data-photo]').forEach(function (box) {
+          if (!box.querySelector('input').files.length) { box.classList.add('err'); miss = true; }
+        });
+        showErr(card, 'photos', miss);
+        if (miss) bad(card.querySelector('.photos'));
+        var v = itemValues(card);
+        [['category', !v.category], ['material', needsMaterial(card) && !v.material], ['dirt_level', !v.dirt_level]].forEach(function (c) {
+          showErr(card, c[0], c[1]);
+          if (c[1]) bad(card.querySelector('[data-err-for="' + c[0] + '"]'));
+        });
       });
-      show('photoErr', missing);
-      if (missing) bad(document.getElementById('photoStep'));
-      [['category', 'categoryErr', true], ['material', 'materialErr', needsMaterial()], ['dirt_level', 'dirtErr', true]].forEach(function (c) {
-        var miss = c[2] && !val(form, c[0]);
-        show(c[1], miss);
-        if (miss) bad(document.getElementById(c[1]).closest('section'));
-      });
+      fieldErr(form.elements.pickup_date, !form.elements.pickup_date.value);
+      fieldErr(form.elements.pickup_time, !form.elements.pickup_time.value);
+      var addr = document.getElementById('addressField');
       if (!addr.hidden && !form.elements.address.value.trim()) { addr.classList.add('err'); bad(form.elements.address); }
       if (first) {
         first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (first.focus && /INPUT|TEXTAREA/.test(first.tagName)) setTimeout(function () { first.focus({ preventScroll: true }); }, 300);
+        if (first.focus && /INPUT|TEXTAREA|SELECT/.test(first.tagName)) setTimeout(function () { first.focus({ preventScroll: true }); }, 300);
         return false;
       }
       return true;
@@ -155,12 +204,24 @@
   if (pf) {
     var PA = JSON.parse(pf.dataset.prices);
     var out = document.getElementById('totalOut');
+    var feeOut = document.getElementById('feeOut');
+    function sel(scope, f) { var el = scope.querySelector('select[name$="[' + f + ']"]'); return el ? el.value : ''; }
     function calcAdmin() {
-      var r = calc(PA, { category: pf.category.value, material: pf.material.value, dirt_level: pf.dirt_level.value, service: pf.service.value, handover: pf.handover.value });
-      if (!r) { out.textContent = '—'; return; }
-      out.textContent = rp(r.total + Math.round(Number(pf.extra_price.value) || 0));
+      var total = 0;
+      pf.querySelectorAll('[data-aitem]').forEach(function (card) {
+        var p = itemPrice(PA, { category: sel(card, 'category'), material: sel(card, 'material'), dirt_level: sel(card, 'dirt_level'), service: sel(card, 'service') }) || 0;
+        card.querySelector('[data-subtotal]').textContent = rp(p);
+        total += p;
+      });
+      var ah = afterHours(PA, pf.pickup_time.value);
+      if (ah) total += PA.fee;
+      feeOut.textContent = ah ? 'termasuk biaya luar jam ' + rp(PA.fee) : '';
+      out.textContent = rp(total + Math.round(Number(pf.extra_price.value) || 0));
     }
     pf.addEventListener('input', calcAdmin);
     pf.addEventListener('change', calcAdmin);
+    pf.querySelectorAll('[data-aitem] input[type=checkbox]').forEach(function (cb) {
+      cb.addEventListener('change', function () { cb.closest('[data-aitem]').classList.toggle('done', cb.checked); });
+    });
   }
 })();

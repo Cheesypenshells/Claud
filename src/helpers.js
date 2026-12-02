@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { categories, materials, dirtLevels, services, handovers } = require('./config');
+const { categories, materials, dirtLevels, services, handover } = require('./config');
 
 function esc(v) {
   return String(v ?? '')
@@ -15,22 +15,35 @@ function rupiah(n) {
   return 'Rp' + rupiahFmt.format(n);
 }
 
-// Rincian biaya dari pilihan pesanan. Hasil: { lines: [[label, rupiah]], total }
-function calcPrice(o) {
-  const c = categories[o.category];
+// Rincian biaya SATU sepatu. Hasil: { lines: [[label, rupiah]], total } atau null
+function calcItem(it) {
+  const c = categories[it.category];
   if (!c) return null;
   const lines = [[c.label, c.price]];
   if (c.needsMaterial !== false) {
-    const m = materials[o.material];
+    const m = materials[it.material];
     if (m && m.add) lines.push([`Bahan ${m.label}`, m.add]);
   }
-  const d = dirtLevels[o.dirt_level];
+  const d = dirtLevels[it.dirt_level];
   if (d && d.add) lines.push([`Kotor ${d.label} (${d.title.toLowerCase()})`, d.add]);
-  const s = services[o.service];
+  const s = services[it.service];
   if (s && s.price) lines.push([`${s.label} (${s.daysText})`, s.price]);
-  const h = handovers[o.handover];
-  if (h && h.price) lines.push([h.label, h.price]);
   return { lines, total: lines.reduce((t, l) => t + l[1], 0) };
+}
+
+// Jam 'HH:MM' di luar jam operasional?
+function isAfterHours(time) {
+  const m = /^(\d{2}):(\d{2})/.exec(time || '');
+  if (!m) return false;
+  const mins = Number(m[1]) * 60 + Number(m[2]);
+  return mins < handover.openHour * 60 || mins > handover.closeHour * 60;
+}
+
+// Total pesanan = semua sepatu + biaya luar jam (sekali)
+function calcOrder(pickupAt, items) {
+  const per = items.map((it) => calcItem(it)?.total || 0);
+  const fee = isAfterHours((pickupAt || '').slice(11)) ? handover.afterHoursFee : 0;
+  return { per, fee, total: per.reduce((a, b) => a + b, 0) + fee };
 }
 
 // Total akhir = harga hitungan + penyesuaian dari admin (boleh minus untuk diskon)
@@ -48,7 +61,9 @@ function priceTable() {
     materials: pick(materials, 'add'),
     dirt: pick(dirtLevels, 'add'),
     services: pick(services, 'price'),
-    handovers: pick(handovers, 'price'),
+    open: handover.openHour,
+    close: handover.closeHour,
+    fee: handover.afterHoursFee,
   };
 }
 
@@ -87,11 +102,36 @@ function fmtDateTime(sqliteUtc) {
   return dateTimeFmt.format(new Date(sqliteUtc.replace(' ', 'T') + 'Z'));
 }
 
-// Tanggal hari ini (WIB) + n hari, format YYYY-MM-DD
-function addDaysWIB(n) {
-  const now = new Date(Date.now() + 7 * 3600 * 1000);
-  now.setUTCDate(now.getUTCDate() + n);
-  return now.toISOString().slice(0, 10);
+// Waktu sekarang di WIB: { date: 'YYYY-MM-DD', time: 'HH:MM', stamp: 'YYYY-MM-DD HH:MM' }
+function nowWIB() {
+  const iso = new Date(Date.now() + 7 * 3600 * 1000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16), stamp: `${iso.slice(0, 10)} ${iso.slice(11, 16)}` };
 }
 
-module.exports = { esc, rupiah, calcPrice, finalTotal, priceTable, waNumber, waLink, orderCode, fmtDate, fmtDateTime, addDaysWIB };
+// Tanggal 'YYYY-MM-DD' + n hari
+function addDays(date, n) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function addDaysWIB(n) {
+  return addDays(nowWIB().date, n);
+}
+
+// Selisih hari dari hari ini (WIB): -1 = kemarin, 0 = hari ini, 1 = besok
+function daysFromToday(date) {
+  if (!date) return null;
+  return Math.round((Date.parse(date.slice(0, 10) + 'T00:00:00Z') - Date.parse(nowWIB().date + 'T00:00:00Z')) / 86400000);
+}
+
+const shortDateFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+function fmtShortDate(date) {
+  if (!date) return '';
+  return shortDateFmt.format(new Date(date.slice(0, 10) + 'T00:00:00Z'));
+}
+function fmtPickup(stamp) {
+  if (!stamp) return '-';
+  return `${fmtDate(stamp.slice(0, 10))}, pukul ${stamp.slice(11, 16).replace(':', '.')}`;
+}
+
+module.exports = { esc, rupiah, calcItem, calcOrder, isAfterHours, finalTotal, priceTable, waNumber, waLink, orderCode, fmtDate, fmtDateTime, fmtShortDate, fmtPickup, nowWIB, addDays, addDaysWIB, daysFromToday };

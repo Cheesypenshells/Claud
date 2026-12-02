@@ -255,3 +255,95 @@ body.admin h1 { font-size: 24px; }
   .dirt { flex-direction: row; }
   .dirt img { width: 120px; aspect-ratio: 4 / 3; }
 }
+
+/* ---------- Banyak sepatu per pesanan ---------- */
+.step-label { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; margin: 22px 4px 0; }
+.item h3 { font-size: 15px; color: var(--ink); margin: 18px 0 8px; }
+.item h3:first-of-type { margin-top: 4px; }
+.item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.item-head h2 { margin: 0; }
+.item-remove { border: 0; background: #fff0ef; color: var(--danger); font: inherit; font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.item-sub { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--blue-softer); display: flex; justify-content: space-between; font-size: 15px; }
+.item-sub b { color: var(--blue-dark); }
+.btn.ghost { background: #fff; color: var(--blue-dark); border: 2px dashed #9fcdef; box-shadow: none; margin: 4px 0 14px; }
+.btn.ghost:hover { background: var(--blue-softer); }
+.opts.two { grid-template-columns: 1fr 1fr; }
+.opts.two .opt { flex-wrap: wrap; padding: 12px; gap: 8px; }
+.opts.two .opt-ico { width: 36px; height: 36px; font-size: 18px; }
+.opts.two .opt-price { width: 100%; text-align: left; }
+.grid2.tight { margin-top: 12px; }
+.grid2.tight .field { margin-top: 0; }
+.field select { appearance: auto; }
+.note.small { font-size: 14px; color: #7a5a00; background: #fff8e1; }
+.bill li small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+
+/* Status pesanan customer */
+.ilist { display: grid; gap: 10px; margin: 8px 0; }
+.irow { display: flex; gap: 12px; align-items: center; }
+.irow img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
+.ok-text { color: #145c32; font-weight: 700; }
+.warn-text { color: #b45309; font-weight: 700; }
+
+/* ---------- Admin ---------- */
+.anav { display: flex; gap: 8px; max-width: 900px; margin: 0 auto; padding: 0 16px 6px; }
+.anav a { flex: 1; text-align: center; padding: 10px; border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none; font-weight: 700; box-shadow: var(--shadow); }
+.anav a.on { background: var(--blue); color: #fff; }
+body.admin h1 small { display: block; font-size: 14px; font-weight: 600; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.tile { background: #fff; border-radius: 16px; padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.tile b { font-size: 28px; line-height: 1.1; color: var(--blue-dark); }
+.tile span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.tile.danger { background: #fff0ef; }
+.tile.danger b { color: var(--danger); }
+
+.reminders ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.reminders li { padding: 10px 12px; border-radius: 12px; background: #fff8e1; font-size: 15px; }
+.reminders.calm p { margin: 0; }
+
+.tscroll { overflow-x: auto; margin: 0 -6px; }
+table.sched { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.sched th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 6px; border-bottom: 2px solid var(--line); }
+table.sched td { padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.sched td small { color: var(--muted); }
+table.sched a { color: var(--ink); }
+table.sched tr.row-late td { background: #fff5f4; }
+table.sched tr.row-today td { background: #fffaeb; }
+td.actions { text-align: right; white-space: nowrap; }
+.qitem { display: flex; gap: 10px; align-items: flex-start; }
+.qitem img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; flex: none; }
+.tag-day { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--blue-soft); color: var(--blue-dark); }
+.tag-day.late { background: #fdecea; color: var(--danger); }
+.tag-day.today { background: #fff3cd; color: #7a5a00; }
+.tag-day.soon { background: #ece6ff; color: #5a3aa8; }
+form.inline { display: inline; }
+.mini { display: inline-block; margin: 2px 0 2px 6px; padding: 8px 12px; border-radius: 10px; border: 0; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none; background: var(--blue-soft); color: var(--blue-dark); }
+.mini.primary { background: var(--blue); color: #fff; }
+.mini.wa { background: #e2f6ea; color: #145c32; }
+.empty { margin: 4px 0; }
+
+.aitem.done { opacity: .75; }
+.aitem.done h2::after { content: " ✓ selesai"; color: var(--wa); font-size: 14px; }
+.check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 700; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--wa); }
+
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  /* Tabel jadi kartu di HP */
+  .tscroll { overflow: visible; margin: 0; }
+  table.sched thead { display: none; }
+  table.sched, table.sched tbody, table.sched tr, table.sched td { display: block; width: 100%; }
+  table.sched tr { border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; margin-bottom: 10px; background: #fff; }
+  table.sched tr.row-late { border-color: #f3b5b0; background: #fff5f4; }
+  table.sched tr.row-today { border-color: #f5d98a; background: #fffaeb; }
+  table.sched tr.row-late td, table.sched tr.row-today td { background: none; }
+  table.sched td { border: 0; padding: 6px 0; display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: start; }
+  table.sched td > div { min-width: 0; }
+  table.sched td::before { content: attr(data-label); font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
+  td.actions { text-align: left; white-space: normal; grid-template-columns: 1fr !important; padding-top: 8px; }
+  td.actions::before { display: none; }
+  .mini { margin: 4px 6px 0 0; padding: 10px 14px; }
+}
+@media (max-width: 380px) {
+  .opts.two { grid-template-columns: 1fr; }
+}

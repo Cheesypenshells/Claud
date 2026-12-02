@@ -8,15 +8,27 @@ estimasi selesai ke customer lewat WhatsApp dengan satu tombol.
 ## Halaman
 | Alamat | Untuk | Isi |
 |---|---|---|
-| `/` | Customer | Form pesanan + daftar harga |
-| `/pesanan/<kode>` | Customer | Status pesanan, harga final, estimasi selesai |
-| `/admin` | Anda | Daftar pesanan (filter per status) |
-| `/admin/pesanan/<id>` | Anda | Lihat 3 foto, isi kotoran/kerusakan/harga/status, kirim ke WhatsApp |
+| `/` | Customer | Form pesanan (bisa banyak sepatu sekaligus, maks. 10) + daftar harga |
+| `/pesanan/<kode>` | Customer | Status pesanan, rincian per sepatu, jadwal, estimasi selesai |
+| `/admin` | Admin | **Jadwal**: pengingat, jadwal jemput/terima, antrian cuci (tenggat terdekat dulu), siap diambil |
+| `/admin/pesanan` | Admin | Semua pesanan (filter per status) |
+| `/admin/pesanan/<id>` | Admin | Detail: foto tiap sepatu, ubah pilihan/harga/jadwal/status, kirim ke WhatsApp |
+
+### Alur kerja admin
+1. Pesanan masuk → muncul di **Jadwal jemput & terima** sesuai tanggal/jam pilihan customer.
+2. Sepatu sudah di tangan → tekan **Sudah diterima**. Tenggat tiap sepatu dihitung otomatis
+   (Reguler +3 hari, Instan +1 hari) dan sepatu masuk **Antrian cuci**.
+3. Antrian cuci diurutkan dari tenggat terdekat (instan didahulukan). Tekan **Selesai** per sepatu.
+4. Semua sepatu di satu pesanan selesai → pesanan pindah ke **Siap diambil**. Tekan **Kabari via WA**,
+   lalu **Sudah diambil** saat diserahkan.
+5. **Pengingat** di atas menandai yang terlambat dan yang harus selesai/dijemput hari ini.
 
 ## Harga (ubah di `src/config.js`)
 Harga langsung dihitung otomatis di form customer:
 
-**Total = jenis cucian + tambahan bahan + tambahan tingkat kotor + tambahan kecepatan + tambahan di luar jam operasional**
+**Per sepatu = jenis cucian + tambahan bahan + tambahan tingkat kotor + tambahan kecepatan**
+
+**Total pesanan = jumlah semua sepatu + Rp25.000 jika jam antar/jemput di luar 09.00–17.00 (sekali per pesanan)**
 
 | Jenis cucian (kotor standar) | Harga |
 |---|---|
@@ -43,13 +55,13 @@ Crocs/Sandal tidak perlu memilih bahan.
 |---|---|
 | Reguler (2–3 hari) | – |
 | Instan (1 hari) | +Rp75.000 |
-| Antar/ambil di luar jam operasional 09.00–17.00 (maks. 10 km) | +Rp25.000 |
+| Jam antar/jemput di luar 09.00–17.00 (jemput maks. 10 km), sekali per pesanan | +Rp25.000 |
 
 Foto contoh tingkat kotor ada di `public/contoh/` (saat ini masih ilustrasi). Ganti dengan foto asli,
 lalu sesuaikan `image` di `dirtLevels` pada `src/config.js`.
 
-Admin bisa mengubah pilihan jika kondisi sepatu berbeda dari foto, dan mengisi penyesuaian harga
-(minus untuk diskon). Estimasi selesai terisi otomatis saat status diubah ke "Sedang dikerjakan".
+Admin bisa mengubah pilihan tiap sepatu jika kondisinya berbeda dari foto, dan mengisi penyesuaian harga
+(minus untuk diskon).
 
 ## Menjalankan
 Butuh Node.js 22.13 atau lebih baru.

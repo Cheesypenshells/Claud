@@ -5,8 +5,8 @@ const express = require('express');
 const multer = require('multer');
 
 const db = require('./src/db');
-const { categories, materials, dirtLevels, services, handovers, damageLevels, statuses } = require('./src/config');
-const { orderCode, addDaysWIB, calcPrice } = require('./src/helpers');
+const { categories, materials, dirtLevels, services, handover, damageLevels, statuses } = require('./src/config');
+const { orderCode, addDays, nowWIB, calcItem, calcOrder } = require('./src/helpers');
 const views = require('./src/views');
 
 const PORT = process.env.PORT || 3000;
@@ -18,24 +18,21 @@ fs.mkdirSync(uploadDir, { recursive: true });
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.urlencoded({ extended: false, limit: '50kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 
 // ---------- Upload foto ----------
+const MAX_ITEMS = 10;
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif' };
 const upload = multer({
   storage: multer.diskStorage({
     destination: uploadDir,
     filename: (req, file, cb) => cb(null, crypto.randomUUID() + (EXT[file.mimetype] || '.jpg')),
   }),
-  limits: { fileSize: 15 * 1024 * 1024, files: 3, fields: 10 },
-  fileFilter: (req, file, cb) => cb(null, Boolean(EXT[file.mimetype])),
+  limits: { fileSize: 15 * 1024 * 1024, files: MAX_ITEMS * 3, fields: MAX_ITEMS * 8 + 20 },
+  fileFilter: (req, file, cb) => cb(null, Boolean(EXT[file.mimetype]) && /^photo_(top|left|right)_\d{1,3}$/.test(file.fieldname)),
 });
-const photoFields = upload.fields([
-  { name: 'photo_top', maxCount: 1 },
-  { name: 'photo_left', maxCount: 1 },
-  { name: 'photo_right', maxCount: 1 },
-]);
+const photoUpload = upload.any();
 
 // Batas sederhana anti-spam: maks 10 pesanan per IP per jam
 const hits = new Map();
@@ -49,6 +46,8 @@ function rateLimit(req, res, next) {
 }
 
 const publicUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
 
 // ---------- Halaman customer ----------
 app.get('/', (req, res) => {
@@ -56,53 +55,69 @@ app.get('/', (req, res) => {
 });
 
 app.post('/pesan', rateLimit, (req, res) => {
-  photoFields(req, res, (err) => {
-    const files = req.files || {};
-    const cleanup = () => Object.values(files).flat().forEach((f) => fs.unlink(f.path, () => {}));
+  photoUpload(req, res, (err) => {
+    const files = req.files || [];
+    const cleanup = () => files.forEach((f) => fs.unlink(f.path, () => {}));
     const body = req.body || {};
     const errors = [];
 
-    if (err) errors.push(err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran foto maksimal 15 MB per foto.' : 'Gagal mengunggah foto, coba lagi.');
+    if (err) errors.push(err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran foto maksimal 15 MB per foto.' : `Gagal mengunggah foto (maks. ${MAX_ITEMS} sepatu per pesanan), coba lagi.`);
     const name = String(body.name || '').trim().slice(0, 80);
     const phone = String(body.phone || '').trim().slice(0, 20);
-    const notes = String(body.notes || '').trim().slice(0, 500);
     if (!name) errors.push('Nama wajib diisi.');
-    if (String(phone).replace(/\D/g, '').length < 9) errors.push('Nomor WhatsApp tidak valid.');
-    const cat = categories[body.category];
-    const needsMaterial = cat && cat.needsMaterial !== false;
-    const handover = handovers[body.handover] ? body.handover : 'jam';
-    const address = String(body.address || '').trim().slice(0, 300);
-    if (!cat) errors.push('Pilih jenis cucian.');
-    if (needsMaterial && !materials[body.material]) errors.push('Pilih bahan sepatu.');
-    if (!dirtLevels[body.dirt_level]) errors.push('Pilih tingkat kotor sepatu.');
-    if (!services[body.service]) errors.push('Pilih waktu pengerjaan.');
-    if (handovers[handover].needsAddress && !address) errors.push('Isi alamat untuk antar/ambil di luar jam operasional.');
-    for (const [f, l] of [['photo_top', 'atas'], ['photo_left', 'kiri'], ['photo_right', 'kanan']]) {
-      if (!files[f]?.[0]) errors.push(`Foto ${l} wajib diunggah (format JPG/PNG/WEBP/HEIC).`);
+    if (phone.replace(/\D/g, '').length < 9) errors.push('Nomor WhatsApp tidak valid.');
+
+    // Kumpulkan sepatu: items[i][...] + foto photo_top_i dst.
+    const photoOf = (field, i) => files.find((f) => f.fieldname === `${field}_${i}`)?.filename;
+    const rawItems = body.items && typeof body.items === 'object' ? Object.entries(body.items) : [];
+    const items = [];
+    for (const [i, it] of rawItems.slice(0, MAX_ITEMS)) {
+      if (!it || typeof it !== 'object') continue;
+      const n = items.length + 1;
+      const cat = categories[it.category];
+      const needsMaterial = cat && cat.needsMaterial !== false;
+      if (!cat) errors.push(`Sepatu ${n}: pilih jenis cucian.`);
+      if (needsMaterial && !materials[it.material]) errors.push(`Sepatu ${n}: pilih bahan sepatu.`);
+      if (!dirtLevels[it.dirt_level]) errors.push(`Sepatu ${n}: pilih tingkat kotor.`);
+      const photos = { photo_top: photoOf('photo_top', i), photo_left: photoOf('photo_left', i), photo_right: photoOf('photo_right', i) };
+      if (!photos.photo_top || !photos.photo_left || !photos.photo_right) errors.push(`Sepatu ${n}: lengkapi 3 foto (atas, kiri, kanan), format JPG/PNG/WEBP/HEIC.`);
+      const item = {
+        category: it.category,
+        material: needsMaterial ? it.material : null,
+        dirt_level: String(it.dirt_level || ''),
+        service: services[it.service] ? it.service : 'reguler',
+        notes: String(it.notes || '').trim().slice(0, 300) || null,
+        ...photos,
+      };
+      item.price = calcItem(item)?.total ?? null;
+      items.push(item);
     }
+    if (!items.length) errors.push('Tambahkan minimal 1 sepatu.');
+
+    const method = handover.methods[body.method] ? body.method : 'antar';
+    const date = DATE_RE.test(body.pickup_date || '') ? body.pickup_date : null;
+    const time = handover.slots.includes(body.pickup_time) ? body.pickup_time : null;
+    const address = String(body.address || '').trim().slice(0, 300);
+    if (!date || date < nowWIB().date) errors.push('Pilih tanggal antar/jemput (hari ini atau setelahnya).');
+    if (!time) errors.push('Pilih jam antar/jemput.');
+    if (handover.methods[method].needsAddress && !address) errors.push('Isi alamat penjemputan.');
 
     if (errors.length) {
       cleanup();
       return res.status(400).send(views.layout('Pesan cuci sepatu', views.orderForm({ values: body, errors })));
     }
 
-    const choice = {
-      category: body.category,
-      material: needsMaterial ? body.material : '',
-      dirt_level: String(body.dirt_level),
-      service: body.service,
-      handover,
-    };
+    const pickupAt = `${date} ${time}`;
+    const calc = calcOrder(pickupAt, items);
     const order = db.createOrder({
       code: orderCode(),
-      name, phone, notes,
-      ...choice,
-      address: handovers[handover].needsAddress ? address : address || null,
-      base_price: calcPrice(choice).total,
-      photo_top: files.photo_top[0].filename,
-      photo_left: files.photo_left[0].filename,
-      photo_right: files.photo_right[0].filename,
-    });
+      name, phone,
+      method,
+      pickup_at: pickupAt,
+      address: address || null,
+      fee: calc.fee,
+      base_price: calc.total,
+    }, items);
     res.redirect(303, `/pesanan/${order.code}?baru=1`);
   });
 });
@@ -110,7 +125,7 @@ app.post('/pesan', rateLimit, (req, res) => {
 app.get('/pesanan/:code', (req, res) => {
   const o = db.getByCode(req.params.code.toUpperCase());
   if (!o) return res.status(404).send(views.simplePage('Pesanan tidak ditemukan', 'Periksa kembali kode pesanan kamu.'));
-  res.send(views.layout(`Pesanan ${o.code}`, views.orderStatusPage(o, { justCreated: req.query.baru === '1', baseUrl: publicUrl(req) })));
+  res.send(views.layout(`Pesanan ${o.code}`, views.orderStatusPage(o, db.items(o.id), { justCreated: req.query.baru === '1', baseUrl: publicUrl(req) })));
 });
 
 // Foto disimpan dengan nama acak (UUID) sehingga tidak bisa ditebak
@@ -151,46 +166,122 @@ function sameOrigin(req, res, next) {
 }
 
 app.use('/admin', requireAdmin);
+app.post('/admin/*', sameOrigin);
 
+// Hitung ulang total pesanan dari isi sepatunya
+function recalc(orderId) {
+  const o = db.getById(orderId);
+  const items = db.items(orderId);
+  const c = calcOrder(o.pickup_at, items);
+  const due = items.map((i) => i.due_date).filter(Boolean).sort().pop() || null;
+  db.updateOrder(orderId, { fee: c.fee, base_price: c.total, due_date: due });
+}
+
+// Sepatu diterima: mulai dikerjakan, tenggat = hari diterima + lama layanan
+function receive(o) {
+  const now = nowWIB();
+  for (const it of db.items(o.id)) {
+    if (!it.due_date) db.updateItem(it.id, { due_date: addDays(now.date, services[it.service]?.days ?? 3) });
+  }
+  db.updateOrder(o.id, { status: 'dikerjakan', received_at: o.received_at || now.stamp });
+  recalc(o.id);
+}
+
+// Jika semua sepatu sudah selesai → pesanan selesai
+function checkAllDone(orderId) {
+  const o = db.getById(orderId);
+  const items = db.items(orderId);
+  if (o.status === 'dikerjakan' && items.length && items.every((i) => i.done_at)) db.updateOrder(orderId, { status: 'selesai' });
+}
+
+// Halaman utama admin: jadwal & antrian
 app.get('/admin', (req, res) => {
+  const pickups = db.byStatuses(['baru', 'dikonfirmasi']).sort((a, b) => (a.pickup_at || '9').localeCompare(b.pickup_at || '9'));
+  const ready = db.byStatuses(['selesai']).sort((a, b) => a.id - b.id);
+  const queue = db.queue();
+  const itemsByOrder = db.itemsFor([...pickups, ...ready].map((o) => o.id));
+  res.send(views.layout('Jadwal', views.schedulePage({ pickups, queue, ready, itemsByOrder, baseUrl: publicUrl(req) }), { admin: true, nav: 'jadwal' }));
+});
+
+app.get('/admin/pesanan', (req, res) => {
   const status = statuses[req.query.status] ? req.query.status : '';
-  res.send(views.layout('Admin', views.adminList(db.list(status), db.countByStatus(), status), { admin: true }));
+  const orders = db.list(status);
+  res.send(views.layout('Semua pesanan', views.adminList(orders, db.itemsFor(orders.map((o) => o.id)), db.countByStatus(), status), { admin: true, nav: 'pesanan' }));
 });
 
 app.get('/admin/pesanan/:id', (req, res) => {
   const o = db.getById(Number(req.params.id));
   if (!o) return res.sendStatus(404);
-  res.send(views.layout(`Admin · ${o.code}`, views.adminDetail(o, { saved: req.query.ok === '1', baseUrl: publicUrl(req) }), { admin: true }));
+  res.send(views.layout(`Admin · ${o.code}`, views.adminDetail(o, db.items(o.id), { saved: req.query.ok === '1', baseUrl: publicUrl(req) }), { admin: true, nav: 'pesanan' }));
 });
 
-app.post('/admin/pesanan/:id', sameOrigin, (req, res) => {
+const back = (req, fallback) => {
+  const ref = req.get('referer');
+  try { if (ref && new URL(ref).host === req.get('host')) return new URL(ref).pathname + new URL(ref).search; } catch {}
+  return fallback;
+};
+
+app.post('/admin/pesanan/:id/terima', (req, res) => {
+  const o = db.getById(Number(req.params.id));
+  if (!o) return res.sendStatus(404);
+  receive(o);
+  res.redirect(303, back(req, '/admin'));
+});
+
+app.post('/admin/pesanan/:id/diambil', (req, res) => {
+  const o = db.getById(Number(req.params.id));
+  if (!o) return res.sendStatus(404);
+  db.updateOrder(o.id, { status: 'diambil' });
+  res.redirect(303, back(req, '/admin'));
+});
+
+app.post('/admin/sepatu/:id/selesai', (req, res) => {
+  const it = db.getItem(Number(req.params.id));
+  if (!it) return res.sendStatus(404);
+  db.updateItem(it.id, { done_at: nowWIB().stamp });
+  checkAllDone(it.order_id);
+  res.redirect(303, back(req, '/admin'));
+});
+
+app.post('/admin/pesanan/:id', (req, res) => {
   const o = db.getById(Number(req.params.id));
   if (!o) return res.sendStatus(404);
   const b = req.body;
   const pick = (v, list) => (list.includes(v) ? v : null);
+  const itemsIn = b.items && typeof b.items === 'object' ? b.items : {};
 
-  const choice = {
-    category: categories[b.category] ? b.category : o.category,
-    material: materials[b.material] ? b.material : '',
-    dirt_level: dirtLevels[b.dirt_level] ? String(b.dirt_level) : o.dirt_level,
-    service: services[b.service] ? b.service : o.service,
-    handover: handovers[b.handover] ? b.handover : o.handover || 'jam',
-  };
-  const status = statuses[b.status] ? b.status : o.status;
-  let due = /^\d{4}-\d{2}-\d{2}$/.test(b.due_date || '') ? b.due_date : null;
-  if (!due && status === 'dikerjakan') due = addDaysWIB(services[choice.service].days);
-  const extra = Number(b.extra_price);
-
-  db.update(o.id, {
-    ...choice,
-    status,
-    damage_level: pick(b.damage_level, damageLevels),
-    address: String(b.address || '').trim().slice(0, 300) || null,
-    base_price: calcPrice(choice)?.total ?? o.base_price,
-    extra_price: b.extra_price === '' || Number.isNaN(extra) ? null : Math.round(extra),
-    admin_note: String(b.admin_note || '').trim().slice(0, 500) || null,
-    due_date: due,
+  db.tx(() => {
+    for (const it of db.items(o.id)) {
+      const f = itemsIn[`s${it.id}`];
+      if (!f) continue;
+      const next = {
+        category: categories[f.category] ? f.category : it.category,
+        material: materials[f.material] ? f.material : null,
+        dirt_level: dirtLevels[f.dirt_level] ? String(f.dirt_level) : it.dirt_level,
+        service: services[f.service] ? f.service : it.service,
+        damage_level: pick(f.damage_level, damageLevels),
+        due_date: DATE_RE.test(f.due_date || '') ? f.due_date : null,
+        done_at: f.done ? it.done_at || nowWIB().stamp : null,
+      };
+      next.price = calcItem(next)?.total ?? it.price;
+      db.updateItem(it.id, next);
+    }
+    const date = DATE_RE.test(b.pickup_date || '') ? b.pickup_date : null;
+    const time = TIME_RE.test(b.pickup_time || '') ? b.pickup_time : null;
+    const extra = Number(b.extra_price);
+    db.updateOrder(o.id, {
+      method: handover.methods[b.method] ? b.method : o.method,
+      address: String(b.address || '').trim().slice(0, 300) || null,
+      pickup_at: date && time ? `${date} ${time}` : o.pickup_at,
+      extra_price: b.extra_price === '' || b.extra_price == null || Number.isNaN(extra) ? null : Math.round(extra),
+      admin_note: String(b.admin_note || '').trim().slice(0, 500) || null,
+      status: statuses[b.status] ? b.status : o.status,
+    });
   });
+  const after = db.getById(o.id);
+  if (after.status === 'dikerjakan') receive(after);
+  else recalc(o.id);
+  checkAllDone(o.id);
   res.redirect(303, `/admin/pesanan/${o.id}?ok=1`);
 });
 
