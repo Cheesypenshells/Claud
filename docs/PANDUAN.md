@@ -743,3 +743,6 @@ Di spreadsheet PEMBUKUAN: penjualan **semua event dan lokasi**, dikelompokkan pe
 - **Perlindungan tebak PIN:** 8 PIN salah dalam 10 menit mengunci **PIN owner 15 menit** (PIN kasir tetap jalan supaya jualan tidak terganggu).
 - **Akses selayaknya owner (riwayat, ubah data, batalkan struk) hanya untuk PIN owner dan PIN PIC.** Kasir/staf yang ditunjuk hanya punya PIN kasir (tanpa akses owner). PIN owner dari Pengaturan `pin_owner`, PIN PIC dari `pin_pic`, PIN kasir dari `pin_kasir`; perubahan riwayat tercatat dengan keterangan **Diubah Oleh: Owner / PIC**. Ubah transaksi hanya di mode owner. Keluar: **🚪 Keluar (kunci lagi)**.
 - **Riwayat tidak bisa diubah staf:** transaksi yang sudah selesai (diambil) atau dibatalkan hanya bisa diubah dengan **PIN owner**; PIN kasir ditolak oleh server (bukan sekadar tombol yang disembunyikan). Setiap perubahan oleh owner tercatat di tab **Log Ubah Transaksi** (waktu, event, nomor antrian, yang diubah, sebelum, sesudah).
+
+## Menjalankan perintah owner dari Termux (tanpa mengetik di WhatsApp)
+Di folder bot: `node scripts/atur-event.mjs PLM26-12 "#tambah Tetap Adit, Veri, Bima" "#kasirnya Alam" "#pemanggang Imam" "#tugas"`. Perintah diproses handler yang sama dengan WhatsApp, atas nama owner, di grup pengeluaran event itu; balasannya dicetak di layar. Urutan penting: tim dulu, lalu `#kasirnya`, baru `#pemanggang`.
