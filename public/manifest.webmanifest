@@ -1,0 +1,13 @@
+{
+  "name": "Cipatu – Pesan Cuci Sepatu",
+  "short_name": "Cipatu",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eef7fd",
+  "theme_color": "#2b8fd6",
+  "icons": [
+    { "src": "/static/icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icons/app-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

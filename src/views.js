@@ -45,6 +45,9 @@ function layout(title, body, { admin = false, nav = '' } = {}) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/${admin ? 'admin' : 'app'}-192.png">
+<link rel="manifest" href="/static/${admin ? 'manifest-admin' : 'manifest'}.webmanifest">
 </head>
 <body${admin ? ' class="admin"' : ''}>
 <header class="top">
