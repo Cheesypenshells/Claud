@@ -1,5 +1,5 @@
-const { business, materials, services, damageLevels, dirtLevels, statuses } = require('./config');
-const { esc, rupiah, priceRange, estimate, finalTotal, waLink, fmtDate, fmtDateTime } = require('./helpers');
+const { business, categories, materials, dirtLevels, services, handovers, damageLevels, statuses } = require('./config');
+const { esc, rupiah, calcPrice, finalTotal, priceTable, waLink, fmtDate, fmtDateTime } = require('./helpers');
 
 const LOGO = `<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#2b8fd6"/><path d="M8 25c0-3 2-5 5-6l5-5c1-1 3-1 3.5.5l1 3c4 1 8 2 10 4 1.5 1 1.5 3.5 0 3.5H9c-.6 0-1-.4-1-1z" fill="#fff"/><circle cx="29" cy="11" r="3" fill="#bfe4ff"/><circle cx="33.5" cy="16" r="1.8" fill="#bfe4ff"/></svg>`;
 
@@ -33,52 +33,102 @@ function statusBadge(s) {
   return `<span class="badge st-${esc(s)}">${esc(statuses[s] || s)}</span>`;
 }
 
-// ---------- Halaman customer ----------
-
-function priceList() {
-  const mRows = Object.values(materials)
-    .map((m) => `<li><span>${m.icon || ''} ${esc(m.label)}</span><b>${esc(priceRange(m.min, m.max))}</b></li>`)
-    .join('');
-  const sRows = Object.values(services)
-    .map((s) => `<li><span>${s.icon || ''} ${esc(s.label)} <small>· ${esc(s.desc || `maks. ${s.days} hari`)}</small></span><b>+${rupiah(s.price)}</b></li>`)
-    .join('');
-  return `
-  <section class="card prices" id="harga">
-    <h2 class="sec">Daftar harga</h2>
-    <h3>Cuci per pasang, sesuai bahan</h3>
-    <ul class="plist">${mRows}</ul>
-    <h3>Biaya waktu pengerjaan</h3>
-    <ul class="plist">${sRows}</ul>
-    <p class="note">💡 Harga final kami kirim lewat WhatsApp setelah cek foto (bahan, tingkat kotoran, dan kerusakan). Kamu bisa setuju dulu sebelum sepatu dikerjakan.</p>
-  </section>`;
-}
-
 const SHOE_SIDE = `<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M5 29c0-5 3-9 9-11l9-8c2-2 5-1.5 6 1l2 5c7 1.5 15 3.5 21 7 4 2 4 7 0 7H7c-1 0-2-.5-2-1z" fill="currentColor" opacity=".9"/><path d="M5 33h52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
 const SHOE_TOP = `<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M20 4c9 0 13 9 12 20-.5 6-2 9-2 14 0 9 1 15-10 22C9 53 10 47 10 38c0-5-1.5-8-2-14C7 13 11 4 20 4z" fill="currentColor" opacity=".9"/><path d="M15 22h10M15 27h10M15 32h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
 
+// ---------- Bagian bersama ----------
+
+const plus = (n) => (n ? `+${rupiah(n)}` : 'Harga normal');
+
+function breakdown(o, { totalLabel = 'Total' } = {}) {
+  const p = calcPrice(o);
+  if (!p) return '';
+  const extra = o.extra_price || 0;
+  const total = (o.base_price ?? p.total) + extra;
+  const lines = [...p.lines];
+  if (extra) lines.push([extra > 0 ? 'Penyesuaian dari admin' : 'Potongan dari admin', extra]);
+  return `
+    <ul class="bill">
+      ${lines.map(([l, v]) => `<li><span>${esc(l)}</span><span>${v < 0 ? '−' + rupiah(-v) : rupiah(v)}</span></li>`).join('')}
+      <li class="bill-total"><span>${esc(totalLabel)}</span><span>${rupiah(total)}</span></li>
+    </ul>`;
+}
+
+function describe(o) {
+  const c = categories[o.category];
+  const m = materials[o.material];
+  const d = dirtLevels[o.dirt_level];
+  const s = services[o.service];
+  const h = handovers[o.handover];
+  return {
+    category: c ? c.label : o.category || '-',
+    material: c && c.needsMaterial === false ? '-' : m ? m.label : o.material || '-',
+    dirt: d ? `${d.label} – ${d.title}` : o.dirt_level || '-',
+    service: s ? `${s.label} (${s.daysText})` : o.service || '-',
+    handover: h ? `${h.label}${h.price ? '' : ` (${business.hours})`}` : '-',
+  };
+}
+
+// ---------- Halaman customer ----------
+
+function priceList() {
+  const row = (l, v, small = '') => `<li><span>${l}${small ? ` <small>· ${esc(small)}</small>` : ''}</span><b>${v}</b></li>`;
+  return `
+  <section class="card prices" id="harga">
+    <h2 class="sec">Daftar harga</h2>
+    <h3>Jenis cucian (kotor standar)</h3>
+    <ul class="plist">${Object.values(categories).map((c) => row(`${c.icon} ${esc(c.label)}`, rupiah(c.price))).join('')}</ul>
+    <h3>Tambahan bahan</h3>
+    <ul class="plist">${Object.values(materials).map((m) => row(esc(m.label), plus(m.add).replace('Gratis', 'Harga normal'))).join('')}</ul>
+    <h3>Tambahan tingkat kotor</h3>
+    <ul class="plist">${Object.values(dirtLevels).map((d) => row(`${esc(d.label)} – ${esc(d.title)}`, plus(d.add).replace('Gratis', 'Harga normal'))).join('')}</ul>
+    <h3>Kecepatan & pengambilan</h3>
+    <ul class="plist">
+      ${Object.values(services).map((s) => row(`${s.icon} ${esc(s.label)}`, plus(s.price), s.daysText)).join('')}
+      ${Object.values(handovers).filter((h) => h.price).map((h) => row(`${h.icon} ${esc(h.label)}`, plus(h.price), `maks. ${business.maxDistanceKm} km`)).join('')}
+    </ul>
+    <p class="note">🧴 Kami membersihkan dengan ${esc(business.cleaners)}, jadi hanya menerima bahan ${esc(Object.values(materials).map((m) => m.label.replace(/ \(.*\)/, '')).join(', '))}. Jam operasional ${esc(business.hours)}.</p>
+  </section>`;
+}
+
+function opt(name, value, checked, icon, title, desc, price) {
+  return `
+      <label class="opt">
+        <input type="radio" name="${name}" value="${esc(value)}" ${checked ? 'checked' : ''}>
+        ${icon ? `<span class="opt-ico" aria-hidden="true">${icon}</span>` : ''}
+        <span class="opt-txt"><b>${esc(title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>
+        <span class="opt-price">${price}</span>
+      </label>`;
+}
+
 function orderForm({ values = {}, errors = [] } = {}) {
   const v = (k) => esc(values[k]);
-  const mOpts = Object.entries(materials)
+  const svc = values.service || 'reguler';
+  const hov = values.handover || 'jam';
+
+  const catOpts = Object.entries(categories)
+    .map(([k, c]) => opt('category', k, values.category === k, c.icon, c.label, c.desc, rupiah(c.price))).join('');
+  const matOpts = Object.entries(materials)
     .map(([k, m]) => `
-      <label class="opt">
-        <input type="radio" name="material" value="${k}" ${values.material === k ? 'checked' : ''} required>
-        <span class="opt-ico" aria-hidden="true">${m.icon || ''}</span>
-        <span class="opt-txt"><b>${esc(m.label)}</b><small>${esc(m.desc || '')}</small></span>
-        <span class="opt-price">${m.min == null ? 'Dicek<br>dulu' : esc(priceRange(m.min, m.max)).replace(' – ', ' –<br>')}</span>
-      </label>`)
-    .join('');
-  const sOpts = Object.entries(services)
-    .map(([k, s]) => `
-      <label class="opt">
-        <input type="radio" name="service" value="${k}" ${(values.service || 'reguler') === k ? 'checked' : ''} required>
-        <span class="opt-ico" aria-hidden="true">${s.icon || ''}</span>
-        <span class="opt-txt"><b>${esc(s.label)}</b><small>${esc(s.desc || `maks. ${s.days} hari`)}</small></span>
-        <span class="opt-price">+${rupiah(s.price)}</span>
-      </label>`)
-    .join('');
+      <label class="chip">
+        <input type="radio" name="material" value="${k}" ${values.material === k ? 'checked' : ''}>
+        <span><b>${esc(m.label)}</b><small>${m.add ? `+${rupiah(m.add)}` : 'Harga normal'}</small></span>
+      </label>`).join('');
+  const dirtOpts = Object.entries(dirtLevels)
+    .map(([k, d]) => `
+      <label class="dirt">
+        <input type="radio" name="dirt_level" value="${k}" ${String(values.dirt_level) === k ? 'checked' : ''}>
+        <img src="${esc(d.image)}" alt="Contoh sepatu ${esc(d.title.toLowerCase())}" loading="lazy">
+        <span class="dirt-txt"><b>${esc(d.label)}</b><span>${esc(d.title)}</span><small>${esc(d.desc)}</small><em>${d.add ? `+${rupiah(d.add)}` : 'Harga normal'}</em></span>
+      </label>`).join('');
+  const svcOpts = Object.entries(services)
+    .map(([k, s]) => opt('service', k, svc === k, s.icon, `${s.label} – ${s.daysText}`, s.price ? 'Dikerjakan duluan' : 'Pengerjaan normal', plus(s.price))).join('');
+  const hovOpts = Object.entries(handovers)
+    .map(([k, h]) => opt('handover', k, hov === k, h.icon, h.label, h.desc, plus(h.price))).join('');
+
   const photo = (name, label, icon) => `
       <label class="photo" data-photo>
-        <input type="file" name="${name}" accept="image/*" required>
+        <input type="file" name="${name}" accept="image/*">
         <span class="ph-img" aria-hidden="true"></span>
         <span class="ph-ico">${icon}</span>
         <span class="ph-cam">📷 Ketuk untuk foto</span>
@@ -86,28 +136,23 @@ function orderForm({ values = {}, errors = [] } = {}) {
         <span class="ph-label">${label}</span>
       </label>`;
 
-  const estData = JSON.stringify(
-    Object.fromEntries(
-      Object.keys(materials).flatMap((m) => Object.keys(services).map((s) => [`${m}|${s}`, estimate(m, s).text]))
-    )
-  );
-
   return `
   <section class="hero">
     <div class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <h1>Sepatu kotor?<br>Biar <span>${esc(business.name)}</span> yang bersihkan ✨</h1>
-    <p>Pesan dari HP dalam 2 menit. Cukup kirim foto, kami kabari harganya lewat WhatsApp.</p>
+    <p>Pesan dari HP dalam 2 menit. Harga langsung kelihatan, tanpa tanya-tanya dulu.</p>
     <ol class="how">
       <li><b>1</b><span>Isi data & foto sepatu</span></li>
-      <li><b>2</b><span>Kami kirim harga via WhatsApp</span></li>
-      <li><b>3</b><span>Sepatu bersih, siap dipakai</span></li>
+      <li><b>2</b><span>Pilih layanan, harga langsung muncul</span></li>
+      <li><b>3</b><span>Kirim ke WhatsApp kami</span></li>
     </ol>
     <a class="link-harga" href="#harga">Lihat daftar harga ↓</a>
   </section>
 
   ${errors.length ? `<div class="alert" role="alert"><b>Ada yang perlu dilengkapi:</b>${errors.map((e) => `<p>• ${esc(e)}</p>`).join('')}</div>` : ''}
 
-  <form method="post" action="/pesan" enctype="multipart/form-data" id="orderForm" novalidate>
+  <form method="post" action="/pesan" enctype="multipart/form-data" id="orderForm" novalidate
+        data-prices='${esc(JSON.stringify(priceTable()))}'>
     <section class="card step">
       <h2><b class="num">1</b> Data kamu</h2>
       <label class="field" data-err="Nama belum diisi">Nama
@@ -115,7 +160,7 @@ function orderForm({ values = {}, errors = [] } = {}) {
       </label>
       <label class="field" data-err="Nomor WhatsApp belum benar, contoh: 0812 3456 7890">Nomor WhatsApp
         <input name="phone" type="tel" value="${v('phone')}" required inputmode="tel" placeholder="Contoh: 0812 3456 7890" maxlength="20" autocomplete="tel">
-        <small>Harga & info pesanan akan dikirim ke nomor ini.</small>
+        <small>Info pesanan akan dikirim ke nomor ini.</small>
       </label>
     </section>
 
@@ -130,24 +175,54 @@ function orderForm({ values = {}, errors = [] } = {}) {
       <p class="field-err" id="photoErr" hidden>Lengkapi ketiga foto dulu ya (atas, kiri, kanan).</p>
     </section>
 
-    <section class="card step">
-      <h2><b class="num">3</b> Bahan sepatu</h2>
-      <div class="opts" data-group="material">${mOpts}</div>
+    <section class="card step" id="categoryStep">
+      <h2><b class="num">3</b> Jenis cucian</h2>
+      <div class="opts">${catOpts}</div>
+      <p class="field-err" id="categoryErr" hidden>Pilih jenis cucian dulu ya.</p>
+    </section>
+
+    <section class="card step" id="materialStep">
+      <h2><b class="num">4</b> Bahan sepatu</h2>
+      <p class="hint">Kami pakai ${esc(business.cleaners)}, jadi hanya menerima bahan di bawah ini.</p>
+      <div class="chips">${matOpts}</div>
       <p class="field-err" id="materialErr" hidden>Pilih bahan sepatu dulu ya.</p>
     </section>
 
+    <section class="card step" id="dirtStep">
+      <h2><b class="num">5</b> Seberapa kotor sepatumu?</h2>
+      <p class="hint">Bandingkan dengan foto contoh, pilih yang paling mirip. Semakin kotor, tambah ${rupiah(dirtLevels[2].add - dirtLevels[1].add)} per level.</p>
+      <div class="dirts">${dirtOpts}</div>
+      <p class="field-err" id="dirtErr" hidden>Pilih tingkat kotor dulu ya.</p>
+    </section>
+
     <section class="card step">
-      <h2><b class="num">4</b> Mau selesai kapan?</h2>
-      <div class="opts">${sOpts}</div>
+      <h2><b class="num">6</b> Mau selesai kapan?</h2>
+      <div class="opts">${svcOpts}</div>
+    </section>
+
+    <section class="card step">
+      <h2><b class="num">7</b> Waktu antar / ambil sepatu</h2>
+      <p class="hint">Jam operasional ${esc(business.hours)}.</p>
+      <div class="opts">${hovOpts}</div>
+      <label class="field" id="addressField" data-err="Isi alamat atau lokasi kamu">Alamat / lokasi
+        <textarea name="address" rows="2" maxlength="300" placeholder="Nama jalan, nomor rumah, patokan">${v('address')}</textarea>
+        <small>Maksimal ${business.maxDistanceKm} km dari lokasi ${esc(business.name)}.</small>
+      </label>
       <label class="field notes">Catatan <span class="opt-label">(tidak wajib)</span>
         <textarea name="notes" rows="2" maxlength="500" placeholder="Contoh: ada noda tinta di sisi kanan">${v('notes')}</textarea>
       </label>
     </section>
 
+    <section class="card" id="billCard" hidden>
+      <h2>Rincian biaya</h2>
+      <ul class="bill" id="bill"></ul>
+      <p class="muted small">Jika kondisi sepatu berbeda dari foto, admin akan mengabari sebelum dikerjakan.</p>
+    </section>
+
     <div class="submit-bar">
-      <div class="estimate" id="estimate" data-est='${esc(estData)}'>
-        <small>Perkiraan biaya</small>
-        <b>Pilih bahan dulu</b>
+      <div class="estimate" id="estimate">
+        <small>Total biaya</small>
+        <b>Pilih jenis cucian</b>
       </div>
       <button class="btn" type="submit">Kirim pesanan</button>
     </div>
@@ -158,19 +233,20 @@ function orderForm({ values = {}, errors = [] } = {}) {
 }
 
 function orderStatusPage(o, { justCreated = false, baseUrl = '' } = {}) {
-  const m = materials[o.material];
-  const s = services[o.service];
+  const t = describe(o);
   const total = finalTotal(o);
-  const est = estimate(o.material, o.service);
-  // Pesan lengkap yang dikirim customer ke WhatsApp admin
   const waMsg = [
     `Halo ${business.name}, saya mau order cuci sepatu.`,
     `Kode pesanan: *${o.code}*`,
     `Nama: ${o.name}`,
     `No. WA: ${o.phone}`,
-    `Bahan: ${m ? m.label : o.material}`,
-    `Layanan: ${s ? `${s.label} (maks. ${s.days} hari)` : o.service}`,
-    est ? `Perkiraan biaya: ${est.text}` : null,
+    `Jenis: ${t.category}`,
+    t.material !== '-' ? `Bahan: ${t.material}` : null,
+    `Tingkat kotor: ${t.dirt}`,
+    `Pengerjaan: ${t.service}`,
+    `Antar/ambil: ${t.handover}`,
+    o.address ? `Alamat: ${o.address}` : null,
+    total != null ? `Total: *${rupiah(total)}*` : null,
     o.notes ? `Catatan: ${o.notes}` : null,
     '',
     'Foto sepatu:',
@@ -198,15 +274,16 @@ function orderStatusPage(o, { justCreated = false, baseUrl = '' } = {}) {
     </div>
     <dl class="kv">
       <dt>Nama</dt><dd>${esc(o.name)}</dd>
-      <dt>Bahan</dt><dd>${esc(m ? m.label : o.material)}</dd>
-      <dt>Layanan</dt><dd>${esc(s ? `${s.label} (maks. ${s.days} hari)` : o.service)}</dd>
-      ${total != null
-        ? `<dt>Total biaya</dt><dd><b>${rupiah(total)}</b></dd>`
-        : `<dt>Perkiraan biaya</dt><dd>${esc(est ? est.text : '-')}<br><small class="muted">Menunggu pengecekan</small></dd>`}
+      <dt>Jenis cucian</dt><dd>${esc(t.category)}</dd>
+      ${t.material !== '-' ? `<dt>Bahan</dt><dd>${esc(t.material)}</dd>` : ''}
+      <dt>Tingkat kotor</dt><dd>${esc(t.dirt)}</dd>
+      <dt>Pengerjaan</dt><dd>${esc(t.service)}</dd>
+      <dt>Antar / ambil</dt><dd>${esc(t.handover)}${o.address ? `<br><small class="muted">${esc(o.address)}</small>` : ''}</dd>
       ${o.due_date ? `<dt>Estimasi selesai</dt><dd><b>${esc(fmtDate(o.due_date))}</b></dd>` : ''}
-      ${o.admin_note ? `<dt>Catatan</dt><dd>${esc(o.admin_note)}</dd>` : ''}
+      ${o.admin_note ? `<dt>Catatan admin</dt><dd>${esc(o.admin_note)}</dd>` : ''}
       <dt>Dikirim</dt><dd>${esc(fmtDateTime(o.created_at))} WIB</dd>
     </dl>
+    ${breakdown(o)}
     <div class="thumbs">
       ${['photo_top', 'photo_left', 'photo_right'].map((p) => `<img src="/foto/${esc(o[p])}" alt="" loading="lazy">`).join('')}
     </div>
@@ -226,16 +303,17 @@ function adminList(orders, counts, current) {
 
   const cards = orders.length
     ? orders.map((o) => {
+        const t = describe(o);
         const total = finalTotal(o);
-        const s = services[o.service];
+        const d = dirtLevels[o.dirt_level];
         return `
         <a class="ocard" href="/admin/pesanan/${o.id}">
           <img src="/foto/${esc(o.photo_top)}" alt="" loading="lazy">
           <div class="ocard-body">
             <div class="row-between"><b>${esc(o.name)}</b>${statusBadge(o.status)}</div>
             <div class="small">${esc(o.code)} · ${esc(fmtDateTime(o.created_at))}</div>
-            <div class="small">${esc(materials[o.material]?.label || o.material)} · <span class="svc-${esc(o.service)}">${esc(s ? s.label : o.service)}</span></div>
-            <div class="small">${total != null ? `<b>${rupiah(total)}</b>` : '<i>Belum diberi harga</i>'}${o.due_date ? ` · selesai ${esc(fmtDate(o.due_date))}` : ''}</div>
+            <div class="small">${esc(t.category)}${t.material !== '-' ? ` · ${esc(t.material)}` : ''}${d ? ` · ${esc(d.label)}` : ''}</div>
+            <div class="small"><span class="svc-${esc(o.service)}">${esc(services[o.service]?.label || o.service)}</span>${o.handover === 'luar' ? ' · <span class="svc-instan">Luar jam</span>' : ''} · ${total != null ? `<b>${rupiah(total)}</b>` : '-'}${o.due_date ? ` · selesai ${esc(fmtDate(o.due_date))}` : ''}</div>
           </div>
         </a>`;
       }).join('')
@@ -248,20 +326,22 @@ function adminList(orders, counts, current) {
 }
 
 function adminDetail(o, { saved = false, baseUrl = '' } = {}) {
-  const s = services[o.service];
+  const t = describe(o);
   const total = finalTotal(o);
-  const sel = (name, list, cur, blank = true) =>
+  const sel = (name, list, cur, blank = false) =>
     `<select name="${name}">${blank ? '<option value="">—</option>' : ''}${list
-      .map(([val, label]) => `<option value="${esc(val)}" ${cur === val ? 'selected' : ''}>${esc(label)}</option>`)
+      .map(([val, label]) => `<option value="${esc(val)}" ${String(cur) === String(val) ? 'selected' : ''}>${esc(label)}</option>`)
       .join('')}</select>`;
 
   const msgLines = [
     `Halo ${o.name}, terima kasih sudah order di ${business.name}.`,
     `Pesanan *${o.code}* sudah kami cek:`,
-    `• Bahan: ${materials[o.material]?.label || o.material}`,
-    o.dirt_level ? `• Tingkat kotoran: ${o.dirt_level}` : null,
-    o.damage_level ? `• Kerusakan: ${o.damage_level}` : null,
-    `• Layanan: ${s ? `${s.label} (maks. ${s.days} hari)` : o.service}`,
+    `• Jenis: ${t.category}`,
+    t.material !== '-' ? `• Bahan: ${t.material}` : null,
+    `• Tingkat kotor: ${t.dirt}`,
+    o.damage_level && o.damage_level !== 'Tidak ada' ? `• Kerusakan: ${o.damage_level}` : null,
+    `• Pengerjaan: ${t.service}`,
+    `• Antar/ambil: ${t.handover}`,
     total != null ? `• Total biaya: *${rupiah(total)}*` : null,
     o.due_date ? `• Estimasi selesai: *${fmtDate(o.due_date)}*` : null,
     o.admin_note ? `Catatan: ${o.admin_note}` : null,
@@ -281,7 +361,7 @@ function adminDetail(o, { saved = false, baseUrl = '' } = {}) {
       <dt>Nama</dt><dd>${esc(o.name)}</dd>
       <dt>WhatsApp</dt><dd>${esc(o.phone)}</dd>
       <dt>Masuk</dt><dd>${esc(fmtDateTime(o.created_at))} WIB</dd>
-      <dt>Pilihan customer</dt><dd>${esc(materials[o.material]?.label || o.material)} · ${esc(s ? s.label : o.service)}</dd>
+      ${o.address ? `<dt>Alamat</dt><dd>${esc(o.address)}</dd>` : ''}
       ${o.notes ? `<dt>Catatan customer</dt><dd>${esc(o.notes)}</dd>` : ''}
     </dl>
     <div class="photos-big">
@@ -291,29 +371,31 @@ function adminDetail(o, { saved = false, baseUrl = '' } = {}) {
     </div>
   </section>
 
-  <form class="card" method="post" action="/admin/pesanan/${o.id}" id="priceForm"
-        data-service-prices='${esc(JSON.stringify(Object.fromEntries(Object.entries(services).map(([k, v]) => [k, v.price]))))}'
-        data-service-days='${esc(JSON.stringify(Object.fromEntries(Object.entries(services).map(([k, v]) => [k, v.days]))))}'>
-    <h2>Cek & beri harga</h2>
+  <form class="card" method="post" action="/admin/pesanan/${o.id}" id="priceForm" data-prices='${esc(JSON.stringify(priceTable()))}'>
+    <h2>Cek pesanan</h2>
+    <p class="muted small">Pilihan customer sudah terisi. Ubah jika kondisi asli sepatu berbeda, total ikut berubah.</p>
     <div class="grid2">
-      <label class="field">Bahan ${sel('material', Object.entries(materials).map(([k, m]) => [k, `${m.label} (${priceRange(m.min, m.max)})`]), o.material, false)}</label>
-      <label class="field">Layanan ${sel('service', Object.entries(services).map(([k, v]) => [k, `${v.label} ${v.days} hari (+${rupiah(v.price)})`]), o.service, false)}</label>
-      <label class="field">Tingkat kotoran ${sel('dirt_level', dirtLevels.map((d) => [d, d]), o.dirt_level)}</label>
-      <label class="field">Kerusakan ${sel('damage_level', damageLevels.map((d) => [d, d]), o.damage_level)}</label>
-      <label class="field">Harga pembersihan (bahan)
-        <input name="material_price" type="number" min="0" step="1000" value="${o.material_price ?? ''}" placeholder="mis. 150000">
+      <label class="field">Jenis cucian ${sel('category', Object.entries(categories).map(([k, c]) => [k, `${c.label} (${rupiah(c.price)})`]), o.category)}</label>
+      <label class="field">Bahan ${sel('material', Object.entries(materials).map(([k, m]) => [k, `${m.label} (${plus(m.add).replace('Gratis', 'normal')})`]), o.material, true)}</label>
+      <label class="field">Tingkat kotor ${sel('dirt_level', Object.entries(dirtLevels).map(([k, d]) => [k, `${d.label} – ${d.title} (${plus(d.add).replace('Gratis', 'normal')})`]), o.dirt_level)}</label>
+      <label class="field">Pengerjaan ${sel('service', Object.entries(services).map(([k, s]) => [k, `${s.label} ${s.daysText} (${plus(s.price)})`]), o.service)}</label>
+      <label class="field">Antar / ambil ${sel('handover', Object.entries(handovers).map(([k, h]) => [k, `${h.label} (${plus(h.price)})`]), o.handover || 'jam')}</label>
+      <label class="field">Kerusakan ${sel('damage_level', damageLevels.map((d) => [d, d]), o.damage_level, true)}</label>
+      <label class="field">Penyesuaian harga (Rp)
+        <input name="extra_price" type="number" step="1000" value="${o.extra_price ?? ''}" placeholder="0">
+        <small class="muted">Isi minus untuk diskon, contoh -5000.</small>
       </label>
-      <label class="field">Biaya tambahan (kotoran/kerusakan)
-        <input name="extra_price" type="number" min="0" step="1000" value="${o.extra_price ?? ''}" placeholder="0">
+      <label class="field">Alamat
+        <input name="address" value="${esc(o.address || '')}" maxlength="300">
       </label>
     </div>
-    <div class="estimate">Total: <b id="totalOut">${total != null ? rupiah(total) : '—'}</b> <small>(bahan + tambahan + layanan)</small></div>
+    <div class="estimate">Total: <b id="totalOut">${total != null ? rupiah(total) : '—'}</b></div>
     <div class="grid2">
       <label class="field">Estimasi selesai
         <input name="due_date" type="date" value="${esc(o.due_date || '')}">
         <small class="muted">Kosongkan → otomatis diisi saat status “Sedang dikerjakan”.</small>
       </label>
-      <label class="field">Status ${sel('status', Object.entries(statuses), o.status, false)}</label>
+      <label class="field">Status ${sel('status', Object.entries(statuses), o.status)}</label>
     </div>
     <label class="field">Catatan untuk customer
       <textarea name="admin_note" rows="2" maxlength="500">${esc(o.admin_note || '')}</textarea>
@@ -323,7 +405,7 @@ function adminDetail(o, { saved = false, baseUrl = '' } = {}) {
 
   <section class="card">
     <h2>Kirim ke customer</h2>
-    <p class="muted small">Simpan dulu, lalu tekan tombol ini. Pesan WhatsApp berisi harga & estimasi waktu akan terisi otomatis.</p>
+    <p class="muted small">Simpan dulu, lalu tekan tombol ini. Pesan WhatsApp berisi rincian, total, dan estimasi selesai akan terisi otomatis.</p>
     <pre class="msg">${esc(msgLines.join('\n'))}</pre>
     ${custWa ? `<a class="btn wa" href="${esc(custWa)}" target="_blank">Kirim via WhatsApp ke ${esc(o.phone)}</a>` : '<p>Nomor tidak valid.</p>'}
   </section>`;

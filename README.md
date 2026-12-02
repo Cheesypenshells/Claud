@@ -14,20 +14,42 @@ estimasi selesai ke customer lewat WhatsApp dengan satu tombol.
 | `/admin/pesanan/<id>` | Anda | Lihat 3 foto, isi kotoran/kerusakan/harga/status, kirim ke WhatsApp |
 
 ## Harga (ubah di `src/config.js`)
-| Bahan | Harga |
+Harga langsung dihitung otomatis di form customer:
+
+**Total = jenis cucian + tambahan bahan + tambahan tingkat kotor + tambahan kecepatan + tambahan di luar jam operasional**
+
+| Jenis cucian (kotor standar) | Harga |
 |---|---|
-| Kain / kanvas / mudah dicuci | Rp35.000 |
-| Kulit (leather) | Rp150.000 – Rp250.000 (ditentukan admin) |
-| Lainnya / tidak yakin | Ditentukan setelah dicek |
+| Crocs / Sandal | Rp25.000 |
+| Sepatu – Cuci Luar | Rp35.000 |
+| Sepatu – Cuci Luar Dalam | Rp45.000 |
 
-| Layanan | Waktu | Biaya (ditambahkan ke harga bahan) |
-|---|---|---|
-| Reguler | maks. 3 hari | Rp30.000 |
-| Express | 1 hari | Rp100.000 |
+| Bahan (hanya yang bisa ditangani) | Tambahan |
+|---|---|
+| Mesh, Knit, Canvas | – |
+| Suede | +Rp25.000 |
+| Leather (Kulit) | +Rp30.000 |
+| Nubuck | +Rp50.000 |
 
-**Total = harga bahan + biaya tambahan (kotoran/kerusakan) + biaya layanan.**
-Estimasi selesai otomatis terisi (hari ini + 3 atau + 1 hari, WIB) saat status diubah ke
-"Sedang dikerjakan", dan bisa diubah manual.
+Crocs/Sandal tidak perlu memilih bahan.
+
+| Tingkat kotor | Tambahan |
+|---|---|
+| Level 1 – kotor standar | – |
+| Level 2 – kotor cukup parah | +Rp10.000 |
+| Level 3 – kotor sangat parah | +Rp20.000 |
+
+| Lainnya | Tambahan |
+|---|---|
+| Reguler (2–3 hari) | – |
+| Instan (1 hari) | +Rp75.000 |
+| Antar/ambil di luar jam operasional 09.00–17.00 (maks. 10 km) | +Rp25.000 |
+
+Foto contoh tingkat kotor ada di `public/contoh/` (saat ini masih ilustrasi). Ganti dengan foto asli,
+lalu sesuaikan `image` di `dirtLevels` pada `src/config.js`.
+
+Admin bisa mengubah pilihan jika kondisi sepatu berbeda dari foto, dan mengisi penyesuaian harga
+(minus untuk diskon). Estimasi selesai terisi otomatis saat status diubah ke "Sedang dikerjakan".
 
 ## Menjalankan
 Butuh Node.js 22.13 atau lebih baru.

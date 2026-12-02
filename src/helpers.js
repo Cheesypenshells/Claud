@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { materials, services } = require('./config');
+const { categories, materials, dirtLevels, services, handovers } = require('./config');
 
 function esc(v) {
   return String(v ?? '')
@@ -15,25 +15,41 @@ function rupiah(n) {
   return 'Rp' + rupiahFmt.format(n);
 }
 
-function priceRange(min, max) {
-  if (min == null) return 'Ditentukan setelah dicek';
-  if (min === max) return rupiah(min);
-  return `${rupiah(min)} – ${rupiah(max)}`;
+// Rincian biaya dari pilihan pesanan. Hasil: { lines: [[label, rupiah]], total }
+function calcPrice(o) {
+  const c = categories[o.category];
+  if (!c) return null;
+  const lines = [[c.label, c.price]];
+  if (c.needsMaterial !== false) {
+    const m = materials[o.material];
+    if (m && m.add) lines.push([`Bahan ${m.label}`, m.add]);
+  }
+  const d = dirtLevels[o.dirt_level];
+  if (d && d.add) lines.push([`Kotor ${d.label} (${d.title.toLowerCase()})`, d.add]);
+  const s = services[o.service];
+  if (s && s.price) lines.push([`${s.label} (${s.daysText})`, s.price]);
+  const h = handovers[o.handover];
+  if (h && h.price) lines.push([h.label, h.price]);
+  return { lines, total: lines.reduce((t, l) => t + l[1], 0) };
 }
 
-// Estimasi awal untuk customer: harga bahan + biaya layanan
-function estimate(materialKey, serviceKey) {
-  const m = materials[materialKey];
-  const s = services[serviceKey];
-  if (!m || !s) return null;
-  if (m.min == null) return { text: `Bahan dicek dulu + ${rupiah(s.price)} layanan`, min: null, max: null };
-  return { text: priceRange(m.min + s.price, m.max + s.price), min: m.min + s.price, max: m.max + s.price };
-}
-
+// Total akhir = harga hitungan + penyesuaian dari admin (boleh minus untuk diskon)
 function finalTotal(order) {
-  if (order.material_price == null) return null;
-  const s = services[order.service];
-  return order.material_price + (order.extra_price || 0) + (s ? s.price : 0);
+  if (order.base_price == null) return null;
+  return order.base_price + (order.extra_price || 0);
+}
+
+// Data harga untuk perhitungan langsung di browser
+function priceTable() {
+  const pick = (obj, key) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v[key]]));
+  return {
+    categories: pick(categories, 'price'),
+    noMaterial: Object.keys(categories).filter((k) => categories[k].needsMaterial === false),
+    materials: pick(materials, 'add'),
+    dirt: pick(dirtLevels, 'add'),
+    services: pick(services, 'price'),
+    handovers: pick(handovers, 'price'),
+  };
 }
 
 // Ubah nomor HP Indonesia menjadi format wa.me (62xxxx)
@@ -78,4 +94,4 @@ function addDaysWIB(n) {
   return now.toISOString().slice(0, 10);
 }
 
-module.exports = { esc, rupiah, priceRange, estimate, finalTotal, waNumber, waLink, orderCode, fmtDate, fmtDateTime, addDaysWIB };
+module.exports = { esc, rupiah, calcPrice, finalTotal, priceTable, waNumber, waLink, orderCode, fmtDate, fmtDateTime, addDaysWIB };

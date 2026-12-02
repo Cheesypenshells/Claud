@@ -5,8 +5,8 @@ const express = require('express');
 const multer = require('multer');
 
 const db = require('./src/db');
-const { materials, services, damageLevels, dirtLevels, statuses } = require('./src/config');
-const { orderCode, addDaysWIB } = require('./src/helpers');
+const { categories, materials, dirtLevels, services, handovers, damageLevels, statuses } = require('./src/config');
+const { orderCode, addDaysWIB, calcPrice } = require('./src/helpers');
 const views = require('./src/views');
 
 const PORT = process.env.PORT || 3000;
@@ -68,8 +68,15 @@ app.post('/pesan', rateLimit, (req, res) => {
     const notes = String(body.notes || '').trim().slice(0, 500);
     if (!name) errors.push('Nama wajib diisi.');
     if (String(phone).replace(/\D/g, '').length < 9) errors.push('Nomor WhatsApp tidak valid.');
-    if (!materials[body.material]) errors.push('Pilih bahan sepatu.');
+    const cat = categories[body.category];
+    const needsMaterial = cat && cat.needsMaterial !== false;
+    const handover = handovers[body.handover] ? body.handover : 'jam';
+    const address = String(body.address || '').trim().slice(0, 300);
+    if (!cat) errors.push('Pilih jenis cucian.');
+    if (needsMaterial && !materials[body.material]) errors.push('Pilih bahan sepatu.');
+    if (!dirtLevels[body.dirt_level]) errors.push('Pilih tingkat kotor sepatu.');
     if (!services[body.service]) errors.push('Pilih waktu pengerjaan.');
+    if (handovers[handover].needsAddress && !address) errors.push('Isi alamat untuk antar/ambil di luar jam operasional.');
     for (const [f, l] of [['photo_top', 'atas'], ['photo_left', 'kiri'], ['photo_right', 'kanan']]) {
       if (!files[f]?.[0]) errors.push(`Foto ${l} wajib diunggah (format JPG/PNG/WEBP/HEIC).`);
     }
@@ -79,11 +86,19 @@ app.post('/pesan', rateLimit, (req, res) => {
       return res.status(400).send(views.layout('Pesan cuci sepatu', views.orderForm({ values: body, errors })));
     }
 
+    const choice = {
+      category: body.category,
+      material: needsMaterial ? body.material : '',
+      dirt_level: String(body.dirt_level),
+      service: body.service,
+      handover,
+    };
     const order = db.createOrder({
       code: orderCode(),
       name, phone, notes,
-      material: body.material,
-      service: body.service,
+      ...choice,
+      address: handovers[handover].needsAddress ? address : address || null,
+      base_price: calcPrice(choice).total,
       photo_top: files.photo_top[0].filename,
       photo_left: files.photo_left[0].filename,
       photo_right: files.photo_right[0].filename,
@@ -152,22 +167,27 @@ app.post('/admin/pesanan/:id', sameOrigin, (req, res) => {
   const o = db.getById(Number(req.params.id));
   if (!o) return res.sendStatus(404);
   const b = req.body;
-  const int = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
   const pick = (v, list) => (list.includes(v) ? v : null);
 
-  const service = services[b.service] ? b.service : o.service;
+  const choice = {
+    category: categories[b.category] ? b.category : o.category,
+    material: materials[b.material] ? b.material : '',
+    dirt_level: dirtLevels[b.dirt_level] ? String(b.dirt_level) : o.dirt_level,
+    service: services[b.service] ? b.service : o.service,
+    handover: handovers[b.handover] ? b.handover : o.handover || 'jam',
+  };
   const status = statuses[b.status] ? b.status : o.status;
   let due = /^\d{4}-\d{2}-\d{2}$/.test(b.due_date || '') ? b.due_date : null;
-  if (!due && status === 'dikerjakan') due = addDaysWIB(services[service].days);
+  if (!due && status === 'dikerjakan') due = addDaysWIB(services[choice.service].days);
+  const extra = Number(b.extra_price);
 
   db.update(o.id, {
+    ...choice,
     status,
-    service,
-    material: materials[b.material] ? b.material : o.material,
-    dirt_level: pick(b.dirt_level, dirtLevels),
     damage_level: pick(b.damage_level, damageLevels),
-    material_price: int(b.material_price),
-    extra_price: int(b.extra_price),
+    address: String(b.address || '').trim().slice(0, 300) || null,
+    base_price: calcPrice(choice)?.total ?? o.base_price,
+    extra_price: b.extra_price === '' || Number.isNaN(extra) ? null : Math.round(extra),
     admin_note: String(b.admin_note || '').trim().slice(0, 500) || null,
     due_date: due,
   });

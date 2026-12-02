@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 130">
+<rect width="180" height="130" rx="12" fill="#eaf5fd"/>
+<clipPath id="c"><path d="M18 92c0-14 8-24 24-29l26-22c6-5 14-4 17 3l6 14c20 4 42 10 58 20 11 6 11 20 0 20H24c-3 0-6-2-6-6z"/></clipPath>
+<path d="M18 92c0-14 8-24 24-29l26-22c6-5 14-4 17 3l6 14c20 4 42 10 58 20 11 6 11 20 0 20H24c-3 0-6-2-6-6z" fill="#fff" stroke="#9fb8cc" stroke-width="2.5"/>
+<g clip-path="url(#c)"><circle cx="145" cy="97" r="2.2" fill="#b39b7a" opacity="0.75"/><circle cx="72" cy="58" r="4.4" fill="#9c8060" opacity="0.75"/><circle cx="59" cy="61" r="2.1" fill="#b39b7a" opacity="0.75"/><circle cx="150" cy="82" r="4.4" fill="#9c8060" opacity="0.75"/><circle cx="94" cy="72" r="2.8" fill="#b39b7a" opacity="0.75"/><circle cx="134" cy="68" r="4.8" fill="#9c8060" opacity="0.75"/><circle cx="80" cy="94" r="2.5" fill="#b39b7a" opacity="0.75"/><circle cx="57" cy="51" r="3.0" fill="#b39b7a" opacity="0.75"/><circle cx="90" cy="68" r="3.5" fill="#b39b7a" opacity="0.75"/><circle cx="149" cy="72" r="3.2" fill="#9c8060" opacity="0.75"/><circle cx="124" cy="68" r="4.9" fill="#9c8060" opacity="0.75"/><circle cx="48" cy="88" r="4.1" fill="#9c8060" opacity="0.75"/><circle cx="108" cy="62" r="2.8" fill="#9c8060" opacity="0.75"/><circle cx="89" cy="92" r="3.1" fill="#9c8060" opacity="0.75"/><circle cx="138" cy="73" r="3.7" fill="#9c8060" opacity="0.75"/><circle cx="87" cy="61" r="3.0" fill="#b39b7a" opacity="0.75"/></g>
+<rect x="16" y="104" width="148" height="9" rx="4.5" fill="#d9c9a3" stroke="#9fb8cc" stroke-width="2"/>
+<path d="M70 52l8 8M78 46l8 8M86 42l7 7" stroke="#9fb8cc" stroke-width="2" stroke-linecap="round"/>
+<text x="90" y="124" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#7d97ab">contoh ilustrasi</text>
+</svg>

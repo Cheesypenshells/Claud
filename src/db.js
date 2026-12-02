@@ -15,8 +15,11 @@ db.exec(`
     updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
     name           TEXT NOT NULL,
     phone          TEXT NOT NULL,
-    material       TEXT NOT NULL,
+    category       TEXT,
+    material       TEXT,
     service        TEXT NOT NULL,
+    handover       TEXT,
+    address        TEXT,
     notes          TEXT,
     photo_top      TEXT NOT NULL,
     photo_left     TEXT NOT NULL,
@@ -25,6 +28,7 @@ db.exec(`
     damage_level   TEXT,
     dirt_level     TEXT,
     material_price INTEGER,
+    base_price     INTEGER,
     extra_price    INTEGER,
     admin_note     TEXT,
     due_date       TEXT
@@ -32,9 +36,15 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 `);
 
+// Tambah kolom baru ke database lama (jika sudah pernah dipakai)
+const cols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+for (const [name, type] of [['category', 'TEXT'], ['handover', 'TEXT'], ['address', 'TEXT'], ['base_price', 'INTEGER']]) {
+  if (!cols.includes(name)) db.exec(`ALTER TABLE orders ADD COLUMN ${name} ${type}`);
+}
+
 const insertStmt = db.prepare(`
-  INSERT INTO orders (code, name, phone, material, service, notes, photo_top, photo_left, photo_right)
-  VALUES (:code, :name, :phone, :material, :service, :notes, :photo_top, :photo_left, :photo_right)
+  INSERT INTO orders (code, name, phone, category, material, dirt_level, service, handover, address, base_price, notes, photo_top, photo_left, photo_right)
+  VALUES (:code, :name, :phone, :category, :material, :dirt_level, :service, :handover, :address, :base_price, :notes, :photo_top, :photo_left, :photo_right)
 `);
 
 module.exports = {
@@ -60,8 +70,9 @@ module.exports = {
     db.prepare(`
       UPDATE orders SET
         status = :status, damage_level = :damage_level, dirt_level = :dirt_level,
-        material = :material, service = :service,
-        material_price = :material_price, extra_price = :extra_price,
+        category = :category, material = :material, service = :service,
+        handover = :handover, address = :address,
+        base_price = :base_price, extra_price = :extra_price,
         admin_note = :admin_note, due_date = :due_date, updated_at = datetime('now')
       WHERE id = :id
     `).run({ ...f, id });
