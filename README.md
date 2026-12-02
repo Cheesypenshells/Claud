@@ -1,4 +1,4 @@
-# Website Pemesanan Cuci Sepatu
+# Cipatu — Website Pemesanan Laundry Sepatu
 
 Customer buka link dari bio Instagram → isi nama, nomor WhatsApp, 3 foto sepatu (atas, kiri, kanan),
 pilih bahan & waktu pengerjaan → pesanan tercatat, lalu customer menekan tombol
@@ -43,7 +43,7 @@ Buka http://localhost:3000 (customer) dan http://localhost:3000/admin (login: `a
 |---|---|---|
 | `ADMIN_PASSWORD` | Ya | Password halaman admin. Tanpa ini `/admin` nonaktif. |
 | `ADMIN_USER` | | Username admin (default `admin`) |
-| `BUSINESS_NAME` | | Nama usaha (default `Shoe Care`) |
+| `BUSINESS_NAME` | | Nama usaha (default `Cipatu`) |
 | `BUSINESS_TAGLINE` | | Kalimat di bawah judul |
 | `WHATSAPP_NUMBER` | | Nomor WA admin yang menerima pesanan (default `085759728386`) |
 | `INSTAGRAM_HANDLE` | | Akun IG ditampilkan di header |
