@@ -11,6 +11,7 @@
 import { STATUS } from './schema.js';
 import { tanggalLokal, waktuLokal } from './util.js';
 import { teksCatatanPagi } from './catatanHarian.js';
+import { teksJobdeskAda } from './jobdesk.js';
 
 const balas = (text) => [{ text }];
 const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -181,6 +182,20 @@ export async function tugasPembagianHarian(ctx, sekarang = new Date()) {
 export async function perintahTugas(ctx, pesan, event) {
   if (!event) return balas('⚠️ Ketik di grup event.');
   const tanggal = tanggalLokal(pesan.waktu);
+  // Sebelum event mulai = masa LOADING IN: yang ditampilkan jobdesk loading in (siapa mengerjakan apa), bukan tugas harian.
+  // Tidak menulis apa pun ke Tugas Harian; pembagian harian hanya diberi pratinjau.
+  if (event.mulai && tanggal < event.mulai) {
+    const jobdesk = await teksJobdeskAda(ctx, event);
+    if (jobdesk) {
+      const anggota = await dataTim(ctx, event);
+      const bagi = bagiTugas(anggota, { kasir: kasirEvent(event), pemanggang: event.pemanggang });
+      const per = (b) => bagi.filter((d) => d.bagian === b).map((d) => d.nama).join(', ') || '–';
+      const pratinjau = anggota.length
+        ? `\n\n📅 *Tugas harian* mulai ${tglPendek(event.mulai)} (tetap sampai event selesai):\n🧾 Kasir: ${per('Kasir')} · 🔥 Pemanggang: ${per('Pemanggang')} · 🍽️ Plating: ${per('Plating')} · 🦪 Getok: ${per('Getok')}`
+        : '';
+      return balas(`🚚 *LOADING IN ${event.kode}* – ${tglPendek(tanggal)}\n\n${jobdesk}${pratinjau}\n\nCek laporan yang belum masuk: *#loadingin*`);
+    }
+  }
   const ada = await tugasHariIni(ctx, event, tanggal);
   return balas(teksTugas(event, tanggal, ada.length ? ada : await buatTugas(ctx, event, tanggal, waktuLokal(pesan.waktu)), await teksCatatanPagi(ctx, event, tanggal)));
 }
