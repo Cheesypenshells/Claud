@@ -1,4 +1,4 @@
-// Pemakaian (di Termux, folder bot):  node scripts/atur-event.mjs PLM26-12 "#tambah Tetap Adit, Veri, Bima" "#pemanggang Imam" "#kasirnya Alam" "#tugas"
+// Pemakaian (di Termux, folder bot):  node scripts/atur-event.mjs PLM26-12 "#tambah Tetap Adit, Veri, Bima" "#kasirnya Alam" "#pemanggang Imam" "#tugas"
 // Menjalankan perintah owner untuk event itu, memakai kunci Google yang sudah ada di HP.
 import path from 'node:path';
 import { config } from '../src/config.js';
