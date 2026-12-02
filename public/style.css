@@ -81,6 +81,7 @@ body.admin main { max-width: 900px; }
 }
 .btn:disabled { opacity: .6; }
 .btn.wa { background: var(--wa); }
+.btn.big { font-size: 18px; padding: 18px; box-shadow: 0 6px 18px rgba(31,157,85,.3); }
 
 .plist { list-style: none; margin: 0; padding: 0; }
 .plist li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }

@@ -121,20 +121,38 @@ function orderForm({ values = {}, errors = [] } = {}) {
   ${priceList()}`;
 }
 
-function orderStatusPage(o, { justCreated = false } = {}) {
+function orderStatusPage(o, { justCreated = false, baseUrl = '' } = {}) {
   const m = materials[o.material];
   const s = services[o.service];
   const total = finalTotal(o);
   const est = estimate(o.material, o.service);
-  const waMsg = `Halo ${business.name}, saya ${o.name}. Saya sudah kirim pesanan cuci sepatu dengan kode ${o.code}.`;
+  // Pesan lengkap yang dikirim customer ke WhatsApp admin
+  const waMsg = [
+    `Halo ${business.name}, saya mau order cuci sepatu.`,
+    `Kode pesanan: *${o.code}*`,
+    `Nama: ${o.name}`,
+    `No. WA: ${o.phone}`,
+    `Bahan: ${m ? m.label : o.material}`,
+    `Layanan: ${s ? `${s.label} (maks. ${s.days} hari)` : o.service}`,
+    est ? `Perkiraan biaya: ${est.text}` : null,
+    o.notes ? `Catatan: ${o.notes}` : null,
+    '',
+    'Foto sepatu:',
+    `Atas: ${baseUrl}/foto/${o.photo_top}`,
+    `Kiri: ${baseUrl}/foto/${o.photo_left}`,
+    `Kanan: ${baseUrl}/foto/${o.photo_right}`,
+    '',
+    `Detail (admin): ${baseUrl}/admin/pesanan/${o.id}`,
+  ].filter((x) => x != null).join('\n');
   const adminWa = business.whatsapp ? waLink(business.whatsapp, waMsg) : null;
 
   return `
   ${justCreated ? `
   <section class="hero success">
-    <h1>Pesanan terkirim!</h1>
-    <p>Simpan kode pesananmu. Kami akan cek foto dan menghubungi kamu lewat WhatsApp untuk konfirmasi harga.</p>
-  </section>` : ''}
+    <h1>Pesanan tercatat!</h1>
+    <p>${adminWa ? '<b>Langkah terakhir:</b> tekan tombol hijau di bawah untuk mengirim pesanan ke WhatsApp admin.' : 'Simpan kode pesananmu. Kami akan menghubungi kamu lewat WhatsApp.'}</p>
+  </section>
+  ${adminWa ? `<a class="btn wa big" href="${esc(adminWa)}">Kirim pesanan ke WhatsApp admin</a>` : ''}` : ''}
 
   <section class="card">
     <div class="row-between">
@@ -155,7 +173,7 @@ function orderStatusPage(o, { justCreated = false } = {}) {
     <div class="thumbs">
       ${['photo_top', 'photo_left', 'photo_right'].map((p) => `<img src="/foto/${esc(o[p])}" alt="" loading="lazy">`).join('')}
     </div>
-    ${adminWa ? `<a class="btn wa" href="${esc(adminWa)}">Chat admin via WhatsApp</a>` : ''}
+    ${adminWa && !justCreated ? `<a class="btn wa" href="${esc(adminWa)}">Chat admin via WhatsApp</a>` : ''}
     <p class="muted small">Simpan link halaman ini untuk cek status pesanan kapan saja.</p>
   </section>
   <p class="center"><a href="/">+ Pesan sepatu lain</a></p>`;

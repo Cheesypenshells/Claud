@@ -1,7 +1,8 @@
 # Website Pemesanan Cuci Sepatu
 
 Customer buka link dari bio Instagram → isi nama, nomor WhatsApp, 3 foto sepatu (atas, kiri, kanan),
-pilih bahan & waktu pengerjaan → pesanan tercatat. Admin cek foto, beri harga, lalu kirim harga &
+pilih bahan & waktu pengerjaan → pesanan tercatat, lalu customer menekan tombol
+"Kirim pesanan ke WhatsApp admin" sehingga rincian pesanan + link 3 foto masuk ke chat WA 085759728386. Admin cek foto, beri harga, lalu kirim harga &
 estimasi selesai ke customer lewat WhatsApp dengan satu tombol.
 
 ## Halaman
@@ -44,7 +45,7 @@ Buka http://localhost:3000 (customer) dan http://localhost:3000/admin (login: `a
 | `ADMIN_USER` | | Username admin (default `admin`) |
 | `BUSINESS_NAME` | | Nama usaha (default `Shoe Care`) |
 | `BUSINESS_TAGLINE` | | Kalimat di bawah judul |
-| `WHATSAPP_NUMBER` | | Nomor WA Anda, memunculkan tombol "Chat admin" untuk customer |
+| `WHATSAPP_NUMBER` | | Nomor WA admin yang menerima pesanan (default `085759728386`) |
 | `INSTAGRAM_HANDLE` | | Akun IG ditampilkan di header |
 | `PUBLIC_URL` | | Alamat website, mis. `https://pesan.tokoanda.com` (untuk link di pesan WA) |
 | `DATA_DIR` / `UPLOAD_DIR` | | Lokasi database & foto (default `./data`, `./uploads`) |

@@ -48,6 +48,8 @@ function rateLimit(req, res, next) {
   next();
 }
 
+const publicUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
 // ---------- Halaman customer ----------
 app.get('/', (req, res) => {
   res.send(views.layout('Pesan cuci sepatu', views.orderForm()));
@@ -93,7 +95,7 @@ app.post('/pesan', rateLimit, (req, res) => {
 app.get('/pesanan/:code', (req, res) => {
   const o = db.getByCode(req.params.code.toUpperCase());
   if (!o) return res.status(404).send(views.simplePage('Pesanan tidak ditemukan', 'Periksa kembali kode pesanan kamu.'));
-  res.send(views.layout(`Pesanan ${o.code}`, views.orderStatusPage(o, { justCreated: req.query.baru === '1' })));
+  res.send(views.layout(`Pesanan ${o.code}`, views.orderStatusPage(o, { justCreated: req.query.baru === '1', baseUrl: publicUrl(req) })));
 });
 
 // Foto disimpan dengan nama acak (UUID) sehingga tidak bisa ditebak
@@ -143,8 +145,7 @@ app.get('/admin', (req, res) => {
 app.get('/admin/pesanan/:id', (req, res) => {
   const o = db.getById(Number(req.params.id));
   if (!o) return res.sendStatus(404);
-  const baseUrl = process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
-  res.send(views.layout(`Admin · ${o.code}`, views.adminDetail(o, { saved: req.query.ok === '1', baseUrl }), { admin: true }));
+  res.send(views.layout(`Admin · ${o.code}`, views.adminDetail(o, { saved: req.query.ok === '1', baseUrl: publicUrl(req) }), { admin: true }));
 });
 
 app.post('/admin/pesanan/:id', sameOrigin, (req, res) => {

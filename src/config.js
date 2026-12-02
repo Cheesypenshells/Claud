@@ -6,8 +6,9 @@
 const business = {
   name: process.env.BUSINESS_NAME || 'Shoe Care',
   tagline: process.env.BUSINESS_TAGLINE || 'Cuci & perawatan sepatu',
-  // Nomor WhatsApp admin, format bebas (0812..., +62812..., 62812...)
-  whatsapp: process.env.WHATSAPP_NUMBER || '',
+  // Nomor WhatsApp admin/owner: pesanan baru dikirim customer ke nomor ini.
+  // Format bebas (0812..., +62812..., 62812...)
+  whatsapp: process.env.WHATSAPP_NUMBER || '085759728386',
   instagram: process.env.INSTAGRAM_HANDLE || '',
 };
 
