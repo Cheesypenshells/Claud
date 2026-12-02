@@ -32,8 +32,10 @@ import { tanggalLokal } from './util.js';
 import { denganUlang } from './ulang.js';
 import { buatFilePribadi } from './pribadi.js';
 import { KOLOM_PRIBADI } from './schema.js';
+import { pasangRedamanDekripsi } from './redamLog.js';
 
 async function main() {
+  pasangRedamanDekripsi();
   let store;
   if (config.spreadsheetId) {
     store = new SheetsStore({ spreadsheetId: config.spreadsheetId, keyFile: config.googleKeyFile });
