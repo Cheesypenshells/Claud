@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pesan Online – Cheesy Pen Shells</title>
+<meta name="description" content="Pesan oyster fresh (mentah) Cheesy Pen Shells: Tahap 1 rumahan 10 kg, Tahap 2 resto 50 kg, Tahap 3 industri 100 kg. Dikirim PO 2-3 hari ke alamat Anda.">
+<meta name="theme-color" content="#22348C">
+<meta property="og:title" content="Pesan Oyster Fresh – Cheesy Pen Shells">
+<meta property="og:description" content="Oyster fresh dari laut, dikemas dalam kotak kayu berjerami atau styrofoam dingin. Pesan online, PO 2-3 hari.">
+<meta property="og:image" content="../img/fresh-oyster.jpg">
+<link rel="icon" href="../img/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Caveat:wght@700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{
+  --navy:#22348C;--navy-tua:#16226A;--kuning:#F6B800;--kuning-muda:#FFF4CC;--kertas:#FAF8F3;--putih:#FFFFFF;
+  --teks:#1A2050;--redup:#5F6690;--garis:#E4E3EC;--hijau:#0B8043;--merah:#C5221F;--merah-muda:#FDECEA;--hijau-muda:#E6F4EA;
+  --judul:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--isi:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--skrip:"Caveat","Comic Sans MS",cursive;
+  --kuas:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath fill='%23F6B800' d='M8 16C62 5 140 11 212 6 C282 2 350 9 394 12 L386 21 L398 29 L384 40 C330 52 252 47 182 54 C120 59 62 52 10 49 L19 39 L2 31 L15 23Z'/%3E%3C/svg%3E");
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--kertas);color:var(--teks);font-family:var(--isi);font-size:16px;line-height:1.55;min-height:100vh;padding-bottom:96px}
+img{max-width:100%;display:block}
+a{color:var(--navy);font-weight:700}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--kuning);outline-offset:3px;border-radius:8px}
+.bungkus{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* kepala */
+.kepala{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(22,34,106,.25)}
+.kepala .bungkus{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:12px}
+.kepala img{width:44px;height:44px;flex:none}
+.kepala .merek{display:flex;flex-direction:column;line-height:1.05;min-width:0;flex:1}
+.kepala b{font-family:var(--judul);font-weight:800;font-size:24px;letter-spacing:.04em}
+.kepala small{font-family:var(--skrip);font-size:19px;color:var(--kuning);font-weight:700}
+.kembali{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;min-width:44px;height:44px;font-size:20px;display:none}
+.kembali.tampil{display:block}
+.keranjang-ikon{position:relative;background:var(--kuning);color:var(--navy-tua);border:0;border-radius:12px;min-width:44px;height:44px;font-weight:800;padding:0 12px;display:flex;align-items:center;gap:6px}
+.keranjang-ikon span{background:var(--navy);color:#fff;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:13px;padding:0 6px}
+.keranjang-ikon[hidden]{display:none}
+
+h1,h2,h3{font-family:var(--judul);letter-spacing:.02em;line-height:1.1;margin:0}
+h1{font-size:34px;color:var(--navy);margin-top:22px}
+h2{font-size:26px;color:var(--navy)}
+h3{font-size:22px}
+.judul-kuas{display:inline-block;background:var(--kuas) center bottom/100% 45% no-repeat;padding-bottom:6px}
+.sub{color:var(--redup);margin:6px 0 0}
+.skrip{font-family:var(--skrip);font-size:22px;color:var(--navy)}
+
+/* kartu */
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:20px;padding:16px;margin-top:14px;box-shadow:0 1px 0 rgba(34,52,140,.04)}
+.pilihan{display:grid;gap:14px;margin-top:18px}
+.pilih{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;text-align:left;background:var(--putih);border:2px solid var(--garis);border-radius:22px;padding:12px;width:100%;color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
+.pilih:hover{border-color:var(--navy);transform:translateY(-2px)}
+.pilih img{width:104px;height:104px;border-radius:16px;object-fit:cover}
+.pilih h3{color:var(--navy)}
+.pilih p{margin:4px 0 0;color:var(--redup);font-size:15px}
+.pilih .lencana{display:inline-block;margin-top:8px;background:var(--kuning);color:var(--navy-tua);font-weight:800;border-radius:999px;padding:2px 12px;font-size:13px}
+.pilih .lencana.abu{background:var(--garis);color:var(--redup)}
+.tautan-kecil{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.tombol-kecil{flex:1;min-width:140px;text-align:center;background:var(--putih);border:2px solid var(--navy);color:var(--navy);border-radius:14px;padding:12px;font-weight:800;text-decoration:none}
+
+/* tahap */
+.tahap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.tahap div{background:var(--kuning-muda);border-radius:14px;padding:10px 8px;text-align:center;line-height:1.2}
+.tahap b{display:block;font-family:var(--judul);font-size:22px;color:var(--navy)}
+.tahap small{color:var(--redup);font-weight:700}
+
+/* produk */
+.produk{padding:0;overflow:hidden}
+.produk .foto{aspect-ratio:16/10;background:var(--garis);overflow:hidden}
+.produk .foto img{width:100%;height:100%;object-fit:cover}
+.produk .isi{padding:14px 16px 16px}
+.produk .tag{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;padding:2px 12px;font-weight:800;font-size:13px}
+.produk h3{margin-top:8px;color:var(--navy)}
+.produk p{margin:6px 0 0;color:var(--redup);font-size:15px}
+.harga{font-family:var(--judul);font-size:30px;font-weight:800;color:var(--navy);margin-top:10px}
+.harga small{font-family:var(--isi);font-size:14px;color:var(--redup);font-weight:700}
+.stok{font-size:14px;font-weight:800;margin-top:2px}
+.stok.sedikit{color:var(--merah)}
+.stok.ok{color:var(--hijau)}
+.baris-beli{display:flex;gap:10px;align-items:center;margin-top:12px}
+.langkah{display:flex;align-items:center;border:2px solid var(--garis);border-radius:14px;overflow:hidden;background:#fff}
+.langkah button{width:44px;height:44px;border:0;background:#fff;font-size:22px;font-weight:800;color:var(--navy)}
+.langkah output{min-width:36px;text-align:center;font-weight:800}
+.utama{background:var(--navy);color:#fff;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:800;flex:1;font-size:16px}
+.utama:hover{background:var(--navy-tua)}
+.utama[disabled]{background:var(--garis);color:var(--redup);cursor:not-allowed}
+.sekunder{background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:14px;min-height:44px;padding:0 16px;font-weight:800}
+.kuning{background:var(--kuning);color:var(--navy-tua)}
+
+/* bar keranjang bawah */
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--garis);box-shadow:0 -6px 20px rgba(22,34,106,.12);z-index:25;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bar .bungkus{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}
+.bar .info{flex:1;line-height:1.2}
+.bar .info small{color:var(--redup);font-weight:700}
+.bar .info b{font-family:var(--judul);font-size:24px;color:var(--navy)}
+.bar[hidden]{display:none}
+
+/* form */
+label{display:block;font-weight:800;margin-top:14px}
+label small{font-weight:600;color:var(--redup)}
+input[type=text],input[type=tel],textarea{width:100%;border:2px solid var(--garis);border-radius:14px;padding:12px 14px;font:inherit;background:#fff;color:var(--teks);margin-top:6px}
+input:focus,textarea:focus{border-color:var(--navy);outline:0}
+textarea{min-height:92px;resize:vertical}
+.baris-item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--garis)}
+.baris-item:last-child{border-bottom:0}
+.baris-item img{width:60px;height:60px;border-radius:12px;object-fit:cover;flex:none}
+.baris-item .n{flex:1;min-width:0;line-height:1.25}
+.baris-item .n b{display:block}
+.baris-item .n small{color:var(--redup)}
+.jumlah{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;padding:6px 0}
+.jumlah.besar{font-family:var(--judul);font-size:28px;color:var(--navy);font-weight:800;border-top:2px solid var(--navy);margin-top:8px;padding-top:10px}
+.catatan{background:var(--kuning-muda);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
+.catatan.merah{background:var(--merah-muda);color:var(--merah)}
+.catatan.hijau{background:var(--hijau-muda);color:#0a5d2f}
+.galat{background:var(--merah-muda);color:var(--merah);border-radius:14px;padding:12px 14px;margin-top:14px;font-weight:700}
+
+/* pembayaran */
+.total-bayar{text-align:center;background:var(--navy);color:#fff;border-radius:20px;padding:18px 12px;margin-top:16px}
+.total-bayar small{display:block;opacity:.85;font-weight:700}
+.total-bayar b{display:block;font-family:var(--judul);font-weight:800;font-size:44px;letter-spacing:.02em;line-height:1.1}
+.total-bayar b em{font-style:normal;background:var(--kuning);color:var(--navy-tua);border-radius:10px;padding:0 8px}
+.rek{display:flex;align-items:center;justify-content:space-between;gap:10px;border:2px dashed var(--navy);border-radius:16px;padding:12px 14px;margin-top:12px}
+.rek b{font-family:var(--judul);font-size:30px;letter-spacing:.06em;color:var(--navy)}
+.rek small{display:block;color:var(--redup);font-weight:700}
+.salin{background:var(--kuning);border:0;color:var(--navy-tua);border-radius:12px;min-height:44px;padding:0 14px;font-weight:800}
+.langkah-bayar{counter-reset:l;list-style:none;padding:0;margin:12px 0 0}
+.langkah-bayar li{counter-increment:l;display:flex;gap:10px;padding:6px 0}
+.langkah-bayar li::before{content:counter(l);flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;margin-top:1px}
+.unggah{border:2px dashed var(--garis);border-radius:16px;padding:16px;text-align:center;margin-top:12px}
+.unggah img{max-height:220px;margin:10px auto 0;border-radius:12px}
+.kode{font-family:var(--judul);font-size:28px;font-weight:800;color:var(--navy);letter-spacing:.06em}
+
+/* pelacakan */
+.garis-waktu{list-style:none;margin:14px 0 0;padding:0}
+.garis-waktu li{position:relative;padding:0 0 18px 38px;color:var(--redup);font-weight:700}
+.garis-waktu li::before{content:"";position:absolute;left:9px;top:22px;bottom:-4px;width:3px;background:var(--garis)}
+.garis-waktu li:last-child::before{display:none}
+.garis-waktu li i{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--garis)}
+.garis-waktu li.selesai{color:var(--teks)}
+.garis-waktu li.selesai i{background:var(--hijau);border-color:var(--hijau)}
+.garis-waktu li.selesai::before{background:var(--hijau)}
+.garis-waktu li.kini{color:var(--navy)}
+.garis-waktu li.kini i{background:var(--kuning);border-color:var(--navy)}
+.garis-waktu li small{display:block;font-weight:600;color:var(--redup)}
+.bintang{display:flex;gap:6px;margin-top:8px}
+.bintang button{background:none;border:0;font-size:36px;line-height:1;color:var(--garis);padding:0 2px}
+.bintang button.nyala{color:var(--kuning)}
+
+/* menu event */
+.rak{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.rak article{background:#fff;border:1px solid var(--garis);border-radius:16px;overflow:hidden}
+.rak img{width:100%;height:auto}
+.rak h3{font-size:19px;padding:8px 10px 10px;color:var(--navy)}
+.jadwal{list-style:none;margin:10px 0 0;padding:0}
+.jadwal li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--garis)}
+.jadwal li:last-child{border-bottom:0}
+.jadwal small{color:var(--redup);display:block}
+.status-event{background:var(--hijau-muda);color:#0a5d2f;border-radius:999px;padding:2px 12px;font-weight:800;font-size:13px;white-space:nowrap}
+.status-event.datang{background:var(--kuning-muda);color:#7a5600}
+
+/* chat admin */
+.wa{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:30;background:#25D366;color:#fff;border-radius:999px;min-height:52px;min-width:52px;justify-content:center;padding:0 14px;display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.wa svg{width:28px;height:28px;fill:#fff}
+.wa span{display:none}
+@media (min-width:700px){.wa span{display:inline}.wa{padding:0 18px 0 14px}}
+body.tanpa-bar .wa{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+.muat{text-align:center;color:var(--redup);padding:40px 0;font-weight:700}
+footer{margin-top:28px;text-align:center;color:var(--redup);font-size:14px}
+footer img{width:44px;margin:0 auto 6px}
+</style>
+</head>
+<body class="tanpa-bar">
+
+<header class="kepala">
+  <div class="bungkus">
+    <button type="button" class="kembali" id="kembali" aria-label="Kembali">←</button>
+    <img src="../img/logo-putih.png" alt="Cheesy Pen Shells" onerror="this.src='../img/logo.png'">
+    <div class="merek"><b>CHEESY PEN SHELLS</b><small>Pesan online</small></div>
+    <button type="button" class="keranjang-ikon" id="ikonKeranjang" hidden aria-label="Buka keranjang">🛒 <span id="jumlahKeranjang">0</span></button>
+  </div>
+</header>
+
+<main class="bungkus" id="isi" aria-live="polite"><p class="muat">Memuat…</p></main>
+
+<div class="bar" id="bar" hidden>
+  <div class="bungkus">
+    <div class="info"><small id="barItem">0 paket</small><br><b id="barTotal">Rp 0</b></div>
+    <button type="button" class="utama" id="barLanjut" style="flex:none;min-width:150px">Lanjut ke pemesanan →</button>
+  </div>
+</div>
+
+<a class="wa" id="chatAdmin" href="https://wa.me/6287766444003" target="_blank" rel="noopener" aria-label="Chat admin lewat WhatsApp">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.4 15.1L2 22l5-1.6A9.9 9.9 0 1 0 12.04 2zm0 1.8a8.1 8.1 0 1 1-4.2 15l-.3-.2-2.9.9.9-2.8-.2-.3A8.1 8.1 0 0 1 12.04 3.8zm-3 4.1c-.2 0-.5.1-.7.3-.3.3-1 1-1 2.3s1 2.7 1.1 2.9c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.7-.4l-1.8-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.8-.4-1.9-.9-2.9-2.4-.1-.2 0-.3.1-.5l.5-.6c.1-.2.2-.3.2-.5s0-.3-.1-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4z"/></svg>
+  <span>Chat Admin</span>
+</a>
+
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/macros/s/AKfycbzShLEvpvRQ9sxlJXi9GhGgDbo3EkxVsLLRsU1YEPPBV6m44cL-nLLVDvp1wEYpekBDgA/exec';
+var ADMIN_WA = '6287766444003';
+var $ = function (id) { return document.getElementById(id); };
+var isi = $('isi'), katalog = null, katalogGalat = '', timer = null;
+
+/* ---------- penyimpanan di perangkat (boleh gagal: mode privat) ---------- */
+function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function baca(k, awal) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? awal : v; } catch (e) { return awal; } }
+var keranjang = baca('cps_keranjang', {});
+function riwayat() { return baca('cps_pesanan', []); }
+function ingatPesanan(p) {
+  var r = riwayat().filter(function (x) { return x.token !== p.token; });
+  r.unshift({ token: p.token, kode: p.kode, waktu: Date.now() });
+  simpan('cps_pesanan', r.slice(0, 15));
+}
+
+/* ---------- alat kecil ---------- */
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function foto(p) {
+  var f = String(p || '');
+  if (/^https?:\/\//i.test(f)) return f;
+  return '../img/' + (f || 'fresh-oyster.jpg').replace(/[^A-Za-z0-9._-]/g, '');
+}
+function galatGambar(img) { img.onerror = null; img.src = '../img/fresh-oyster.jpg'; }
+window.cpsGambar = galatGambar;
+function gambar(p, alt) { return '<img src="' + esc(foto(p)) + '" alt="' + esc(alt || '') + '" loading="lazy" onerror="cpsGambar(this)">'; }
+function pecahJson(r) {
+  return r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Toko online belum aktif. Silakan chat admin untuk memesan.'); } });
+}
+function panggilPost(aksi, data) {
+  return fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ aksi: aksi }, data || {})) })
+    .catch(function () { throw new Error('Tidak bisa terhubung. Periksa internet Anda, lalu coba lagi.'); })
+    .then(pecahJson).then(function (j) { if (!j.ok) throw new Error(j.pesan || 'Terjadi kesalahan.'); return j.data; });
+}
+function panggilGet(p, q) {
+  return fetch(API + '?p=' + p + (q || ''))
+    .catch(function () { throw new Error('Tidak bisa terhubung. Periksa internet Anda, lalu coba lagi.'); })
+    .then(pecahJson).then(function (j) { if (j && j.ok === false) throw new Error(j.pesan || 'Terjadi kesalahan.'); return j && j.data !== undefined ? j.data : j; });
+}
+function jumlahItem() { return Object.keys(keranjang).reduce(function (a, k) { return a + keranjang[k]; }, 0); }
+function produkDi(kode) { return katalog && katalog.produk.filter(function (p) { return p.kode === kode; })[0]; }
+function subtotal() { return Object.keys(keranjang).reduce(function (a, k) { var p = produkDi(k); return a + (p ? p.harga * keranjang[k] : 0); }, 0); }
+function bersihKeranjang() {
+  Object.keys(keranjang).forEach(function (k) { var p = produkDi(k); if (!p || p.harga <= 0 || p.habis || keranjang[k] < 1) delete keranjang[k]; });
+  simpan('cps_keranjang', keranjang);
+}
+function pesanWa(teks) { return 'https://wa.me/' + ((katalog && katalog.adminWa) || ADMIN_WA) + '?text=' + encodeURIComponent(teks); }
+function salinTeks(teks, tombol) {
+  function ok() { var a = tombol.textContent; tombol.textContent = 'Tersalin ✓'; setTimeout(function () { tombol.textContent = a; }, 1600); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(teks).then(ok, function () { window.prompt('Salin teks ini:', teks); });
+  else window.prompt('Salin teks ini:', teks);
+}
+
+/* ---------- bar atas & bawah ---------- */
+function segarkanBar(tampilBar) {
+  var n = jumlahItem();
+  $('jumlahKeranjang').textContent = n;
+  $('ikonKeranjang').hidden = n === 0;
+  var bar = $('bar');
+  bar.hidden = !(tampilBar && n > 0 && katalog);
+  document.body.classList.toggle('tanpa-bar', bar.hidden);
+  if (!bar.hidden) { $('barItem').textContent = n + ' paket di keranjang'; $('barTotal').textContent = rp(subtotal()); }
+}
+function atasHalaman(kembaliKe, judul) {
+  var k = $('kembali');
+  k.classList.toggle('tampil', !!kembaliKe);
+  k.onclick = function () { location.hash = kembaliKe || '#/'; };
+  document.title = (judul ? judul + ' – ' : '') + 'Pesan Online – Cheesy Pen Shells';
+  window.scrollTo(0, 0);
+}
+$('ikonKeranjang').onclick = function () { location.hash = '#/keranjang'; };
+$('barLanjut').onclick = function () { location.hash = '#/keranjang'; };
+
+/* ---------- katalog ---------- */
+function muatKatalog() {
+  if (katalog) return Promise.resolve(katalog);
+  return panggilGet('toko').then(function (k) { katalog = k; katalogGalat = ''; if (k.adminWa) $('chatAdmin').href = pesanWa('Halo Cheesy Pen Shells, saya mau tanya soal oyster fresh.'); return k; })
+    .catch(function (e) { katalogGalat = e.message; return null; });
+}
+
+/* ---------- halaman: pilihan ---------- */
+function halamanBeranda() {
+  atasHalaman(null); segarkanBar(false);
+  isi.innerHTML =
+    '<h1><span class="judul-kuas">Mau pesan apa?</span></h1>' +
+    '<p class="sub">Pilih dulu ya, kamu mau cari kami di bazaar atau pesan oyster fresh untuk dimasak sendiri.</p>' +
+    '<div class="pilihan">' +
+      '<a class="pilih" href="#/event"><img src="../img/menu-mozzarella.jpg" alt="Oyster bakar mozzarella"><div><h3>Menu Event</h3><p>Oyster bakar keju, garlic &amp; seafood mix. Dijual langsung di booth bazaar, cek kami ada di kota mana.</p><span class="lencana abu">Beli di booth</span></div></a>' +
+      '<a class="pilih" href="#/fresh"><img src="../img/fresh-oyster.jpg" alt="Oyster fresh"><div><h3>Oyster Fresh</h3><p>Oyster mentah segar langsung dari laut. Pilih Tahap 1, 2, atau 3 sesuai kebutuhan, dikirim ke alamat Anda.</p><span class="lencana">Bisa dipesan online</span></div></a>' +
+    '</div>' +
+    '<div class="tautan-kecil"><a class="tombol-kecil" href="#/lacak">🔎 Lacak pesanan</a><a class="tombol-kecil" href="../">Tentang kami</a></div>' +
+    '<footer><img src="../img/logo.png" alt="">Cheesy Pen Shells · @cheesypenshells</footer>';
+}
+
+/* ---------- halaman: menu event ---------- */
+var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function tglPendek(s) { var d = String(s).split('-'); return +d[2] + ' ' + BULAN[+d[1] - 1]; }
+function judulKata(s) { return String(s || '').replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+function halamanEvent() {
+  atasHalaman('#/', 'Menu Event'); segarkanBar(false);
+  isi.innerHTML =
+    '<h1><span class="judul-kuas">Menu Event</span></h1>' +
+    '<p class="sub">Menu bakar ini dijual langsung di booth kami saat bazaar. Tidak dipesan lewat website, cukup datang dan antre ya.</p>' +
+    '<div class="rak">' +
+      '<article><img src="../img/menu-garlic.jpg" alt="Oyster Bakar Garlic" loading="lazy"><h3>Garlic · 15K/pcs</h3></article>' +
+      '<article><img src="../img/menu-mozzarella.jpg" alt="Oyster Bakar Mozzarella" loading="lazy"><h3>Mozzarella · 20K/pcs</h3></article>' +
+      '<article><img src="../img/menu-seafood.jpg" alt="Oyster Bakar Seafood Mix" loading="lazy"><h3>Seafood Mix · 25K/pcs</h3></article>' +
+    '</div>' +
+    '<div class="kartu"><h2>Kami ada di sini</h2><ul class="jadwal" id="jadwalEvent"><li class="muat">Memuat jadwal…</li></ul>' +
+    '<div class="tautan-kecil"><a class="tombol-kecil" href="../#jadwal">Jadwal lengkap</a><a class="tombol-kecil" href="https://www.instagram.com/cheesypenshells/" target="_blank" rel="noopener">Instagram</a></div></div>' +
+    '<div class="kartu" style="text-align:center"><b>Mau oyster mentah untuk dimasak sendiri?</b><br><a class="utama" style="display:inline-flex;align-items:center;justify-content:center;margin-top:10px;text-decoration:none" href="#/fresh">Lihat Oyster Fresh →</a></div>';
+  panggilGet('jadwal').then(function (d) {
+    if (!Array.isArray(d)) throw new Error('x');
+    var hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    var daftar = d.filter(function (e) { return (e.selesai || e.mulai) >= hari; }).sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).slice(0, 4);
+    $('jadwalEvent').innerHTML = daftar.length ? daftar.map(function (e) {
+      var kini = e.mulai <= hari;
+      return '<li><div><b>' + esc(judulKata(e.kota)) + '</b><small>' + esc(judulKata(e.nama)) + ' · ' + tglPendek(e.mulai) + ' – ' + tglPendek(e.selesai || e.mulai) + '</small></div><span class="status-event ' + (kini ? '' : 'datang') + '">' + (kini ? 'Sedang buka' : 'Akan datang') + '</span></li>';
+    }).join('') : '<li>Jadwal berikutnya segera diumumkan. Ikuti Instagram kami.</li>';
+  }).catch(function () { var el = $('jadwalEvent'); if (el) el.innerHTML = '<li>Lihat jadwal terbaru di Instagram @cheesypenshells.</li>'; });
+}
+
+/* ---------- halaman: oyster fresh ---------- */
+function kartuProduk(p) {
+  var stokTeks = p.stok === null || p.stok === undefined ? '' : (p.habis ? '<div class="stok sedikit">Stok habis</div>' : (p.stok <= 3 ? '<div class="stok sedikit">Sisa ' + p.stok + ' paket</div>' : '<div class="stok ok">Stok tersedia</div>'));
+  var sedia = p.harga > 0 && !p.habis;
+  var jml = keranjang[p.kode] || 0;
+  return '<article class="kartu produk" data-kode="' + esc(p.kode) + '">' +
+    '<div class="foto">' + gambar(p.foto, p.nama) + '</div>' +
+    '<div class="isi"><span class="tag">' + esc(p.kategori || 'Oyster Fresh') + '</span><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p>' +
+    '<div class="harga">' + (p.harga > 0 ? rp(p.harga) + ' <small>/ ' + esc(p.satuan || 'paket') + '</small>' : '<small>Harga segera diumumkan</small>') + '</div>' + stokTeks +
+    (sedia ? '<div class="baris-beli"><div class="langkah"><button type="button" data-aksi="kurang" aria-label="Kurangi">−</button><output aria-live="polite">' + (jml || 1) + '</output><button type="button" data-aksi="tambah" aria-label="Tambah">+</button></div>' +
+      '<button type="button" class="utama" data-aksi="beli">' + (jml ? 'Perbarui (' + jml + ' di keranjang)' : 'Masukkan keranjang') + '</button></div>'
+      : '<div class="baris-beli"><button type="button" class="utama" disabled>' + (p.habis ? 'Stok habis' : 'Segera dibuka') + '</button></div>') +
+    '</div></article>';
+}
+function halamanFresh() {
+  atasHalaman('#/', 'Oyster Fresh'); segarkanBar(true);
+  isi.innerHTML = '<h1><span class="judul-kuas">Oyster Fresh</span></h1>' +
+    '<p class="sub">Oyster mentah segar dari laut, dikemas dalam kotak kayu berjerami atau styrofoam dingin supaya tetap hidup.</p>' +
+    '<div class="tahap"><div><b>Tahap 1</b><small>10 kg · rumahan<br>±50 biji</small></div><div><b>Tahap 2</b><small>50 kg · resto<br>±250 biji</small></div><div><b>Tahap 3</b><small>100 kg · industri<br>±500 biji</small></div></div>' +
+    '<div id="daftarProduk"><p class="muat">Memuat produk…</p></div>';
+  muatKatalog().then(function (k) {
+    if (location.hash !== '#/fresh') return;
+    var el = $('daftarProduk');
+    if (!k) { el.innerHTML = '<div class="galat">' + esc(katalogGalat || 'Toko belum bisa dimuat.') + '</div><a class="utama" style="display:flex;align-items:center;justify-content:center;margin-top:12px;text-decoration:none" href="' + esc(pesanWa('Halo Cheesy Pen Shells, saya mau pesan oyster fresh.')) + '" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>'; return; }
+    bersihKeranjang();
+    var catatan = k.buka ? '' : '<div class="catatan merah">' + esc(k.pesanTutup) + '</div>';
+    el.innerHTML = catatan + k.produk.map(kartuProduk).join('') +
+      '<div class="catatan"><b>Cara kerja:</b> pilih paket, isi alamat, transfer, lalu unggah bukti transfer. Pesanan dikumpulkan dulu <b>PO ' + esc(k.poHari) + '</b>, lalu dikirim lewat kurir instan (Grab/Gojek) dengan link pantau.</div>';
+    segarkanBar(true);
+    el.onclick = function (e) {
+      var t = e.target.closest('button[data-aksi]'); if (!t) return;
+      var kartu = t.closest('.produk'), kode = kartu.getAttribute('data-kode'), out = kartu.querySelector('output');
+      var n = Number(out.textContent) || 1, p = produkDi(kode);
+      var maks = Math.min(20, p && p.stok !== null && p.stok !== undefined ? p.stok : 20);
+      if (t.dataset.aksi === 'kurang') out.textContent = Math.max(1, n - 1);
+      if (t.dataset.aksi === 'tambah') out.textContent = Math.min(maks, n + 1);
+      if (t.dataset.aksi === 'beli') {
+        if (!k.buka) return;
+        keranjang[kode] = n; simpan('cps_keranjang', keranjang);
+        t.textContent = 'Perbarui (' + n + ' di keranjang)';
+        segarkanBar(true);
+      }
+    };
+  });
+}
+
+/* ---------- halaman: keranjang & pemesanan ---------- */
+function halamanKeranjang() {
+  atasHalaman('#/fresh', 'Keranjang'); segarkanBar(false);
+  isi.innerHTML = '<p class="muat">Memuat…</p>';
+  muatKatalog().then(function (k) {
+    if (location.hash !== '#/keranjang') return;
+    if (!k) { isi.innerHTML = '<div class="galat">' + esc(katalogGalat) + '</div>'; return; }
+    bersihKeranjang();
+    if (!jumlahItem()) { isi.innerHTML = '<h1><span class="judul-kuas">Keranjang</span></h1><div class="kartu" style="text-align:center">Keranjang masih kosong.<br><a class="utama" style="display:inline-flex;align-items:center;justify-content:center;margin-top:12px;text-decoration:none" href="#/fresh">Pilih oyster fresh</a></div>'; segarkanBar(false); return; }
+    var data = baca('cps_data', {});
+    var baris = Object.keys(keranjang).map(function (kode) {
+      var p = produkDi(kode);
+      return '<div class="baris-item" data-kode="' + esc(kode) + '"><img src="' + esc(foto(p.foto)) + '" alt="" onerror="cpsGambar(this)"><div class="n"><b>' + esc(p.nama) + '</b><small>' + rp(p.harga) + ' / ' + esc(p.satuan) + '</small></div>' +
+        '<div class="langkah"><button type="button" data-aksi="kurang" aria-label="Kurangi">−</button><output>' + keranjang[kode] + '</output><button type="button" data-aksi="tambah" aria-label="Tambah">+</button></div></div>';
+    }).join('');
+    isi.innerHTML = '<h1><span class="judul-kuas">Keranjang</span></h1>' +
+      '<div class="kartu" id="isiKeranjang">' + baris + '<div class="jumlah besar"><span>Subtotal</span><span id="subKeranjang">' + rp(subtotal()) + '</span></div></div>' +
+      '<form class="kartu" id="formPesan" novalidate><h2>Data pengiriman</h2>' +
+      '<label for="fNama">Nama penerima</label><input type="text" id="fNama" autocomplete="name" value="' + esc(data.nama) + '" required>' +
+      '<label for="fHp">Nomor HP aktif <small>(kurir akan menelepon)</small></label><input type="tel" id="fHp" inputmode="tel" autocomplete="tel" placeholder="0812xxxxxxxx" value="' + esc(data.hp) + '" required>' +
+      '<label for="fAlamat">Alamat lengkap <small>(jalan, nomor, RT/RW, kelurahan, kecamatan, kota)</small></label><textarea id="fAlamat" autocomplete="street-address" required>' + esc(data.alamat) + '</textarea>' +
+      '<label for="fPatokan">Patokan <small>(warna pagar, dekat apa, lantai berapa)</small></label><input type="text" id="fPatokan" value="' + esc(data.patokan) + '" required>' +
+      '<label for="fCatatan">Catatan <small>(opsional)</small></label><input type="text" id="fCatatan">' +
+      '<div class="catatan">Pastikan alamat detail dan HP aktif. Kurir Grab/Gojek akan menelepon saat mengantar. ' + esc(k.ongkirInfo) + '</div>' +
+      '<div class="galat" id="galatPesan" hidden></div>' +
+      '<div class="baris-beli"><button type="submit" class="utama" id="kirimPesan">Buat pesanan &amp; lanjut bayar</button></div></form>';
+    $('isiKeranjang').onclick = function (e) {
+      var t = e.target.closest('button[data-aksi]'); if (!t) return;
+      var kode = t.closest('.baris-item').getAttribute('data-kode'), n = keranjang[kode], p = produkDi(kode);
+      var maks = Math.min(20, p.stok !== null && p.stok !== undefined ? p.stok : 20);
+      n = t.dataset.aksi === 'tambah' ? Math.min(maks, n + 1) : n - 1;
+      if (n < 1) delete keranjang[kode]; else keranjang[kode] = n;
+      simpan('cps_keranjang', keranjang);
+      halamanKeranjang();
+    };
+    $('formPesan').onsubmit = function (e) {
+      e.preventDefault();
+      var f = { nama: $('fNama').value, hp: $('fHp').value, alamat: $('fAlamat').value, patokan: $('fPatokan').value, catatan: $('fCatatan').value };
+      simpan('cps_data', { nama: f.nama, hp: f.hp, alamat: f.alamat, patokan: f.patokan });
+      var tmb = $('kirimPesan'), galat = $('galatPesan');
+      galat.hidden = true; tmb.disabled = true; tmb.textContent = 'Membuat pesanan…';
+      f.items = Object.keys(keranjang).map(function (kode) { return { kode: kode, qty: keranjang[kode] }; });
+      panggilPost('pesan', f).then(function (p) {
+        ingatPesanan(p); keranjang = {}; simpan('cps_keranjang', keranjang); katalog = null;
+        location.hash = '#/bayar/' + p.token;
+      }).catch(function (er) { galat.textContent = er.message; galat.hidden = false; tmb.disabled = false; tmb.textContent = 'Buat pesanan & lanjut bayar'; galat.scrollIntoView({ block: 'center' }); });
+    };
+  });
+}
+
+/* ---------- halaman: pembayaran & status ---------- */
+var LANGKAH = ['Pesanan dibuat', 'Transfer & bukti', 'Diverifikasi admin', 'Antrean PO', 'Dikirim', 'Selesai'];
+function posisiStatus(s) { return { 'MENUNGGU BAYAR': 1, 'MENUNGGU VERIFIKASI': 2, 'PO': 3, 'DIKIRIM': 4, 'SELESAI': 5, 'BATAL': -1 }[s]; }
+function garisWaktu(p) {
+  if (p.status === 'BATAL') return '<div class="galat">Pesanan ini dibatalkan.' + (p.catatanAdmin ? ' ' + esc(p.catatanAdmin) : '') + '</div>';
+  var pos = posisiStatus(p.status);
+  return '<ol class="garis-waktu">' + LANGKAH.map(function (l, i) {
+    var cls = i < pos ? 'selesai' : (i === pos ? 'kini' : '');
+    var ket = '';
+    if (i === 3 && i <= pos) ket = '<small>Pesanan dikumpulkan dulu, PO ' + esc(p.poHari) + '</small>';
+    if (i === 4 && p.status === 'DIKIRIM' && p.linkKirim) ket = '<small>Pantau kurir lewat tombol di bawah</small>';
+    return '<li class="' + cls + '"><i></i>' + l + ket + '</li>';
+  }).join('') + '</ol>';
+}
+function kotakNilai(p) {
+  if (p.bintang) return '<div class="catatan hijau">Terima kasih atas penilaian Anda: ' + '★'.repeat(p.bintang) + '</div>';
+  if (!p.bisaNilai) return '';
+  return '<div class="kartu" id="kotakNilai"><h2>Bagaimana oysternya?</h2><p class="sub">Terima kasih sudah order! Bantu kami dengan review ya.</p>' +
+    '<div class="bintang" id="bintang">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-b="' + n + '" aria-label="' + n + ' bintang">★</button>'; }).join('') + '</div>' +
+    '<label for="ulasan">Ulasan <small>(opsional)</small></label><textarea id="ulasan"></textarea>' +
+    '<div class="galat" id="galatNilai" hidden></div><div class="baris-beli"><button type="button" class="utama" id="kirimNilai" disabled>Kirim ulasan</button></div></div>';
+}
+function pasangNilai(p) {
+  var kotak = $('kotakNilai'); if (!kotak) return;
+  var pilih = 0, bt = $('bintang').querySelectorAll('button');
+  $('bintang').onclick = function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    pilih = Number(t.dataset.b);
+    bt.forEach(function (b) { b.classList.toggle('nyala', Number(b.dataset.b) <= pilih); });
+    $('kirimNilai').disabled = false;
+  };
+  $('kirimNilai').onclick = function () {
+    var tmb = this; tmb.disabled = true;
+    panggilPost('nilai', { token: p.token, bintang: pilih, ulasan: $('ulasan').value }).then(function () { tampilPesanan(p.token, true); })
+      .catch(function (er) { $('galatNilai').textContent = er.message; $('galatNilai').hidden = false; tmb.disabled = false; });
+  };
+}
+function bagianBayar(p) {
+  var s = String(p.total);
+  var depan = s.slice(0, -3), belakang = s.slice(-3);
+  var angka = Number(depan || 0).toLocaleString('id-ID') + '.';
+  if (!p.bisaUnggah) return '';
+  return '<div class="kartu"><h2>Transfer pembayaran</h2>' +
+    '<div class="total-bayar"><small>Total transfer (sampai 3 digit terakhir)</small><b>Rp ' + angka + '<em>' + esc(belakang) + '</em></b><small>Termasuk kode unik ' + rp(p.kodeUnik) + '. Jangan dibulatkan, supaya admin bisa mencocokkan.</small></div>' +
+    '<div class="rek"><div><small>' + esc(p.bank) + ' · a.n. ' + esc(p.atasNama) + '</small><b>' + esc(p.rekening) + '</b></div><button type="button" class="salin" data-salin="' + esc(p.rekening) + '">Salin</button></div>' +
+    '<div style="margin-top:8px;text-align:right"><button type="button" class="salin" data-salin="' + esc(String(p.total)) + '">Salin nominal</button></div>' +
+    '<ol class="langkah-bayar"><li><span>Transfer <b>persis ' + rp(p.total) + '</b> ke rekening di atas.</span></li><li><span>Foto atau screenshot bukti transfer.</span></li><li><span>Unggah di bawah ini. Admin akan mengecek nama, tanggal, jam, dan 3 digit terakhir.</span></li></ol></div>' +
+    '<div class="kartu"><h2>' + (p.sudahBukti ? 'Bukti sudah dikirim' : 'Unggah bukti transfer') + '</h2>' +
+    (p.catatanAdmin ? '<div class="galat">' + esc(p.catatanAdmin) + '</div>' : '') +
+    (p.sudahBukti ? '<div class="catatan hijau">Bukti Anda sedang dicek admin. Anda boleh mengunggah ulang kalau salah foto.</div>' : '') +
+    '<div class="unggah"><input type="file" id="fBukti" accept="image/*" aria-label="Pilih foto bukti transfer"><div id="pratinjau"></div></div>' +
+    '<div class="galat" id="galatBukti" hidden></div>' +
+    '<div class="baris-beli"><button type="button" class="utama" id="kirimBukti" disabled>Kirim bukti transfer</button></div></div>';
+}
+function kecilkan(file, maks) {
+  return new Promise(function (res, rej) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var s = Math.min(1, maks / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function () { rej(new Error('Foto tidak terbaca. Coba pilih foto lain.')); };
+    img.src = url;
+  });
+}
+function pasangBayar(p) {
+  document.querySelectorAll('[data-salin]').forEach(function (b) { b.onclick = function () { salinTeks(b.getAttribute('data-salin'), b); }; });
+  var inp = $('fBukti'); if (!inp) return;
+  var data = '';
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0]; data = ''; $('kirimBukti').disabled = true;
+    if (!f) return;
+    kecilkan(f, 1400).then(function (d) { data = d; $('pratinjau').innerHTML = '<img src="' + d + '" alt="Pratinjau bukti transfer">'; $('kirimBukti').disabled = false; $('galatBukti').hidden = true; })
+      .catch(function (er) { $('galatBukti').textContent = er.message; $('galatBukti').hidden = false; });
+  };
+  $('kirimBukti').onclick = function () {
+    var tmb = this; tmb.disabled = true; tmb.textContent = 'Mengirim…';
+    panggilPost('bukti', { token: p.token, foto: data }).then(function () { tampilPesanan(p.token, true); })
+      .catch(function (er) { $('galatBukti').textContent = er.message; $('galatBukti').hidden = false; tmb.disabled = false; tmb.textContent = 'Kirim bukti transfer'; });
+  };
+}
+function tampilPesanan(token, tahanScroll) {
+  clearInterval(timer);
+  var mode = location.hash.indexOf('#/bayar/') === 0 ? 'bayar' : 'pesanan';
+  atasHalaman('#/', mode === 'bayar' ? 'Pembayaran' : 'Status pesanan'); segarkanBar(false);
+  panggilGet('lacak', '&t=' + encodeURIComponent(token)).then(function (p) {
+    if (location.hash.indexOf(token) < 0) return;
+    ingatPesanan(p);
+    var y = window.scrollY;
+    var judul = p.bisaUnggah && mode === 'bayar' ? 'Satu langkah lagi!' : 'Status pesanan';
+    var final = p.status === 'SELESAI' || p.status === 'BATAL';
+    var tombolKurir = p.status === 'DIKIRIM' && p.linkKirim ? '<a class="utama kuning" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px" href="' + esc(p.linkKirim) + '" target="_blank" rel="noopener">📍 Pantau kurir (' + esc(p.kurir) + ')</a>' : '';
+    isi.innerHTML = '<h1><span class="judul-kuas">' + judul + '</span></h1>' +
+      '<div class="kartu" style="text-align:center"><small class="sub">Kode pesanan</small><div class="kode">' + esc(p.kode) + '</div><small class="sub">Simpan halaman ini atau kode di atas untuk melacak pesanan.</small></div>' +
+      bagianBayar(p) +
+      '<div class="kartu"><h2>Status: ' + esc(p.label) + '</h2>' + garisWaktu(p) + tombolKurir + '</div>' +
+      '<div class="kartu"><h2>Rincian</h2>' + p.item.map(function (i) { return '<div class="jumlah"><span>' + i.qty + '× ' + esc(i.nama) + '</span><span>' + rp(i.harga * i.qty) + '</span></div>'; }).join('') +
+      '<div class="jumlah"><span>Kode unik</span><span>' + rp(p.kodeUnik) + '</span></div><div class="jumlah besar"><span>Total transfer</span><span>' + rp(p.total) + '</span></div>' +
+      '<p class="sub">Penerima: ' + esc(p.nama) + ' · HP ' + esc(p.hp) + '</p></div>' +
+      kotakNilai(p) +
+      '<div class="tautan-kecil"><a class="tombol-kecil" target="_blank" rel="noopener" href="' + esc(pesanWa('Halo admin Cheesy Pen Shells, saya mau tanya pesanan ' + p.kode)) + '">💬 Tanya admin</a><a class="tombol-kecil" href="#/">Beranda</a></div>';
+    pasangBayar(p); pasangNilai(p);
+    if (tahanScroll) window.scrollTo(0, y);
+    if (!final) timer = setInterval(function () { if (!document.hidden && (location.hash.indexOf(token) > 0) && !(document.activeElement && document.activeElement.tagName === 'TEXTAREA')) {
+      panggilGet('lacak', '&t=' + encodeURIComponent(token)).then(function (b) { if (b.status !== p.status || b.sudahBukti !== p.sudahBukti) tampilPesanan(token, true); }).catch(function () {}); } }, 20000);
+  }).catch(function (er) {
+    isi.innerHTML = '<h1><span class="judul-kuas">Pesanan</span></h1><div class="galat">' + esc(er.message) + '</div><div class="tautan-kecil"><a class="tombol-kecil" href="#/lacak">Lacak dengan kode</a><a class="tombol-kecil" href="#/">Beranda</a></div>';
+  });
+}
+
+/* ---------- halaman: lacak ---------- */
+function halamanLacak() {
+  atasHalaman('#/', 'Lacak pesanan'); segarkanBar(false);
+  var r = riwayat();
+  isi.innerHTML = '<h1><span class="judul-kuas">Lacak pesanan</span></h1>' +
+    (r.length ? '<div class="kartu"><h2>Pesanan di perangkat ini</h2>' + r.map(function (x) { return '<a class="tombol-kecil" style="display:block;margin-top:8px" href="#/pesanan/' + esc(x.token) + '">' + esc(x.kode) + '</a>'; }).join('') + '</div>' : '') +
+    '<form class="kartu" id="formLacak"><h2>Cari dengan kode</h2><label for="lKode">Kode pesanan</label><input type="text" id="lKode" placeholder="CPS-261205-AB12" autocapitalize="characters">' +
+    '<label for="lHp">4 digit terakhir nomor HP</label><input type="tel" id="lHp" inputmode="numeric" maxlength="4" placeholder="1234">' +
+    '<div class="galat" id="galatLacak" hidden></div><div class="baris-beli"><button type="submit" class="utama">Cari pesanan</button></div></form>';
+  $('formLacak').onsubmit = function (e) {
+    e.preventDefault();
+    panggilGet('lacak', '&k=' + encodeURIComponent($('lKode').value.trim()) + '&h=' + encodeURIComponent($('lHp').value.trim())).then(function (p) { ingatPesanan(p); location.hash = '#/pesanan/' + p.token; })
+      .catch(function (er) { $('galatLacak').textContent = er.message; $('galatLacak').hidden = false; });
+  };
+}
+
+/* ---------- penghubung halaman ---------- */
+function rute() {
+  clearInterval(timer);
+  var h = location.hash || '#/';
+  var m;
+  if (h === '#/' || h === '#' || h === '') return halamanBeranda();
+  if (h === '#/event') return halamanEvent();
+  if (h === '#/fresh') return halamanFresh();
+  if (h === '#/keranjang') return halamanKeranjang();
+  if (h === '#/lacak') return halamanLacak();
+  if ((m = h.match(/^#\/(bayar|pesanan)\/([a-z0-9]+)$/i))) return tampilPesanan(m[2]);
+  halamanBeranda();
+}
+window.addEventListener('hashchange', rute);
+segarkanBar(false);
+muatKatalog().then(function () { segarkanBar(false); });
+rute();
+})();
+</script>
+</body>
+</html>

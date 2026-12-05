@@ -52,7 +52,10 @@ function MULAI_PASANG() {
   tab_('Antrian', KOLOM_ANTRIAN);
   tab_('Komplain', KOLOM_KOMPLAIN);
   tab_('Sesi Kasir', KOLOM_SESI);
+  produkSemua_();
+  tab_('Pesanan Online', KOLOM_PESANAN_ONLINE);
   folder_();
+  folderToko_();
   PASANG_PEMBERSIH();
   PASANG_CADANGAN();
   var t = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
@@ -901,6 +904,349 @@ function kirimKomplain(f) {
   return true;
 }
 
+// ---------------------------------------------------------------- toko online (oyster fresh)
+// Website toko (GitHub Pages: docs/pesan/) memanggil fungsi di bawah lewat doGet (?p=toko, ?p=lacak) dan doPost (JSON).
+// Tab: "Produk" (harga/stok, diatur dari halaman admin) dan "Pesanan Online". Bukti transfer disimpan PRIVAT di Drive owner.
+var KOLOM_PRODUK = [
+  ['kode', 'Kode'], ['kategori', 'Kategori'], ['nama', 'Nama'], ['deskripsi', 'Deskripsi'], ['harga', 'Harga (Rp)'],
+  ['satuan', 'Satuan'], ['stok', 'Stok (kosong = tanpa batas)'], ['foto', 'Foto (nama file di img/ atau URL)'], ['aktif', 'Aktif'], ['urut', 'Urut'],
+];
+var KOLOM_PESANAN_ONLINE = [
+  ['kode', 'Kode Pesanan'], ['token', 'Token'], ['waktu', 'Waktu'], ['nama', 'Nama'], ['hp', 'HP'], ['alamat', 'Alamat'],
+  ['patokan', 'Patokan'], ['catatan', 'Catatan Pembeli'], ['item', 'Item (JSON)'], ['ringkas', 'Ringkasan'], ['subtotal', 'Subtotal (Rp)'],
+  ['kode_unik', 'Kode Unik'], ['total', 'Total Transfer (Rp)'], ['status', 'Status'], ['bukti', 'Bukti Transfer (ID file)'],
+  ['bukti_waktu', 'Waktu Bukti'], ['kurir', 'Kurir'], ['link_kirim', 'Link Pantau Kurir'], ['catatan_admin', 'Catatan Admin'],
+  ['waktu_status', 'Waktu Status'], ['bintang', 'Bintang'], ['ulasan', 'Ulasan'], ['notif', 'Notif Bot'],
+];
+var ST_TOKO = { BAYAR: 'MENUNGGU BAYAR', VERIF: 'MENUNGGU VERIFIKASI', PO: 'PO', KIRIM: 'DIKIRIM', SELESAI: 'SELESAI', BATAL: 'BATAL' };
+var LABEL_TOKO = {
+  'MENUNGGU BAYAR': 'Menunggu pembayaran', 'MENUNGGU VERIFIKASI': 'Menunggu verifikasi admin', 'PO': 'Pesanan masuk antrean PO',
+  'DIKIRIM': 'Sedang dikirim', 'SELESAI': 'Selesai', 'BATAL': 'Dibatalkan',
+};
+// Harga 0 = belum diatur: produk tampil "segera" dan belum bisa dipesan. Owner mengisinya dari halaman admin.
+var PRODUK_AWAL = [
+  ['FRESH-10', 'Oyster Fresh', 'Tahap 1 · Rumahan · 10 kg', 'Sekitar 50 biji (±5 biji per kg), pas untuk keluarga di rumah. Dikirim dalam kotak kayu berisi jerami kering agar tetap hidup dan dingin.', 0, 'paket 10 kg', '', 'fresh-oyster.jpg', 'ya', 1],
+  ['FRESH-50', 'Oyster Fresh', 'Tahap 2 · Resto · 50 kg', 'Sekitar 250 biji, untuk restoran dan usaha kuliner. Dikemas dalam styrofoam dingin.', 0, 'paket 50 kg', '', 'oyster-es.jpg', 'ya', 2],
+  ['FRESH-100', 'Oyster Fresh', 'Tahap 3 · Industri · 100 kg', 'Sekitar 500 biji, untuk industri dan pasokan besar. Dikemas dalam beberapa styrofoam dingin.', 0, 'paket 100 kg', '', 'oyster-segar.jpg', 'ya', 3],
+];
+var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info'];
+
+function folderToko_() {
+  var id = prop_('FOLDER_TOKO');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* dibuat ulang */ } }
+  var f = DriveApp.createFolder('CPS TOKO ONLINE (bukti transfer, PRIVAT)');
+  PropertiesService.getScriptProperties().setProperty('FOLDER_TOKO', f.getId());
+  return f;
+}
+
+function bersih_(s, maks) { return String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maks); }
+// 0812-xxx / +62812xxx / 812xxx -> 62812xxx; selain itu kosong.
+function normalHp_(v) {
+  var d = String(v || '').replace(/\D/g, '');
+  if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+  else if (d.indexOf('8') === 0) d = '62' + d;
+  return /^62\d{8,13}$/.test(d) ? d : '';
+}
+function rupiah_(n) { return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+function setelanToko_() {
+  return {
+    buka: atur_('toko_buka') !== '0',
+    pesanTutup: atur_('toko_pesan_tutup') || 'Pemesanan sedang ditutup sementara. Silakan hubungi admin lewat WhatsApp.',
+    bank: atur_('rekening_bank') || 'BCA',
+    rekening: atur_('rekening_no') || '127023691',
+    atasNama: atur_('rekening_nama') || 'George Vallentino',
+    adminWa: atur_('admin_wa') || '6287766444003',
+    poHari: atur_('po_hari') || '2-3 hari',
+    ongkirInfo: atur_('ongkir_info') || 'Pengiriman memakai kurir instan (Grab / Gojek). Ongkir mengikuti tarif kurir dan dikonfirmasi admin lewat WhatsApp.',
+  };
+}
+
+function produkSemua_() {
+  var t = tab_('Produk', KOLOM_PRODUK);
+  var baris = baca_(t);
+  if (!baris.length) {
+    PRODUK_AWAL.forEach(function (p) {
+      var o = {};
+      KOLOM_PRODUK.forEach(function (k, i) { o[k[0]] = p[i]; });
+      tulisBaris_(t, o);
+    });
+    baris = baca_(t);
+  }
+  return { t: t, baris: baris.map(function (r) {
+    var stok = String(r.stok === undefined || r.stok === null ? '' : r.stok).trim();
+    return { _baris: r._baris, kode: String(r.kode), kategori: String(r.kategori || ''), nama: String(r.nama || ''), deskripsi: String(r.deskripsi || ''),
+      harga: Number(r.harga) || 0, satuan: String(r.satuan || ''), stok: stok === '' ? null : Number(stok), foto: String(r.foto || ''),
+      aktif: String(r.aktif || '').toLowerCase() !== 'tidak', urut: Number(r.urut) || 99 };
+  }).sort(function (a, b) { return a.urut - b.urut; }) };
+}
+
+// Katalog untuk halaman publik.
+function tokoPublik() {
+  var s = setelanToko_();
+  var produk = produkSemua_().baris.filter(function (p) { return p.aktif; }).map(function (p) {
+    return { kode: p.kode, kategori: p.kategori, nama: p.nama, deskripsi: p.deskripsi, harga: p.harga, satuan: p.satuan, foto: p.foto,
+      stok: p.stok, habis: p.stok !== null && p.stok <= 0, segera: p.harga <= 0 };
+  });
+  return { buka: s.buka, pesanTutup: s.pesanTutup, produk: produk, bank: s.bank, rekening: s.rekening, atasNama: s.atasNama,
+    adminWa: s.adminWa, poHari: s.poHari, ongkirInfo: s.ongkirInfo };
+}
+
+// Pembatas pesanan beruntun (anti-spam): 5 per nomor HP dan 200 seluruhnya per jam.
+function batasLaju_(hp) {
+  var c = CacheService.getScriptCache();
+  var a = 'laju:' + hp, b = 'laju:semua';
+  var na = Number(c.get(a) || 0) + 1, nb = Number(c.get(b) || 0) + 1;
+  if (na > 5 || nb > 200) throw new Error('Terlalu banyak pesanan dalam waktu singkat. Coba lagi nanti atau hubungi admin lewat WhatsApp.');
+  c.put(a, String(na), 3600); c.put(b, String(nb), 3600);
+}
+
+// Tiga digit terakhir total transfer dibuat unik per pesanan (acak, tidak sama dengan pesanan 14 hari terakhir yang masih tercatat),
+// supaya owner bisa mencocokkan transfer di mutasi bank. Pertama dicoba tambahan Rp 1-199; kalau terpakai semua, sampai Rp 999.
+function kodeUnik_(subtotal, semua) {
+  var pakai = {};
+  var batas = Date.now() - 14 * 86400000;
+  semua.forEach(function (o) {
+    var w = waktuDate_(o.waktu);
+    if (o.status === ST_TOKO.BATAL) return;
+    if (o.status === ST_TOKO.BAYAR || o.status === ST_TOKO.VERIF || (w && w.getTime() >= batas)) pakai[Number(o.total) % 1000] = true;
+  });
+  var rentang = [199, 999];
+  for (var r = 0; r < rentang.length; r++) {
+    for (var i = 0; i < 400; i++) {
+      var k = 1 + Math.floor(Math.random() * rentang[r]);
+      var akhir = (subtotal + k) % 1000;
+      if (akhir !== 0 && !pakai[akhir]) return k;
+    }
+  }
+  throw new Error('Sistem pembayaran sedang penuh. Mohon coba lagi sebentar lagi atau hubungi admin.');
+}
+
+function kodePesanan_(semua) {
+  var abj = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var ada = {};
+  semua.forEach(function (o) { ada[String(o.kode)] = true; });
+  for (var n = 0; n < 50; n++) {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += abj.charAt(Math.floor(Math.random() * abj.length));
+    var kode = 'CPS-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMdd') + '-' + s;
+    if (!ada[kode]) return kode;
+  }
+  throw new Error('Gagal membuat kode pesanan, coba lagi.');
+}
+
+function bacaPesanan_() { var t = tab_('Pesanan Online', KOLOM_PESANAN_ONLINE); return { t: t, baris: baca_(t) }; }
+function cariPesanan_(semua, f) {
+  var tok = String(f.t || f.token || '').replace(/[^a-z0-9]/gi, '');
+  var kode = String(f.k || f.kode || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  var hp4 = String(f.h || f.hp4 || '').replace(/\D/g, '').slice(-4);
+  var cocok = semua.filter(function (o) {
+    if (tok) return String(o.token) === tok;
+    return kode && String(o.kode) === kode && hp4.length === 4 && String(o.hp).slice(-4) === hp4;
+  })[0];
+  return cocok || null;
+}
+
+// Pesanan baru dari website. Harga dan stok SELALU dihitung ulang di server (isi keranjang dari browser tidak dipercaya).
+function buatPesananToko(f) {
+  var s = setelanToko_();
+  if (!s.buka) throw new Error(s.pesanTutup);
+  var nama = bersih_(f.nama, 60);
+  if (nama.length < 2) throw new Error('Mohon isi nama penerima.');
+  var hp = normalHp_(f.hp);
+  if (!hp) throw new Error('Nomor HP belum benar. Contoh: 0812xxxxxxxx (harus aktif karena kurir akan menelepon).');
+  var alamat = bersih_(f.alamat, 300);
+  if (alamat.length < 15) throw new Error('Alamat belum lengkap. Tulis jalan, nomor, RT/RW, kelurahan, kecamatan, kota.');
+  var patokan = bersih_(f.patokan, 200);
+  if (patokan.length < 5) throw new Error('Mohon tulis patokan yang jelas (warna pagar, dekat apa) supaya kurir mudah menemukan.');
+  var catatan = bersih_(f.catatan, 300);
+  batasLaju_(hp);
+  return kunci_(function () {
+    var pr = produkSemua_();
+    var item = [], subtotal = 0;
+    (f.items || []).forEach(function (x) {
+      var p = pr.baris.filter(function (q) { return q.kode === String(x.kode); })[0];
+      var qty = Math.floor(Number(x.qty) || 0);
+      if (!p || !p.aktif || qty < 1) return;
+      if (qty > 20) throw new Error('Maksimal 20 paket per produk. Untuk jumlah lebih besar hubungi admin.');
+      if (p.harga <= 0) throw new Error(p.nama + ' belum dibuka untuk dipesan.');
+      if (p.stok !== null && p.stok < qty) throw new Error('Stok ' + p.nama + ' tinggal ' + p.stok + '.');
+      if (item.some(function (y) { return y.kode === p.kode; })) throw new Error('Produk ganda di keranjang.');
+      item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty: qty, harga: p.harga });
+      subtotal += p.harga * qty;
+    });
+    if (!item.length) throw new Error('Keranjang masih kosong.');
+    var ps = bacaPesanan_();
+    var k = kodeUnik_(subtotal, ps.baris);
+    var o = {
+      kode: kodePesanan_(ps.baris), token: Utilities.getUuid().replace(/-/g, '').slice(0, 20), waktu: sekarang_(), nama: nama, hp: hp,
+      alamat: alamat, patokan: patokan, catatan: catatan, item: JSON.stringify(item),
+      ringkas: item.map(function (y) { return y.qty + '× ' + y.nama; }).join('; '), subtotal: subtotal, kode_unik: k, total: subtotal + k,
+      status: ST_TOKO.BAYAR, waktu_status: sekarang_(),
+    };
+    tulisBaris_(ps.t, o);
+    item.forEach(function (y) {
+      var p = pr.baris.filter(function (q) { return q.kode === y.kode; })[0];
+      if (p && p.stok !== null) ubah_(pr.t, p._baris, { stok: p.stok - y.qty });
+    });
+    return ringkasPesanan_(o, s);
+  });
+}
+
+function maskHp_(hp) { var h = String(hp || ''); return h.length > 4 ? '••••' + h.slice(-4) : h; }
+// Isi yang aman ditampilkan ke pembeli (tanpa alamat & nomor HP lengkap).
+function ringkasPesanan_(o, s) {
+  s = s || setelanToko_();
+  var st = String(o.status);
+  var item = []; try { item = JSON.parse(o.item || '[]'); } catch (e) { item = []; }
+  return {
+    kode: String(o.kode), token: String(o.token), status: st, label: LABEL_TOKO[st] || st, nama: String(o.nama), hp: maskHp_(o.hp),
+    ringkas: String(o.ringkas || ''), item: item, subtotal: Number(o.subtotal) || 0, kodeUnik: Number(o.kode_unik) || 0, total: Number(o.total) || 0,
+    waktu: waktuStr_(o.waktu), waktuStatus: waktuStr_(o.waktu_status), sudahBukti: !!o.bukti,
+    linkKirim: String(o.link_kirim || ''), kurir: String(o.kurir || ''), catatanAdmin: String(o.catatan_admin || ''),
+    bisaUnggah: st === ST_TOKO.BAYAR || st === ST_TOKO.VERIF, bisaNilai: (st === ST_TOKO.KIRIM || st === ST_TOKO.SELESAI) && !Number(o.bintang),
+    bintang: Number(o.bintang) || 0, bank: s.bank, rekening: s.rekening, atasNama: s.atasNama, poHari: s.poHari, adminWa: s.adminWa,
+  };
+}
+
+function lacakPesanan(f) {
+  var o = cariPesanan_(bacaPesanan_().baris, f);
+  if (!o) throw new Error('Pesanan tidak ditemukan. Cek kode pesanan dan 4 digit terakhir HP Anda.');
+  return ringkasPesanan_(o);
+}
+
+// Foto bukti transfer dari pembeli (sudah diperkecil di browser). Disimpan PRIVAT di Drive owner.
+function unggahBukti(f) {
+  var dataUrl = String(f.foto || '');
+  if (dataUrl.length > 3500000) throw new Error('Foto terlalu besar. Coba foto ulang atau screenshot saja.');
+  return kunci_(function () {
+    var ps = bacaPesanan_();
+    var o = cariPesanan_(ps.baris, { t: f.token });
+    if (!o) throw new Error('Pesanan tidak ditemukan.');
+    if (o.status !== ST_TOKO.BAYAR && o.status !== ST_TOKO.VERIF) throw new Error('Pesanan ini sudah tidak menunggu bukti transfer.');
+    var m = dataUrl.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+    if (!m) throw new Error('Foto tidak terbaca. Pilih foto atau screenshot bukti transfer.');
+    var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'bukti-' + o.kode + '.jpg');
+    var file = folderToko_().createFile(blob);
+    ubah_(ps.t, o._baris, { bukti: file.getId(), bukti_waktu: sekarang_(), status: ST_TOKO.VERIF, waktu_status: sekarang_(), notif: String(o.notif || '').replace(/B/g, '') });
+    o.status = ST_TOKO.VERIF; o.bukti = file.getId();
+    return ringkasPesanan_(o);
+  });
+}
+
+function nilaiToko(f) {
+  var b = Math.floor(Number(f.bintang) || 0);
+  if (b < 1 || b > 5) throw new Error('Pilih 1 sampai 5 bintang.');
+  return kunci_(function () {
+    var ps = bacaPesanan_();
+    var o = cariPesanan_(ps.baris, { t: f.token });
+    if (!o) throw new Error('Pesanan tidak ditemukan.');
+    if (o.status !== ST_TOKO.KIRIM && o.status !== ST_TOKO.SELESAI) throw new Error('Penilaian bisa diberikan setelah pesanan dikirim.');
+    ubah_(ps.t, o._baris, { bintang: b, ulasan: bersih_(f.ulasan, 300) });
+    return true;
+  });
+}
+
+// Semua tindakan admin: PIN owner atau PIN PIC (dikunci kalau salah berulang). Tidak ada PIN yang tersimpan di halaman.
+function adminToko(f) {
+  cekPinPic_(f.pin);
+  var op = String(f.op || '');
+  var s = setelanToko_();
+  if (op === 'daftar') {
+    var ps = bacaPesanan_();
+    var urut = ps.baris.slice().sort(function (a, b) { return waktuStr_(b.waktu).localeCompare(waktuStr_(a.waktu)); }).slice(0, 300);
+    var hitung = {};
+    ps.baris.forEach(function (o) { hitung[o.status] = (hitung[o.status] || 0) + 1; });
+    return {
+      pesanan: urut.map(function (o) {
+        var r = ringkasPesanan_(o, s);
+        r.hpLengkap = String(o.hp); r.alamat = String(o.alamat); r.patokan = String(o.patokan); r.catatan = String(o.catatan || '');
+        return r;
+      }),
+      hitung: hitung, produk: produkSemua_().baris, setelan: s,
+    };
+  }
+  if (op === 'bukti') {
+    var o1 = cariPesanan_(bacaPesanan_().baris, { t: f.token });
+    if (!o1 || !o1.bukti) throw new Error('Belum ada bukti transfer.');
+    var blob = DriveApp.getFileById(String(o1.bukti)).getBlob();
+    return { dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+  }
+  if (op === 'produk') {
+    return kunci_(function () {
+      var pr = produkSemua_();
+      var kode = bersih_(f.kode, 30).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (!kode) throw new Error('Kode produk kosong.');
+      var ada = pr.baris.filter(function (p) { return p.kode === kode; })[0];
+      var nilai = {};
+      ['kategori', 'nama', 'deskripsi', 'satuan', 'foto'].forEach(function (k) { if (f[k] !== undefined) nilai[k] = bersih_(f[k], k === 'deskripsi' ? 500 : 120); });
+      if (f.harga !== undefined) nilai.harga = Math.max(0, Math.round(Number(f.harga) || 0));
+      if (f.stok !== undefined) nilai.stok = String(f.stok).trim() === '' ? '' : Math.max(0, Math.round(Number(f.stok) || 0));
+      if (f.aktif !== undefined) nilai.aktif = f.aktif ? 'ya' : 'tidak';
+      if (f.urut !== undefined) nilai.urut = Math.round(Number(f.urut) || 99);
+      if (ada) ubah_(pr.t, ada._baris, nilai);
+      else { nilai.kode = kode; nilai.aktif = nilai.aktif || 'ya'; tulisBaris_(pr.t, nilai); }
+      return { ok: true };
+    });
+  }
+  if (op === 'atur') {
+    var kunci = String(f.kunci || '');
+    if (KUNCI_ATUR_TOKO.indexOf(kunci) < 0) throw new Error('Pengaturan tidak dikenal.');
+    aturSimpan_(kunci, bersih_(f.nilai, 300));
+    return { ok: true };
+  }
+  // Perubahan status pesanan.
+  return kunci_(function () {
+    var ps = bacaPesanan_();
+    var o = cariPesanan_(ps.baris, { t: f.token });
+    if (!o) throw new Error('Pesanan tidak ditemukan.');
+    var st = String(o.status), ubahan = { waktu_status: sekarang_() }, catat = bersih_(f.catatan, 300);
+    if (op === 'verifikasi') {
+      if (st !== ST_TOKO.VERIF && st !== ST_TOKO.BAYAR) throw new Error('Pesanan ini tidak menunggu verifikasi.');
+      ubahan.status = ST_TOKO.PO; ubahan.catatan_admin = '';
+    } else if (op === 'tolak') {
+      if (st !== ST_TOKO.VERIF) throw new Error('Tidak ada bukti yang bisa ditolak.');
+      ubahan.status = ST_TOKO.BAYAR; ubahan.catatan_admin = catat || 'Bukti transfer belum sesuai. Mohon unggah ulang.';
+    } else if (op === 'kirim') {
+      if (st !== ST_TOKO.PO) throw new Error('Pesanan baru bisa dikirim setelah transfer diverifikasi.');
+      var link = bersih_(f.link, 400);
+      if (link && !/^https?:\/\//i.test(link)) throw new Error('Link pantau harus diawali https://');
+      ubahan.status = ST_TOKO.KIRIM; ubahan.link_kirim = link; ubahan.kurir = bersih_(f.kurir, 40) || 'Kurir instan'; ubahan.catatan_admin = catat;
+    } else if (op === 'selesai') {
+      if (st !== ST_TOKO.KIRIM && st !== ST_TOKO.PO) throw new Error('Pesanan belum dikirim.');
+      ubahan.status = ST_TOKO.SELESAI;
+    } else if (op === 'batal') {
+      if (st === ST_TOKO.SELESAI || st === ST_TOKO.BATAL) throw new Error('Pesanan ini sudah ' + st.toLowerCase() + '.');
+      ubahan.status = ST_TOKO.BATAL; ubahan.catatan_admin = catat;
+      var pr = produkSemua_();
+      var item = []; try { item = JSON.parse(o.item || '[]'); } catch (e) { item = []; }
+      item.forEach(function (y) {
+        var p = pr.baris.filter(function (q) { return q.kode === y.kode; })[0];
+        if (p && p.stok !== null) ubah_(pr.t, p._baris, { stok: p.stok + Number(y.qty) });
+      });
+    } else if (op === 'catatan') {
+      delete ubahan.waktu_status; ubahan.catatan_admin = catat;
+    } else throw new Error('Tindakan tidak dikenal.');
+    ubah_(ps.t, o._baris, ubahan);
+    Object.keys(ubahan).forEach(function (k) { o[k] = ubahan[k]; });
+    return ringkasPesanan_(o, s);
+  });
+}
+
+function aturSimpan_(kunci, nilai) {
+  var sh = ss_().getSheetByName('Pengaturan');
+  if (!sh) throw new Error('Tab Pengaturan tidak ada.');
+  var n = Math.max(0, sh.getLastRow() - 1);
+  var baris = 0;
+  if (n) {
+    var v = sh.getRange(2, 1, n, 1).getValues();
+    for (var i = 0; i < v.length; i++) if (String(v[i][0]).trim() === kunci) { baris = i + 2; break; }
+  }
+  if (baris) sh.getRange(baris, 2).setValue(nilai);
+  else sh.appendRow([kunci, nilai, 'Toko online']);
+  CacheService.getScriptCache().remove('atur:' + kunci);
+}
+
 // ---------------------------------------------------------------- web
 
 function doGet(e) {
@@ -914,6 +1260,8 @@ function doGet(e) {
   if (p === 'jadwal') {
     return ContentService.createTextOutput(JSON.stringify(jadwalPublik_())).setMimeType(ContentService.MimeType.JSON);
   }
+  if (p === 'toko') return jsonToko_(function () { return tokoPublik(); });
+  if (p === 'lacak') return jsonToko_(function () { return lacakPesanan({ t: e.parameter.t, k: e.parameter.k, h: e.parameter.h }); });
   if (p === 'nilai') {
     var jawab;
     try { nilaiPesanan(String(e.parameter.t || '').replace(/[^a-z0-9]/gi, ''), e.parameter.b, e.parameter.u); jawab = { ok: true }; }
@@ -927,6 +1275,28 @@ function doGet(e) {
   return HtmlService.createHtmlOutput((GAYA + html).replace(/__ASET__/g, ASET))
     .setTitle('Cheesy Pen Shells')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+}
+
+// Hasil JSON untuk website toko: {ok:true, data} atau {ok:false, pesan}.
+function jsonToko_(fn) {
+  var jawab;
+  try { jawab = { ok: true, data: fn() }; } catch (err) { jawab = { ok: false, pesan: String(err && err.message ? err.message : err) }; }
+  return ContentService.createTextOutput(JSON.stringify(jawab)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Tulis dari website toko (fetch POST, isi JSON sebagai teks biasa supaya tanpa preflight CORS).
+function doPost(e) {
+  var f = {};
+  try { f = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { f = {}; }
+  var aksi = String(f.aksi || '');
+  return jsonToko_(function () {
+    if (aksi === 'pesan') return buatPesananToko(f);
+    if (aksi === 'bukti') return unggahBukti(f);
+    if (aksi === 'lacak') return lacakPesanan(f);
+    if (aksi === 'nilai') return nilaiToko(f);
+    if (aksi === 'admin') return adminToko(f);
+    throw new Error('Permintaan tidak dikenal.');
+  });
 }
 
 // Dijalankan sekali saat pemasangan (dari editor atau API): simpan ID sheet & PIN, buat tab & folder.
