@@ -40,6 +40,16 @@ export async function bahanKpi(store) {
   return { nilai, komplain: await komplainAktif(store), absensi, izin, antrian, laporan, jobdesk, tugas, sidak, harian, bebasLaporan, dispensasi, kinerjaBawaan, tindakan, denda, arsipKpi, aturBonus: aturBon };
 }
 
+// Catatan/alasan penilaian harian PIC untuk satu orang di satu event (rahasia: hanya di tabel KPI, tidak dikirim ke karyawan).
+export function catatanHarian(harian, kode, nama) {
+  const sm = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  return (harian || []).filter((h) => h.kode_event === kode && h.status !== 'BATAL' && sm(h.nama, nama))
+    .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+    .map((h) => ({ tanggal: String(h.tanggal), bagian: String(h.bagian || ''), poin: Number(h.poin), kategori: String(h.kategori || ''), catatan: String(h.catatan || '') }));
+}
+const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+export const teksCatatanHarian = (daftar) => daftar.map((c) => `${Number(c.tanggal.slice(8, 10))} ${BLN[Number(c.tanggal.slice(5, 7)) - 1]}${c.bagian ? ` (${c.bagian})` : ''} ${c.poin}${c.catatan ? `: ${c.catatan}` : ''}`).join(' | ');
+
 // Menit dari teks waktu "YYYY-MM-DD HH:MM[:SS]" (WIB).
 function waktuMenit(v) {
   const m = String(v || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);

@@ -1542,15 +1542,13 @@ test('penilaian harian PIC jam 22.00: per orang sesuai bagian, kategori 1-4 + po
   assert.equal((await tugasNilaiHarian(ctx, new Date('2026-11-03T22:30:00+07:00'))).length, 0);
   const dm = (text) => handlePesan(ctx, { id: `d${Math.random()}`, groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text, adaFoto: false, waktu: new Date('2026-11-03T22:05:00+07:00') }).then((r) => r.map((x) => x.text).join('\n'));
   await store.append('Karyawan', { nama: 'Tiara', nomor_wa: '085555555555' });
-  assert.match(await dm('95 cepat'), /Tiara\*: 95 → \*Baik sekali\*.*Pesan untuk Tiara\?/s);
-  const kirimPesan = await handlePesan(ctx, { id: 'p1', groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text: 'mantap, pertahankan ya', adaFoto: false, waktu: new Date('2026-11-03T22:06:00+07:00') });
-  assert.match(kirimPesan[0].text, /Pesan terkirim ke Tiara.*Bima\* – Getok.*Es batu dipesan jam 09.30/s);
-  assert.equal(kirimPesan[1].nomor, '6285555555555');
-  assert.match(kirimPesan[1].text, /Pesan dari PIC JMB26-11.*mantap, pertahankan ya/s);
-  assert.doesNotMatch(kirimPesan[1].text, /95/); // nilai tidak dikirim ke karyawan
-  assert.match(await dm('40 sering main hp'), /Cukup buruk.*Pesan untuk Bima/s);
-  const akhir = await dm('tidak');
-  assert.match(akhir, /selesai.*Tiara: \*95\* \(Baik sekali\) – cepat 💬.*Bima: \*40\* \(Cukup buruk\) – sering main hp/s);
+  assert.match(await dm('95 cepat'), /Tiara\*: 95 → \*Baik sekali\*.*Tercatat di tabel KPI \(tidak dikirim ke karyawan\).*Bima\* – Getok.*Es batu dipesan jam 09.30/s);
+  const hasil = await handlePesan(ctx, { id: 'p1', groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text: '40 sering main hp', adaFoto: false, waktu: new Date('2026-11-03T22:06:00+07:00') });
+  assert.equal(hasil.length, 1);                      // catatan TIDAK dikirim ke karyawan
+  assert.equal(hasil[0].nomor, undefined);
+  assert.match(hasil[0].text, /Bima\*: 40 → \*Cukup buruk\*.*sering main hp.*selesai.*Tiara: \*95\* \(Baik sekali\) – cepat.*Bima: \*40\* \(Cukup buruk\) – sering main hp/s);
+  const nh = (await store.all('Nilai Harian')).find((r) => r.nama === 'Bima' && r.status === 'OK');
+  assert.equal(nh.catatan, 'sering main hp');
   const { skorEvent, bahanKpi } = await import('../src/kpi.js');
   const { bacaData } = await import('../src/main.js');
   const { hitungEvent } = await import('../src/laporan.js');
@@ -1596,10 +1594,10 @@ test('kasir lupa tutup: diingatkan tiap jam setelah jam tutup & pagi berikutnya;
   const n = await tugasNilaiHarian(ctx, new Date('2026-11-03T22:31:00+07:00'));
   assert.match(n[0].text, /untuk \*2 hari\* \(2 Nov lalu 3 Nov\).*Penilaian harian JMB26-11\* – 2 Nov \(1\/2\)/s);
   const dm = (text) => handlePesan(ctx, { id: `d${Math.random()}`, groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text, adaFoto: false, waktu: new Date('2026-11-03T22:35:00+07:00') }).then((r) => r.map((x) => x.text).join('\n'));
-  await dm('80'); await dm('tidak'); await dm('70'); await dm('tidak');
+  await dm('80'); await dm('70');
   const lanjut = await dm('tidak'); // kejadian 2 Nov
   assert.match(lanjut, /Lanjut penilaian 3 Nov.*– 3 Nov \(1\/2\)/s);
-  await dm('90'); await dm('tidak'); await dm('60'); await dm('tidak');
+  await dm('90'); await dm('60');
   assert.match(await dm('tidak'), /tidak ada kejadian/);
   const rows = (await store.all('Nilai Harian')).filter((r) => r.status === 'OK');
   assert.deepEqual(rows.map((r) => [r.tanggal, r.nama, r.poin]), [['2026-11-02', 'Tiara', 80], ['2026-11-02', 'Bima', 70], ['2026-11-03', 'Tiara', 90], ['2026-11-03', 'Bima', 60]]);
@@ -1627,7 +1625,7 @@ test('penilaian harian susulan: bot menanyakan semua hari yang belum dinilai ber
   assert.match(n[0].text, /untuk \*4 hari\* \(14 Nov lalu 16 Nov lalu 17 Nov lalu 18 Nov\)/);
   assert.match(n[0].text, /Penilaian harian SMR26-11\* – 14 Nov \(1\/1\)/);
   const dm = (text) => handlePesan(ctx, { id: `d${Math.random()}`, groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text, adaFoto: false, waktu: new Date('2026-11-18T22:40:00+07:00') }).then((r) => r.map((x) => x.text).join('\n'));
-  await dm('70'); await dm('tidak');
+  await dm('70');
   assert.match(await dm('tidak'), /Lanjut penilaian 16 Nov/); // kejadian 14 Nov dijawab, lanjut 16 Nov
   // perintah manual: setelah 14 Nov terisi, sisa yang belum = 16, 17 (18 Nov = hari ini)
   assert.match(await kirim(G_KELUAR, PIC, '#nilaiharian semua', { waktu: new Date('2026-11-18T23:00:00+07:00') }), /\*3 hari\* \(16 Nov lalu 17 Nov lalu 18 Nov\)/);
@@ -1648,9 +1646,8 @@ test('catatan harian: #kejadian #beli #pr, kejadian/PR dari PIC di akhir penilai
   const ev = (await store.all('Event'))[0];
   await mulaiNilaiHarian(ctx, ev, '2026-11-03', { nomor: PIC });
   const dm = (text) => handlePesan(ctx, { id: `d${Math.random()}`, groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'Budi', text, adaFoto: false, ...w('03', '22:05') }).then((r) => r.map((x) => x.text).join('\n'));
-  await dm('90'); await dm('tidak');
-  await dm('60 lambat');
-  const akhir = await dm('tidak');
+  await dm('90');
+  const akhir = await dm('60 lambat');
   assert.match(akhir, /ada kejadian atau PR hari ini/);
   assert.match(await dm('antrian sore lama, besok tambah 1 orang getok'), /Dicatat \(R1\)/);
   // tugas pagi besoknya

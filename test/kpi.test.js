@@ -106,7 +106,7 @@ test('tabel file KPI KARYAWAN', async () => {
   const data = await bacaData(store);
   const hasil = data.events.map((e) => hitungEvent(e, data));
   const t = tabelKpi(hasil, { nilai: await store.all('Nilai KPI'), poin: await store.all('Poin KPI') });
-  assert.deepEqual(t.map((x) => x.tab), ['Peringkat & Bonus', 'Gaji Bulanan', 'Nilai per Event', 'Riwayat Poin', 'Cara Hitung']);
+  assert.deepEqual(t.map((x) => x.tab), ['Peringkat & Bonus', 'Gaji Bulanan', 'Nilai per Event', 'Catatan Penilaian', 'Riwayat Poin', 'Cara Hitung']);
   const andi = t.find((x) => x.tab === 'Nilai per Event').baris.find((b) => b[3] === 'Andi');
   assert.equal(andi[10], 100);
   assert.match(andi[13], /Dinilai/); // kolom Laporan Terlewat dan TOTAL ada sebelum Status
@@ -255,4 +255,21 @@ test('komplain/lambat/stok/omzet tidak memotong otomatis; penurunan nilai dari P
   assert.match(teksOtomatis(s.Veri), /nilai turun −20/);
   // dampak ke bonus: skor 80 -> bonus 1.000.000 x 80% = 800.000
   assert.equal(Math.round((1000000 * s.Veri.total) / 100), 800000);
+});
+
+test('catatan penilaian harian PIC tampil di tabel KPI (Nilai per Event + tab Catatan Penilaian) dan #kpi, tidak dikirim ke karyawan', async () => {
+  const { catatanHarian, teksCatatanHarian } = await import('../src/kpi.js');
+  const harian = [
+    { tanggal: '2026-12-05', kode_event: 'PLM26-12', nama: 'Bima', bagian: 'Getok', poin: 60, kategori: 'Sudah cukup', catatan: 'ada oyster pecah', status: 'OK', penilai: 'Budi' },
+    { tanggal: '2026-12-04', kode_event: 'PLM26-12', nama: 'bima', bagian: 'Getok', poin: 85, kategori: 'Baik sekali', catatan: '', status: 'OK' },
+    { tanggal: '2026-12-05', kode_event: 'PLM26-12', nama: 'Adit', bagian: 'Plating', poin: 90, status: 'OK', catatan: 'rapi' },
+    { tanggal: '2026-12-03', kode_event: 'PLM26-12', nama: 'Bima', bagian: 'Getok', poin: 10, status: 'BATAL', catatan: 'salah input' },
+  ];
+  const c = catatanHarian(harian, 'PLM26-12', 'Bima');
+  assert.deepEqual(c.map((x) => x.poin), [85, 60]);
+  assert.equal(teksCatatanHarian(c), '4 Des (Getok) 85 | 5 Des (Getok) 60: ada oyster pecah');
+  const { tabelKpi } = await import('../src/pembukuan.js');
+  const t = tabelKpi([], { nilai: [], poin: [], harian });
+  const tab = t.find((x) => x.tab === 'Catatan Penilaian');
+  assert.deepEqual(tab.baris.map((b) => [b[0], b[2], b[4], b[6]]), [['2026-12-05', 'Adit', 90, 'rapi'], ['2026-12-05', 'Bima', 60, 'ada oyster pecah']]); // hanya yang ada catatan, bukan yang BATAL
 });

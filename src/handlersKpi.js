@@ -6,7 +6,7 @@ import { ikutGajian, gajiMulai } from './gajian.js';
 import { STATUS } from './schema.js';
 import { hitungEvent } from './laporan.js';
 import { bacaData } from './main.js';
-import { skorEventAtauArsip, bahanKpi, teksOtomatis, rekapBulanKPI, yangDinilai, bacaNilai, poinDari, BOBOT, NAMA_ASPEK } from './kpi.js';
+import { skorEventAtauArsip, bahanKpi, teksOtomatis, rekapBulanKPI, yangDinilai, bacaNilai, poinDari, BOBOT, NAMA_ASPEK, catatanHarian, teksCatatanHarian } from './kpi.js';
 import { tanggalLokal, waktuLokal, rupiah, namaBulan } from './util.js';
 
 const balas = (text) => [{ text }];
@@ -165,7 +165,8 @@ export async function perintahKpi(ctx, pesan, { argumen, isOwner }) {
   // Event sebelum batas penggajian (sudah dibayar owner) tidak ikut KPI & bonus.
   const hasil = data.events.filter((e) => ikutGajian(e, data.atur)).map((e) => hitungEvent(e, data));
   const poin = (await ctx.store.all('Poin KPI')).filter((p) => String(p.tanggal || '') >= gajiMulai(data.atur));
-  const rekap = rekapBulanKPI(hasil, { ...(await bahanKpi(ctx.store)), poin });
+  const bahan = await bahanKpi(ctx.store);
+  const rekap = rekapBulanKPI(hasil, { ...bahan, poin });
   if (!rekap.length) return balas('Belum ada data KPI. Mulai dengan *#nilai* di grup pengeluaran event.');
   const bulanArg = argumen.find((a) => /^\d{4}-\d{2}$/.test(a));
   const nama = argumen.filter((a) => a !== bulanArg).join(' ');
@@ -177,6 +178,7 @@ export async function perintahKpi(ctx, pesan, { argumen, isOwner }) {
       `Skor akhir: *${fmt(h.skor)}/100* = komponen ${fmt(h.skorKomponen)} + plus ${h.plus} − minus ${h.minus}`,
       ...h.events.map((e) => `• ${e.kode} (${e.hari} hari): individu ${fmt(e.individu)}${e.laporanMinus ? ` − laporan ${e.laporanMinus}` : ''} = ${fmt(e.total)}${e.total === null ? ' _(belum dinilai)_' : ''}`),
       ...h.riwayatPoin.map((p) => `• ${p.poin > 0 ? '+' : ''}${p.poin} ${p.alasan}`),
+      ...h.events.map((e) => teksCatatanHarian(catatanHarian(bahan.harian, e.kode, h.nama))).filter(Boolean).map((t) => `📝 Catatan penilaian harian: ${t}`),
       `Estimasi bonus: ${rupiah(h.bonusMaks)} × ${fmt(h.skor)}% = *${h.bonusDiterima === null ? '-' : rupiah(h.bonusDiterima)}*`,
       h.reward ? `🏅 *Reward penilaian bulan ini: ${rupiah(h.reward)}* (skor ${fmt(h.skor)} ≥ ${h.rewardBatas})` : `Reward penilaian (skor ≥ ${h.rewardBatas}): belum tercapai`,
     ].join('\n')).join('\n\n'));

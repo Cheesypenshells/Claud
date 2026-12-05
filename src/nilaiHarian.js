@@ -1,11 +1,11 @@
 // Penilaian harian oleh PIC (chat pribadi; kalau nomor PIC belum dikenal: grup pengeluaran).
 // Dikirim setiap hari event setelah ⏹ Tutup kasir (cadangan 23.30). Kemarin belum dinilai -> ditanya juga (kemarin dulu). Satu per satu per orang,
 // pertanyaannya sesuai bagian tugas orang itu hari itu (tab Tugas Harian).
-// Per orang dua langkah: (1) nilai 1–100 + catatan (rahasia), kategori ditentukan bot:
+// Per orang SATU langkah: nilai 1–100 + catatan/alasan (rahasia), kategori ditentukan bot:
 //   Buruk 1–24 · Cukup buruk 25–49 · Sudah cukup 50–74 · Baik sekali 75–100
-// (2) pesan PIC untuk karyawan itu -> dikirim langsung ke chat pribadinya ("tidak" kalau tidak ada).
-// Lainnya: "lewati" · "batal".
-// Tersimpan di tab "Nilai Harian"; rata-ratanya dipakai untuk nilai Kinerja KPI.
+// Catatan TIDAK dikirim ke karyawan: tersimpan di tab "Nilai Harian" dan tampil di tabel KPI (Nilai per Event & Catatan Penilaian)
+// di samping nilainya sebagai alasan. Lainnya: "lewati" · "batal".
+// Rata-rata nilai harian dipakai untuk nilai Kinerja KPI.
 
 import { STATUS } from './schema.js';
 import { waktuLokal, tambahHari } from './util.js';
@@ -50,10 +50,10 @@ function teksTanya(s) {
     `Kategori: ${KATEGORI.map((k) => `${k.nama} ${k.min}–${k.maks}`).join(' · ')}`,
     '',
     `Balas *nilai 1–100 + catatan*, contoh: *80 cepat & rapi* · *40 sering main hp*`,
-    '_Catatan hanya untuk owner/PIC · *lewati* · *batal*_',
+    '_Catatan/alasan dicatat di tabel KPI, tidak dikirim ke karyawan · *lewati* · *batal*_',
   ].join('\n');
 }
-const teksTanyaPesan = (o, j) => `${kategoriDari(j.poin).ikon} *${o.nama}*: ${j.poin} → *${kategoriDari(j.poin).nama}*\n\n💬 *Pesan untuk ${o.nama}?* (dikirim langsung ke chat pribadinya *tanpa nilai & kategori*, contoh: _bagus, pertahankan ya_ / _besok lebih cepat getoknya_)\nBalas *tidak* kalau tidak ada pesan.`;
+const teksTercatat = (o, j) => `${kategoriDari(j.poin).ikon} *${o.nama}*: ${j.poin} → *${kategoriDari(j.poin).nama}*${j.catatan ? ` – _${j.catatan}_` : ''}\n📊 Tercatat di tabel KPI (tidak dikirim ke karyawan).`;
 
 // Baca jawaban "80 cepat & rapi" / "45" -> { poin, catatan }.
 export function bacaJawaban(teks) {
@@ -186,23 +186,6 @@ export async function jawabNilaiHarian(ctx, pesan) {
     return balas(jawab);
   }
   const o = s.daftar[s.i];
-  // Langkah 2: pesan PIC untuk karyawan -> dikirim ke chat pribadinya.
-  if (s.langkah === 'pesan') {
-    const keluar = [];
-    let info = '';
-    if (!/^(tidak|tdk|gak|ga|nggak|tidak ada|-|skip)$/i.test(teks)) {
-      const k = (await ctx.store.all('Karyawan')).find((x) => sama(x.nama, o.nama) && x.nomor_wa);
-      const terkirim = Boolean(k);
-      if (k) keluar.push({ nomor: nomor62(k.nomor_wa), text: `💬 *Pesan dari PIC ${s.kode}* (${tglPendek(s.tanggal)}):\n${teks}\n\n_Semangat terus, ${o.nama}! 🦪_` });
-      await ctx.store.updateWhere('Nilai Harian', (r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, o.nama) && r.status !== STATUS.BATAL, { pesan: teks, pesan_terkirim: terkirim ? 'ya' : 'nomor belum dikenal' });
-      info = terkirim ? `📨 Pesan terkirim ke ${o.nama}.\n\n` : `⚠️ Nomor ${o.nama} belum dikenal bot, pesan belum terkirim (tersimpan di tab Nilai Harian).\n\n`;
-    }
-    s.langkah = 'nilai';
-    s.i += 1;
-    s.waktu = Date.now();
-    if (s.i < s.daftar.length) { ctx.sesi.set(k, s); return [{ text: `${info}${teksTanya(s)}` }, ...keluar]; }
-    return [...(await selesai(ctx, k, s, info)), ...keluar];
-  }
   if (/^lewati$/i.test(teks)) {
     s.i += 1;
   } else {
@@ -212,12 +195,13 @@ export async function jawabNilaiHarian(ctx, pesan) {
     await ctx.store.updateWhere('Nilai Harian', (r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, o.nama) && r.status !== STATUS.BATAL, { status: STATUS.BATAL });
     await ctx.store.append('Nilai Harian', {
       tanggal: s.tanggal, kode_event: s.kode, nama: o.nama, bagian: o.bagian.join(' + '), kategori: j.kategori,
-      poin: j.poin, catatan: j.catatan, pesan: '', pesan_terkirim: '', penilai: pesan.senderName || pesan.senderId, status: STATUS.OK, dicatat: waktuLokal(pesan.waktu),
+      poin: j.poin, catatan: j.catatan, penilai: pesan.senderName || pesan.senderId, status: STATUS.OK, dicatat: waktuLokal(pesan.waktu),
     });
-    s.langkah = 'pesan';
+    s.i += 1;
     s.waktu = Date.now();
-    ctx.sesi.set(k, s);
-    return balas(teksTanyaPesan(o, j));
+    const info = `${teksTercatat(o, j)}\n\n`;
+    if (s.i < s.daftar.length) { ctx.sesi.set(k, s); return balas(`${info}${teksTanya(s)}`); }
+    return selesai(ctx, k, s, info);
   }
   s.waktu = Date.now();
   if (s.i < s.daftar.length) { ctx.sesi.set(k, s); return balas(teksTanya(s)); }
@@ -228,7 +212,7 @@ async function selesai(ctx, k, s, awalan) {
   ctx.sesi.set(k, { ...s, tahap: 'kejadian', waktu: Date.now() });
   const rows = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && r.status !== STATUS.BATAL);
   return balas([`${awalan}✅ *Penilaian harian ${s.kode} – ${tglPendek(s.tanggal)} selesai.* Terima kasih!`,
-    ...rows.map((r) => `${kategoriDari(Number(r.poin)).ikon} ${r.nama}: *${r.poin}* (${r.kategori})${r.catatan ? ` – ${r.catatan}` : ''}${r.pesan ? ' 💬' : ''}`),
+    ...rows.map((r) => `${kategoriDari(Number(r.poin)).ikon} ${r.nama}: *${r.poin}* (${r.kategori})${r.catatan ? ` – ${r.catatan}` : ''}`),
     '_Rata-rata nilai harian dipakai untuk nilai Kinerja KPI._',
     '',
     '📌 *Terakhir: ada kejadian atau PR hari ini?* (misalnya kompor bocor, antrian sore lama, gas kaleng hampir habis)',

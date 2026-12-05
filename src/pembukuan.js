@@ -7,7 +7,7 @@ import { hitungEvent, barisDataMain, KELOMPOK_GRAFIK, warnaKelompok } from './la
 import { bacaData } from './main.js';
 import { JENIS, STATUS } from './schema.js';
 import { eventWajibStruk } from './struk.js';
-import { rekapBulanKPI, skorEventAtauArsip, bahanKpi, teksOtomatis } from './kpi.js';
+import { rekapBulanKPI, skorEventAtauArsip, bahanKpi, teksOtomatis, catatanHarian, teksCatatanHarian } from './kpi.js';
 import { namaBulan } from './util.js';
 import { rekapBulan } from './finance.js';
 import { PERAN, KATEGORI } from './parsers.js';
@@ -328,6 +328,7 @@ const KOLOM_KPI_EVENT = [
   { label: 'INDIVIDU (100)', lebar: 110, format: 'poin' }, { label: 'Laporan Terlewat (−)', lebar: 130, format: 'poin' },
   { label: 'TOTAL (100)', lebar: 100, format: 'poin' },
   { label: 'Status', lebar: 200 }, { label: 'Nilai Otomatis', lebar: 360 },
+  { label: 'Catatan Penilaian Harian (rahasia)', lebar: 420 },
 ];
 const KOLOM_GAJI_BULAN = [
   { label: 'Bulan', lebar: 110 }, { label: 'Nama', lebar: 130 }, { label: 'Event', lebar: 200 }, { label: 'Hari Kerja', lebar: 85, format: 'angka' },
@@ -341,6 +342,10 @@ const KOLOM_GAJI_BULAN = [
 const KOLOM_KPI_POIN = [
   { label: 'Tanggal', lebar: 100 }, { label: 'No.', lebar: 70 }, { label: 'Nama', lebar: 140 }, { label: 'Poin', lebar: 70, format: 'angka' },
   { label: 'Alasan', lebar: 300 }, { label: 'Kode Event', lebar: 100 }, { label: 'Dicatat Oleh', lebar: 190 },
+];
+const KOLOM_KPI_CATATAN = [
+  { label: 'Tanggal', lebar: 100 }, { label: 'Kode Event', lebar: 100 }, { label: 'Nama', lebar: 140 }, { label: 'Bagian', lebar: 130 },
+  { label: 'Nilai', lebar: 70, format: 'poin' }, { label: 'Kategori', lebar: 120 }, { label: 'Catatan / Alasan', lebar: 420 }, { label: 'Dinilai Oleh', lebar: 140 },
 ];
 const KOLOM_KPI_CARA = [{ label: 'Bagian', lebar: 220 }, { label: 'Penjelasan', lebar: 760 }];
 const CARA_HITUNG_KPI = [
@@ -366,11 +371,14 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
     const e = evIndex.get(s.kode);
     return [s.kode, e.kota, `${e.mulai} s/d ${e.selesai}`, s.nama, s.peran, s.hari, s.absen ?? '', s.kinerja ?? '', s.attitude ?? '', s.karir ?? '',
       s.individu ?? '', s.laporanMinus ? -s.laporanMinus : '', s.total ?? '',
-      s.total === null ? '⏳ Belum dinilai PIC' : (s.otomatis?.harian?.bawaan ? '🟡 Nilai bawaan (belum dinilai PIC)' : '✅ Dinilai'), teksOtomatis(s)];
+      s.total === null ? '⏳ Belum dinilai PIC' : (s.otomatis?.harian?.bawaan ? '🟡 Nilai bawaan (belum dinilai PIC)' : '✅ Dinilai'), teksOtomatis(s),
+      teksCatatanHarian(catatanHarian(bahan.harian, s.kode, s.nama))];
   }));
   const gajiBln = gajiBulanan(hasil, bahan).map((b) => [namaBulan(b.bulan), b.nama, b.events.map((e) => `${e.kode} (${e.hari} hari)`).join(' + '), b.hari, b.upahHarian,
     b.penghasilan, b.pokok, b.potongan ? -b.potongan : 0, b.pokokDibayar, b.surplus ? `🟢 Surplus ${Math.round(b.surplus).toLocaleString('id-ID')}` : (b.defisit ? `🔴 Minus ${Math.round(b.defisit).toLocaleString('id-ID')} (ditanggung perusahaan)` : '⚪ pas dengan gaji pokok'),
     b.surplus, b.bonusEvent, b.kerajinan, b.reward, b.total, b.catatan.join(' | ')]);
+  const catatanTabel = (bahan.harian || []).filter((h) => h.status !== 'BATAL' && h.catatan).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || String(a.nama).localeCompare(String(b.nama)))
+    .map((h) => [String(h.tanggal), h.kode_event, h.nama, h.bagian || '', Number(h.poin) || 0, h.kategori || '', h.catatan, h.penilai || '']);
   const riwayat = poin.filter((p) => p.status !== 'BATAL').map((p) => [p.tanggal, p.id, p.nama, Number(p.poin) || 0, p.alasan, p.kode_event, p.dicatat_oleh]);
   return [
     { tab: 'Peringkat & Bonus', judul: 'PERINGKAT KPI & ESTIMASI BONUS PER BULAN', warna: '#3949AB', kolom: KOLOM_KPI_BULAN, baris: bulan,
@@ -379,6 +387,7 @@ export function tabelKpi(hasil, { poin, ...bahan }) {
       total: gajiBln.reduce((t, b) => t + (Number(b[14]) || 0), 0) },
     { tab: 'Nilai per Event', judul: 'NILAI KPI PER EVENT (100% individu)', warna: '#00897B', kolom: KOLOM_KPI_EVENT, baris: perEvent,
       total: `${perEvent.filter((b) => String(b[13]).startsWith('✅')).length}/${perEvent.length} dinilai` },
+    { tab: 'Catatan Penilaian', judul: 'CATATAN / ALASAN PENILAIAN HARIAN PIC (rahasia: tidak dikirim ke karyawan)', warna: '#6A1B9A', kolom: KOLOM_KPI_CATATAN, baris: catatanTabel, total: `${catatanTabel.length} catatan` },
     { tab: 'Riwayat Poin', judul: 'RIWAYAT POIN PLUS / MINUS', warna: '#E8710A', kolom: KOLOM_KPI_POIN, baris: riwayat,
       total: `${riwayat.reduce((s, b) => s + b[3], 0) >= 0 ? '+' : ''}${riwayat.reduce((s, b) => s + b[3], 0)} poin` },
     { tab: 'Cara Hitung', judul: 'CARA HITUNG KPI & BONUS', warna: '#5F6368', kolom: KOLOM_KPI_CARA, baris: CARA_HITUNG_KPI, total: '' },
