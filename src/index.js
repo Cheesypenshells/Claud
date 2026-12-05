@@ -19,6 +19,7 @@ import { catatDenyut } from './denyut.js';
 import { tugasPengingatOwner } from './pengingatOwner.js';
 import { tugasSlipGaji } from './slipGaji.js';
 import { tugasPesananOnline } from './toko.js';
+import { tugasLaporanAnonim } from './laporanAnonim.js';
 import { tugasAbsensi } from './absensi.js';
 import { tugasLaporan } from './laporanFoto.js';
 import { tugasRekening } from './rekening.js';
@@ -94,7 +95,8 @@ async function main() {
       const balasan = await handlePesan(ctx, pesan);
       // Balasan bisa juga untuk grup lain (contoh: nilai bahan baku dikirim ke grup pengeluaran).
       for (const b of balasan) {
-        if (b.dokumen) await wa.kirimDokumen(b.nomor || pesan.groupId, b.dokumen.buffer, b.dokumen.namaFile, b.text); // file (slip gaji Excel)
+        if (b.gambar) await wa.kirimGambar(b.nomor || b.groupId || pesan.groupId, b.gambar.buffer, b.text); // gambar (QR laporan anonim)
+        else if (b.dokumen) await wa.kirimDokumen(b.nomor || pesan.groupId, b.dokumen.buffer, b.dokumen.namaFile, b.text); // file (slip gaji Excel)
         else if (b.nomor) await wa.kirimPribadi(b.nomor, b.text); // chat pribadi (contoh: PIC menilai jobdesk)
         else if (b.groupId && b.groupId !== pesan.groupId) await wa.kirim(b.groupId, b.text);
         else await balasKe(b.text);
@@ -136,6 +138,8 @@ async function main() {
     for (const p of await tugasSlipGaji(ctx)) { if (p.dokumen) await wa.kirimDokumen(p.nomor, p.dokumen.buffer, p.dokumen.namaFile, p.text); else await wa.kirimPribadi(p.nomor, p.text); }
     // Toko online: pesanan baru / bukti transfer masuk -> owner; kabar pembayaran, pengiriman, selesai -> pembeli.
     for (const p of await tugasPesananOnline(ctx)) await wa.kirimPribadi(p.nomor, p.text);
+    // Laporan anonim tim (QR di grup) -> PIC & owner, tanpa nama pelapor.
+    for (const p of await tugasLaporanAnonim(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Komplain pelanggan dari QR booth -> WhatsApp owner.
     for (const p of await tugasKomplain(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Ringkasan tutup kasir antrian -> WhatsApp owner.

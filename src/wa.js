@@ -83,6 +83,16 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
     }
   };
 
+  // Kirim gambar (mis. QR laporan anonim) ke grup/nomor, lengkap dengan teks sebagai keterangan.
+  const kirimGambar = async (tujuan, buffer, caption = '') => {
+    const jid = String(tujuan).includes('@') ? tujuan : `${String(tujuan).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`;
+    try {
+      await sock.sendMessage(jid, { image: buffer, caption });
+    } catch (err) {
+      console.error(`[WA] Gagal kirim gambar ke ${jid}:`, err.message);
+    }
+  };
+
   const sambung = () => {
     // Kode pairing kedaluwarsa dalam beberapa menit; minta kode baru setiap kali menyambung ulang.
     sudahMintaKode = false;
@@ -200,5 +210,5 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
       return { nomor: angkaId(jid), tersembunyi: !String(jid).endsWith('@s.whatsapp.net'), lid: angkaId(p.lid || (String(p.id).endsWith('@lid') ? p.id : '')), admin: Boolean(p.admin) };
     }).filter((a) => a.nomor && !saya.has(a.nomor) && !saya.has(a.lid));
   };
-  return { kirimDokumen, tersambung: () => tersambungWA, anggotaGrup, kirim: (groupId, text) => kirim(groupId, text), kirimPribadi: (nomor, text) => kirim(`${String(nomor).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`, text) };
+  return { kirimDokumen, kirimGambar, tersambung: () => tersambungWA, anggotaGrup, kirim: (groupId, text) => kirim(groupId, text), kirimPribadi: (nomor, text) => kirim(`${String(nomor).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`, text) };
 }

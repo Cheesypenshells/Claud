@@ -760,3 +760,13 @@ Di folder bot: `node scripts/atur-event.mjs PLM26-12 "#tambah Tetap Adit, Veri, 
 **Chatbot pelanggan:** orang yang BUKAN owner/karyawan yang chat pribadi ke nomor bot dijawab otomatis: sapaan + menu angka (cara pesan, harga & stok, status pesanan, pembayaran, pengiriman/PO, jadwal event, admin), status pesanan dari kode `CPS-…` (+ 4 digit akhir HP) atau dari nomor pengirim, `admin` = bot diam 12 jam di chat itu dan owner diberi tahu. Pesan yang tidak dikenali dibiarkan agar admin manusia bisa membalas. Alamat dan nomor HP lengkap tidak pernah ditampilkan ke pembeli.
 
 **Pemasangan:** (1) tempel `apps-script/Code.gs` terbaru ke proyek Apps Script kasir, jalankan **MULAI_PASANG** (membuat tab Produk & Pesanan Online + folder bukti), lalu **Terapkan → Kelola deployment → ✏️ → Versi baru** (link `/exec` tetap sama); (2) isi harga di admin; (3) Pengaturan `url_toko` = alamat halaman toko (dipakai bot untuk link di WhatsApp); (4) ganti link bio Instagram ke `…/pesan/`.
+
+## Laporan anonim tim (QR di setiap grup)
+
+Karyawan melaporkan masalah/temuan **tanpa nama** (misalnya plating menemukan oyster pecah) lewat QR atau link. Ketik **`#lapor`** di grup tim: bot mengirim **gambar QR + link** (`…?p=lapor&e=KODE`), dan link yang sama ikut di pesan tugas pagi jam 08.00. Pelapor memilih **bagian** (Kasir/Pemanggang/Getok/Plating/Gudang/Umum), **jenis masalah** (oyster pecah/rusak, bahan basi, alat rusak, kebersihan, sikap tim, komplain pelanggan, lainnya), menulis cerita, dan boleh melampirkan **foto** (lokasi/EXIF dihapus saat foto diperkecil di HP).
+
+**Anonim sungguhan:** tab **Laporan Anonim** tidak punya kolom nama/nomor, tidak mencatat siapa pun, dan batas anti-spam dihitung per event (bukan per orang). Bot meneruskan tiap laporan ke **PIC dan owner** lewat chat pribadi (bagian, jenis, cerita, link foto) tanpa identitas, lalu Status jadi DITERUSKAN. PIC menandai **SELESAI** di tab itu setelah ditindaklanjuti. Pemasangan: tempel `Code.gs` terbaru dan jalankan ulang **MULAI_PASANG** (membuat tab Laporan Anonim), deploy versi baru.
+
+## Penilaian harian: catatan tidak dikirim ke karyawan
+
+Bot hanya menanyakan **nilai 1–100 + catatan/alasan** per orang (contoh: *60 ada oyster pecah di cooler*). Catatan **tidak dikirim ke karyawan**; tersimpan di tab Nilai Harian dan tampil di file KPI: kolom **Catatan Penilaian Harian** pada tab *Nilai per Event* (di samping nilainya) dan tab **Catatan Penilaian** (tanggal, bagian, nilai, kategori, alasan). `#kpi Dena` juga menampilkan catatan hariannya. Rapor karyawan tidak memuat catatan ini.

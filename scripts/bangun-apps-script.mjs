@@ -30,6 +30,7 @@ export function blokTampilan() {
     "  'function kirimNilai(b,u,ok,gagal){google.script.run.withSuccessHandler(ok).withFailureHandler(gagal).nilaiPesanan(TOKEN,b,u)}' +",
     "  'var timer=setInterval(muat,5000);muat();</script>';",
     `var HTML_KOMPLAIN =\n${literal(baca('komplain.html'))};`,
+    `var HTML_LAPOR =\n${literal(baca('lapor.html'))};`,
     AKHIR,
   ].join('\n');
 }
