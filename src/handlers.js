@@ -36,7 +36,7 @@ import { perintahJobdeskOut } from './loadingOut.js';
 import { perintahArsip } from './arsip.js';
 import { perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
 import { perintahPesanan } from './toko.js';
-import { perintahLapor } from './laporanTim.js';
+import { perintahLapor, pesanQrLapor } from './laporanTim.js';
 import { jawabPelanggan } from './pelanggan.js';
 import { perintahTugasFase } from './tugasFase.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
@@ -734,6 +734,8 @@ async function perintahDaftar(ctx, pesan, grup, cmd) {
     const keluar = [{ text: teksDaftar }];
     const anggota = await mulaiAnggota(ctx, pesan.groupId, ev);
     if (anggota) keluar.push({ text: anggota });
+    const qrLapor = await pesanQrLapor(ctx, ev, { saatDaftar: true });
+    if (qrLapor) keluar.push(qrLapor);   // QR laporan khusus event ini, untuk dipasang sebagai foto profil grup
     const sudahKirim = (await ctx.store.all('Pengiriman')).some((p) => p.kode_event === ev.kode && p.status !== STATUS.BATAL);
     const grupKeluar = (await ctx.store.all('Grup')).filter((g) => g.kode_event === ev.kode && g.jenis === 'pengeluaran').map((g) => g.group_id);
     if (!sudahKirim) for (const g of grupKeluar) keluar.push({ groupId: g, text: mulaiPengiriman(ctx, g, ev) });

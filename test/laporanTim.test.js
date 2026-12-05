@@ -91,8 +91,27 @@ test('bot: laporan BARU diteruskan ke PIC & owner (anonim tanpa nama, atau denga
   assert.ok(!n[0].text.includes('anonim'));
   const r = await perintahLapor(ctx, event);
   assert.equal(r[0].gambar.buffer.slice(1, 4).toString(), 'PNG');
-  assert.match(r[0].text, /Lapor masalah \/ temuan PLM26-12.*pakai nama.*tanpa nama.*\?p=lapor&e=PLM26-12/s);
+  assert.match(r[0].text, /QR LAPOR MASALAH \/ TEMUAN PLM26-12.*pakai nama.*tanpa nama.*\?p=lapor&e=PLM26-12/s);
   assert.match(await teksCatatanPagi(ctx, event, '2026-12-06'), /Ada masalah \/ temuan\?.*pakai nama atau tanpa nama.*\?p=lapor&e=PLM26-12/s);
   const tanpaUrl = { ...ctx, store: new MemoryStore() };
   assert.match((await perintahLapor(tanpaUrl, event))[0].text, /belum dipasang/);
+});
+
+test('saat grup tim didaftarkan, bot langsung mengirim QR laporan khusus event itu (untuk foto profil grup)', async () => {
+  const { handlePesan } = await import('../src/handlers.js');
+  const store = new MemoryStore();
+  const ctx = { store, ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
+  await store.append('Pengaturan', { kunci: 'url_antrian', nilai: 'https://script.google.com/macros/s/AKx/exec' });
+  await store.append('Event', { kode: 'BSD26-12', kota: 'BSD', mulai: '2099-12-20', selesai: '2099-12-30', status: 'AKTIF', pic: 'George' });
+  const r = await handlePesan(ctx, { id: 'm1', groupId: 'tim@g.us', groupName: 'Tim BSD', senderId: OWNER, senderName: 'George', text: '#daftar event BSD26-12', adaFoto: false, waktu: new Date('2026-12-06T03:00:00Z') });
+  const qr = r.find((x) => x.gambar);
+  assert.ok(qr, 'QR dikirim');
+  assert.equal(qr.gambar.buffer.slice(1, 4).toString(), 'PNG');
+  assert.match(qr.text, /QR LAPOR MASALAH \/ TEMUAN BSD26-12 \(BSD\).*foto profil grup.*\?p=lapor&e=BSD26-12/s);
+  // tanpa url_antrian: tidak ada QR, pendaftaran tetap jalan
+  const ctx2 = { store: new MemoryStore(), ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
+  await ctx2.store.append('Event', { kode: 'BSD26-12', kota: 'BSD', mulai: '2099-12-20', selesai: '2099-12-30', status: 'AKTIF' });
+  const r2 = await handlePesan(ctx2, { id: 'm2', groupId: 'tim@g.us', groupName: 'Tim BSD', senderId: OWNER, senderName: 'George', text: '#daftar event BSD26-12', adaFoto: false, waktu: new Date('2026-12-06T03:00:00Z') });
+  assert.ok(!r2.some((x) => x.gambar));
+  assert.match(r2[0].text, /terdaftar sebagai \*grup event\*/);
 });

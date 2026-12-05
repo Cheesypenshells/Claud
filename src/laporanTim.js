@@ -16,16 +16,24 @@ export async function linkLapor(ctx, kode) {
 }
 export const linkFoto = (id) => (id ? `https://drive.google.com/file/d/${id}/view` : '');
 
+// Pesan QR untuk foto profil grup tim. Dikirim otomatis saat grup tim didaftarkan (#daftar event KODE) dan dengan #lapor.
+export async function pesanQrLapor(ctx, event, { saatDaftar = false } = {}) {
+  const link = await linkLapor(ctx, event.kode);
+  if (!link) return null;
+  const png = await QRCode.toBuffer(link, { width: 800, margin: 2, color: { dark: '#22348C', light: '#FFFFFF' } });
+  const teks = [`📣 *QR LAPOR MASALAH / TEMUAN ${event.kode}${event.kota ? ` (${event.kota})` : ''}*`,
+    'Tim boleh scan QR ini untuk melaporkan masalah atau temuan di lapangan: oyster pecah, bahan basi, alat rusak, kebersihan, sikap tim, dll. Boleh lampirkan foto, dan langsung masuk ke sistem kami.',
+    'Kamu bebas memilih: *pakai nama* (PIC & owner tahu siapa yang melapor) atau *tanpa nama* (anonim). Justru kami butuh suara kalian. 🙏',
+    ...(saatDaftar ? ['', '👉 *Owner/PIC:* simpan gambar QR ini, lalu pasang sebagai *foto profil grup* supaya semua anggota bisa langsung scan.'] : []),
+    '', link].join('\n');
+  return { text: teks, gambar: { buffer: png, namaFile: `lapor-${event.kode}.png` } };
+}
+
 // #lapor (di grup tim / pengeluaran): kirim QR + link supaya tim bisa melapor tanpa nama.
 export async function perintahLapor(ctx, event) {
   if (!event) return balas('⚠️ Ketik di grup event.');
-  const link = await linkLapor(ctx, event.kode);
-  if (!link) return balas('⚠️ Halaman laporan belum dipasang (Pengaturan: url_antrian kosong).');
-  const png = await QRCode.toBuffer(link, { width: 640, margin: 2, color: { dark: '#22348C', light: '#FFFFFF' } });
-  const teks = [`📣 *Lapor masalah / temuan ${event.kode}*`,
-    'Scan QR ini (atau buka link) untuk melaporkan masalah: oyster pecah, bahan basi, alat rusak, kebersihan, sikap tim, dll. Boleh lampirkan foto.',
-    'Kamu bebas memilih: *pakai nama* (PIC & owner tahu siapa yang melapor) atau *tanpa nama* (anonim, PIC & owner tidak tahu). Justru kami butuh suara kalian. 🙏', '', link].join('\n');
-  return [{ text: teks, gambar: { buffer: png, namaFile: `lapor-${event.kode}.png` } }];
+  const pesan = await pesanQrLapor(ctx, event);
+  return pesan ? [pesan] : balas('⚠️ Halaman laporan belum dipasang (Pengaturan: url_antrian kosong).');
 }
 
 async function tujuan(ctx, event) {
