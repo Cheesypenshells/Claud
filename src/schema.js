@@ -274,14 +274,15 @@ export const KOLOM = {
       k('status', 'Status', 100, { catatan: 'BARU = belum diteruskan bot · DITERUSKAN · BATAL = tidak valid (tidak mengurangi KPI)' }), k('diteruskan', 'Diteruskan ke Owner', 140),
     ],
   },
-  // Laporan anonim tim lewat QR/link (Apps Script ?p=lapor). TIDAK ada kolom identitas pelapor, sengaja. Status: BARU · DITERUSKAN · SELESAI · BATAL.
-  'Laporan Anonim': {
+  // Laporan tim lewat QR/link (Apps Script ?p=lapor). Pelapor memilih PAKAI NAMA (kolom Pelapor terisi) atau ANONIM (Pelapor kosong,
+  // tidak ada identitas lain yang dicatat). Status: BARU · DITERUSKAN · SELESAI · BATAL.
+  'Laporan Tim': {
     warna: '#455A64',
     kolom: [
       k('id', 'ID', 150), k('waktu', 'Waktu', 140), k('kode_event', 'Kode Event', 110), k('bagian', 'Bagian', 130), k('kategori', 'Kategori', 200),
       k('detail', 'Detail', 360), k('foto', 'Foto (ID file)', 200),
       k('status', 'Status', 110, { catatan: 'BARU = belum diteruskan bot · DITERUSKAN · SELESAI (setelah ditindaklanjuti PIC) · BATAL' }),
-      k('diteruskan', 'Diteruskan ke PIC & Owner', 150),
+      k('diteruskan', 'Diteruskan ke PIC & Owner', 150), k('pelapor', 'Pelapor (kosong = anonim)', 170),
     ],
   },
   // Toko online oyster fresh (website docs/pesan + Apps Script). Judul kolom HARUS sama dengan apps-script/Code.gs (KOLOM_PRODUK / KOLOM_PESANAN_ONLINE).

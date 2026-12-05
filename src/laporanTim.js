@@ -1,6 +1,6 @@
-// Laporan anonim tim lewat QR/link (halaman Apps Script ?p=lapor&e=KODE, satu QR untuk setiap grup tim event).
-// Karyawan melapor masalah/temuan (oyster pecah, bahan basi, alat rusak, dll.) + foto TANPA NAMA. Tab "Laporan Anonim" sengaja
-// tanpa kolom identitas; bot meneruskan isinya ke PIC & owner tanpa menyebut siapa pun, supaya lebih banyak yang berani bersuara.
+// Laporan tim lewat QR/link (halaman Apps Script ?p=lapor&e=KODE, satu QR untuk setiap grup tim event).
+// Karyawan melapor masalah/temuan (oyster pecah, bahan basi, alat rusak, dll.) + foto, dengan DUA pilihan: PAKAI NAMA atau ANONIM.
+// Anonim = kolom Pelapor kosong dan tidak ada identitas lain; bot meneruskan ke PIC & owner dengan menyebut nama hanya kalau pelapor memilihnya.
 import QRCode from 'qrcode';
 import { waktuLokal } from './util.js';
 
@@ -22,9 +22,9 @@ export async function perintahLapor(ctx, event) {
   const link = await linkLapor(ctx, event.kode);
   if (!link) return balas('⚠️ Halaman laporan belum dipasang (Pengaturan: url_antrian kosong).');
   const png = await QRCode.toBuffer(link, { width: 640, margin: 2, color: { dark: '#22348C', light: '#FFFFFF' } });
-  const teks = [`🙈 *Lapor masalah / temuan ${event.kode} tanpa nama*`,
+  const teks = [`📣 *Lapor masalah / temuan ${event.kode}*`,
     'Scan QR ini (atau buka link) untuk melaporkan masalah: oyster pecah, bahan basi, alat rusak, kebersihan, sikap tim, dll. Boleh lampirkan foto.',
-    '*Tidak ada nama pelapor*: PIC dan owner pun tidak tahu siapa yang melapor. Jangan takut, justru kami butuh suara kalian. 🙏', '', link].join('\n');
+    'Kamu bebas memilih: *pakai nama* (PIC & owner tahu siapa yang melapor) atau *tanpa nama* (anonim, PIC & owner tidak tahu). Justru kami butuh suara kalian. 🙏', '', link].join('\n');
   return [{ text: teks, gambar: { buffer: png, namaFile: `lapor-${event.kode}.png` } }];
 }
 
@@ -38,18 +38,20 @@ async function tujuan(ctx, event) {
 }
 
 // Bot (tiap menit): laporan BARU -> PIC & owner (chat pribadi), lalu DITERUSKAN. Tanpa identitas pelapor.
-export async function tugasLaporanAnonim(ctx, sekarang = new Date()) {
-  const rows = (await baca(ctx, 'Laporan Anonim')).filter((r) => String(r.status).toUpperCase() === 'BARU');
+export async function tugasLaporanTim(ctx, sekarang = new Date()) {
+  const rows = (await baca(ctx, 'Laporan Tim')).filter((r) => String(r.status).toUpperCase() === 'BARU');
   if (!rows.length) return [];
   const events = await baca(ctx, 'Event');
   const keluar = [];
   for (const r of rows) {
     const event = events.find((e) => e.kode === r.kode_event);
-    const teks = [`🙈 *Laporan anonim${r.kode_event ? ` ${r.kode_event}` : ''}*`, `👥 Bagian: ${r.bagian || '-'}`, `🗂️ ${r.kategori || 'Lainnya'}`,
+    const pelapor = String(r.pelapor || '').trim();
+    const teks = [`${pelapor ? '📣' : '🙈'} *Laporan${pelapor ? '' : ' anonim'}${r.kode_event ? ` ${r.kode_event}` : ''}*`, pelapor ? `🙋 Pelapor: *${pelapor}*` : '🙈 Pelapor: anonim (sengaja tidak diketahui)', `👥 Bagian: ${r.bagian || '-'}`, `🗂️ ${r.kategori || 'Lainnya'}`,
       r.detail ? `💬 ${r.detail}` : '', r.foto ? `📷 Foto: ${linkFoto(r.foto)}` : '', `🕒 ${r.waktu}`, '',
-      '_Pelapor sengaja tidak diketahui (anonim) supaya semua berani bersuara. Mohon ditindaklanjuti; jangan mencari tahu siapa pelapornya. Setelah beres, ubah Status jadi SELESAI di tab Laporan Anonim._'].filter((x) => x !== '').join('\n');
+      pelapor ? '_Mohon ditindaklanjuti. Setelah beres, ubah Status jadi SELESAI di tab Laporan Tim._'
+        : '_Pelapor memilih anonim supaya berani bersuara. Mohon ditindaklanjuti; jangan mencari tahu siapa pelapornya. Setelah beres, ubah Status jadi SELESAI di tab Laporan Tim._'].filter((x) => x !== '').join('\n');
     for (const n of await tujuan(ctx, event)) keluar.push({ nomor: n, text: teks });
-    await ctx.store.updateWhere('Laporan Anonim', (x) => x.id === r.id && String(x.status).toUpperCase() === 'BARU', { status: 'DITERUSKAN', diteruskan: waktuLokal(sekarang) });
+    await ctx.store.updateWhere('Laporan Tim', (x) => x.id === r.id && String(x.status).toUpperCase() === 'BARU', { status: 'DITERUSKAN', diteruskan: waktuLokal(sekarang) });
   }
   return keluar;
 }

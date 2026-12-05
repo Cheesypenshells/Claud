@@ -51,7 +51,7 @@ function MULAI_PASANG() {
   if (ss) PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
   tab_('Antrian', KOLOM_ANTRIAN);
   tab_('Komplain', KOLOM_KOMPLAIN);
-  tab_('Laporan Anonim', KOLOM_LAPOR);
+  tab_('Laporan Tim', KOLOM_LAPOR);
   tab_('Sesi Kasir', KOLOM_SESI);
   produkSemua_();
   tab_('Pesanan Online', KOLOM_PESANAN_ONLINE);
@@ -1248,12 +1248,12 @@ function aturSimpan_(kunci, nilai) {
   CacheService.getScriptCache().remove('atur:' + kunci);
 }
 
-// ---------------------------------------------------------------- laporan anonim tim
+// ---------------------------------------------------------------- laporan tim (nama atau anonim)
 // Halaman ?p=lapor&e=KODE (QR di setiap grup tim): karyawan melaporkan masalah / temuan (oyster pecah, bahan basi, alat rusak, dll.)
-// TANPA NAMA. Tidak ada kolom identitas; tidak mencatat siapa pun. Bot meneruskan ke PIC & owner tanpa identitas.
+// dengan DUA pilihan: pakai nama (kolom Pelapor terisi) atau TANPA NAMA (kolom Pelapor kosong, tidak ada identitas lain yang dicatat).
 var KOLOM_LAPOR = [
   ['id', 'ID'], ['waktu', 'Waktu'], ['kode_event', 'Kode Event'], ['bagian', 'Bagian'], ['kategori', 'Kategori'], ['detail', 'Detail'],
-  ['foto', 'Foto (ID file)'], ['status', 'Status'], ['diteruskan', 'Diteruskan ke PIC & Owner'],
+  ['foto', 'Foto (ID file)'], ['status', 'Status'], ['diteruskan', 'Diteruskan ke PIC & Owner'], ['pelapor', 'Pelapor (kosong = anonim)'],
 ];
 var KATEGORI_LAPOR = [
   'Oyster pecah / rusak', 'Bahan kurang / basi / busuk', 'Alat rusak / hilang', 'Kebersihan / keamanan makanan',
@@ -1261,7 +1261,21 @@ var KATEGORI_LAPOR = [
 ];
 var BAGIAN_LAPOR = ['Kasir', 'Pemanggang', 'Getok', 'Plating', 'Gudang', 'Umum / tidak tahu'];
 
-function kirimLaporanAnonim(f) {
+// Nama anggota tim event (saran isian untuk pelapor yang memilih memakai nama).
+function namaTim_(kode) {
+  var sh = ss_().getSheetByName('Tim Event');
+  if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+  var i = function (label) { return v[0].indexOf(label); };
+  var hasil = [];
+  v.slice(1).forEach(function (r) {
+    var nama = String(r[i('Nama')] || '').trim(), st = String(r[i('Status')] || '');
+    if (nama && String(r[i('Kode Event')]) === kode && st !== 'BATAL' && st !== 'BERHENTI' && hasil.indexOf(nama) < 0) hasil.push(nama);
+  });
+  return hasil;
+}
+
+function kirimLaporanTim(f) {
   var kategori = KATEGORI_LAPOR.indexOf(f.kategori) >= 0 ? f.kategori : 'Lainnya';
   var bagian = BAGIAN_LAPOR.indexOf(f.bagian) >= 0 ? f.bagian : 'Umum / tidak tahu';
   var detail = String(f.detail || '').trim().slice(0, 1500);
@@ -1273,10 +1287,16 @@ function kirimLaporanAnonim(f) {
   var c = CacheService.getScriptCache(), kunci = 'lapor:' + kode, n = Number(c.get(kunci) || 0) + 1;
   if (n > 40) throw new Error('Terlalu banyak laporan dalam satu jam. Coba lagi nanti.');
   c.put(kunci, String(n), 3600);
+  // Anonim: nama dari browser diabaikan sama sekali. Pakai nama: wajib diisi.
+  var pelapor = '';
+  if (f.denganNama) {
+    pelapor = String(f.nama || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (pelapor.length < 2) throw new Error('Mohon isi namamu, atau pilih "Tanpa nama".');
+  }
   var id = 'A' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
   var idFoto = foto ? simpanFoto_(foto, 'lapor-' + id).id : '';
-  tulisBaris_(tab_('Laporan Anonim', KOLOM_LAPOR), {
-    id: id, waktu: sekarang_(), kode_event: kode, bagian: bagian, kategori: kategori, detail: detail, foto: idFoto, status: 'BARU', diteruskan: '',
+  tulisBaris_(tab_('Laporan Tim', KOLOM_LAPOR), {
+    id: id, waktu: sekarang_(), kode_event: kode, bagian: bagian, kategori: kategori, detail: detail, foto: idFoto, status: 'BARU', diteruskan: '', pelapor: pelapor,
   });
   return true;
 }
@@ -1305,7 +1325,8 @@ function doGet(e) {
   if (p === 'kasir') html = HTML_KASIR.replace('__K__', String(e.parameter.k || '').replace(/[^0-9A-Za-z]/g, '')).replace('__E__', String(e.parameter.e || '').replace(/[^A-Za-z0-9-]/g, ''));
   else if (p === 'pesanan') html = HTML_PESANAN.replace('__TOKEN__', String(e.parameter.t || '').replace(/[^a-z0-9]/gi, ''));
   else if (p === 'lapor') html = HTML_LAPOR.replace('__KODE__', String((e && e.parameter && e.parameter.e) || '').replace(/[^A-Za-z0-9-]/g, ''))
-    .replace('__KATEGORI__', JSON.stringify(KATEGORI_LAPOR)).replace('__BAGIAN__', JSON.stringify(BAGIAN_LAPOR));
+    .replace('__KATEGORI__', JSON.stringify(KATEGORI_LAPOR)).replace('__BAGIAN__', JSON.stringify(BAGIAN_LAPOR))
+    .replace('__NAMA__', JSON.stringify(namaTim_(String((e && e.parameter && e.parameter.e) || '').replace(/[^A-Za-z0-9-]/g, ''))));
   else html = HTML_KOMPLAIN.replace('__KODE__', String((e && e.parameter && e.parameter.e) || '').replace(/[^A-Za-z0-9-]/g, ''))
     .replace('__KATEGORI__', JSON.stringify(KATEGORI_KOMPLAIN));
   return HtmlService.createHtmlOutput((GAYA + html).replace(/__ASET__/g, ASET))
@@ -2330,7 +2351,7 @@ var HTML_LAPOR =
   "<img src=\"__ASET__logo-putih.png\" alt=\"Cheesy Pen Shells\">\n" +
   "<div class=\"merek\">\n" +
   "<b>CHEESY PEN SHELLS</b>\n" +
-  "<small>suara tim, tanpa nama</small>\n" +
+  "<small>suara tim</small>\n" +
   "</div>\n" +
   "</header>\n" +
   "<main style=\"max-width:560px\">\n" +
@@ -2338,7 +2359,18 @@ var HTML_LAPOR =
   "<h2 class=\"judul\">\n" +
   "<span>Lapor masalah / temuan</span>\n" +
   "</h2>\n" +
-  "<p>🙈 <b>Laporan ini tanpa nama.</b> Tidak ada yang tahu siapa pelapornya, bahkan PIC dan owner. Tulis jujur dan spesifik supaya cepat dibereskan. Foto boleh dilampirkan, informasi lokasi foto otomatis dihapus.</p>\n" +
+  "<p>Tulis jujur dan spesifik supaya cepat dibereskan. Foto boleh dilampirkan, informasi lokasi foto otomatis dihapus.</p>\n" +
+  "<label>Kirim sebagai</label>\n" +
+  "<div class=\"pilihan\" id=\"mode\">\n" +
+  "<label><input type=\"radio\" name=\"mode\" value=\"anon\" checked onchange=\"ubahMode()\"> 🙈 Tanpa nama (anonim): PIC dan owner tidak tahu siapa pelapornya</label>\n" +
+  "<label><input type=\"radio\" name=\"mode\" value=\"nama\" onchange=\"ubahMode()\"> 🙋 Pakai nama saya: PIC dan owner tahu siapa yang melapor</label>\n" +
+  "</div>\n" +
+  "<div id=\"kotakNama\" style=\"display:none\">\n" +
+  "<label>Nama kamu</label>\n" +
+  "<input id=\"nama\" list=\"daftarNama\" autocomplete=\"off\" placeholder=\"Pilih atau ketik namamu\">\n" +
+  "<datalist id=\"daftarNama\">\n" +
+  "</datalist>\n" +
+  "</div>\n" +
   "<label>Bagian yang terkait</label>\n" +
   "<div class=\"pilihan\" id=\"bag\">\n" +
   "</div>\n" +
@@ -2358,12 +2390,14 @@ var HTML_LAPOR =
   "</div>\n" +
   "</main>\n" +
   "<script>\n" +
-  "var KODE=\"__KODE__\",KAT=__KATEGORI__,BAG=__BAGIAN__,FOTO=\"\";\n" +
+  "var KODE=\"__KODE__\",KAT=__KATEGORI__,BAG=__BAGIAN__,NAMA=__NAMA__,FOTO=\"\";\n" +
   "function el(i){return document.getElementById(i)}\n" +
+  "el(\"daftarNama\").innerHTML=NAMA.map(function(n){return \"<option value=\\\"\"+n+\"\\\">\"}).join(\"\");\n" +
+  "function ubahMode(){var n=document.querySelector(\"input[name=mode]:checked\").value===\"nama\";el(\"kotakNama\").style.display=n?\"block\":\"none\";el(\"kirimTombol\").textContent=n?\"Kirim laporan dengan nama\":\"Kirim laporan anonim\"}\n" +
   "el(\"bag\").innerHTML=BAG.map(function(k,i){return \"<label><input type=radio name=bag value=\\\"\"+k+\"\\\"\"+(i===BAG.length-1?\" checked\":\"\")+\"> \"+k+\"</label>\"}).join(\"\");\n" +
   "el(\"kat\").innerHTML=KAT.map(function(k,i){return \"<label><input type=radio name=kat value=\\\"\"+k+\"\\\"\"+(i===0?\" checked\":\"\")+\"> \"+k+\"</label>\"}).join(\"\");\n" +
   "function kecilkan(file,cb){var r=new FileReader();r.onload=function(){var g=new Image();g.onload=function(){var m=1280,s=Math.min(1,m/Math.max(g.width,g.height));var c=document.createElement(\"canvas\");c.width=g.width*s;c.height=g.height*s;c.getContext(\"2d\").drawImage(g,0,0,c.width,c.height);cb(c.toDataURL(\"image/jpeg\",0.72))};g.src=r.result};r.readAsDataURL(file)}\n" +
   "function pilihFoto(i){var f=i.files&&i.files[0];if(!f)return;kecilkan(f,function(d){FOTO=d;el(\"pratinjau\").src=d;el(\"pratinjau\").style.display=\"block\"})}\n" +
-  "function kirim(){var b=document.querySelector(\"input[name=bag]:checked\").value,k=document.querySelector(\"input[name=kat]:checked\").value;el(\"pesan\").textContent=\"Mengirim...\";el(\"kirimTombol\").disabled=true;google.script.run.withSuccessHandler(function(){el(\"form\").innerHTML=\"<h2 class=judul><span>Terima kasih 🙏</span></h2><p>Laporanmu sudah diterima dan diteruskan ke PIC dan owner <b>tanpa nama pelapor</b>. Terima kasih sudah berani bersuara.</p>\"}).withFailureHandler(function(e){el(\"kirimTombol\").disabled=false;el(\"pesan\").textContent=e.message}).kirimLaporanAnonim({kode:KODE,bagian:b,kategori:k,detail:el(\"detail\").value,foto:FOTO})}\n" +
+  "function kirim(){var b=document.querySelector(\"input[name=bag]:checked\").value,k=document.querySelector(\"input[name=kat]:checked\").value,dn=document.querySelector(\"input[name=mode]:checked\").value===\"nama\";el(\"pesan\").textContent=\"Mengirim...\";el(\"kirimTombol\").disabled=true;google.script.run.withSuccessHandler(function(){el(\"form\").innerHTML=\"<h2 class=judul><span>Terima kasih 🙏</span></h2><p>Laporanmu sudah diterima dan diteruskan ke PIC dan owner (\"+(dn?\"dengan namamu\":\"<b>tanpa nama pelapor</b>\")+\"). Terima kasih sudah berani bersuara.</p>\"}).withFailureHandler(function(e){el(\"kirimTombol\").disabled=false;el(\"pesan\").textContent=e.message}).kirimLaporanTim({kode:KODE,bagian:b,kategori:k,detail:el(\"detail\").value,foto:FOTO,denganNama:dn,nama:dn?el(\"nama\").value:\"\"})}\n" +
   "</script>";
 // ==== AKHIR TAMPILAN ====

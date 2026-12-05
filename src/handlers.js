@@ -36,7 +36,7 @@ import { perintahJobdeskOut } from './loadingOut.js';
 import { perintahArsip } from './arsip.js';
 import { perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugasHarian.js';
 import { perintahPesanan } from './toko.js';
-import { perintahLapor } from './laporanAnonim.js';
+import { perintahLapor } from './laporanTim.js';
 import { jawabPelanggan } from './pelanggan.js';
 import { perintahTugasFase } from './tugasFase.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';

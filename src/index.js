@@ -19,7 +19,7 @@ import { catatDenyut } from './denyut.js';
 import { tugasPengingatOwner } from './pengingatOwner.js';
 import { tugasSlipGaji } from './slipGaji.js';
 import { tugasPesananOnline } from './toko.js';
-import { tugasLaporanAnonim } from './laporanAnonim.js';
+import { tugasLaporanTim } from './laporanTim.js';
 import { tugasAbsensi } from './absensi.js';
 import { tugasLaporan } from './laporanFoto.js';
 import { tugasRekening } from './rekening.js';
@@ -139,7 +139,7 @@ async function main() {
     // Toko online: pesanan baru / bukti transfer masuk -> owner; kabar pembayaran, pengiriman, selesai -> pembeli.
     for (const p of await tugasPesananOnline(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Laporan anonim tim (QR di grup) -> PIC & owner, tanpa nama pelapor.
-    for (const p of await tugasLaporanAnonim(ctx)) await wa.kirimPribadi(p.nomor, p.text);
+    for (const p of await tugasLaporanTim(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Komplain pelanggan dari QR booth -> WhatsApp owner.
     for (const p of await tugasKomplain(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Ringkasan tutup kasir antrian -> WhatsApp owner.

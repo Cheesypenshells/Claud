@@ -761,11 +761,13 @@ Di folder bot: `node scripts/atur-event.mjs PLM26-12 "#tambah Tetap Adit, Veri, 
 
 **Pemasangan:** (1) tempel `apps-script/Code.gs` terbaru ke proyek Apps Script kasir, jalankan **MULAI_PASANG** (membuat tab Produk & Pesanan Online + folder bukti), lalu **Terapkan → Kelola deployment → ✏️ → Versi baru** (link `/exec` tetap sama); (2) isi harga di admin; (3) Pengaturan `url_toko` = alamat halaman toko (dipakai bot untuk link di WhatsApp); (4) ganti link bio Instagram ke `…/pesan/`.
 
-## Laporan anonim tim (QR di setiap grup)
+## Laporan tim lewat QR: pakai nama atau anonim
 
-Karyawan melaporkan masalah/temuan **tanpa nama** (misalnya plating menemukan oyster pecah) lewat QR atau link. Ketik **`#lapor`** di grup tim: bot mengirim **gambar QR + link** (`…?p=lapor&e=KODE`), dan link yang sama ikut di pesan tugas pagi jam 08.00. Pelapor memilih **bagian** (Kasir/Pemanggang/Getok/Plating/Gudang/Umum), **jenis masalah** (oyster pecah/rusak, bahan basi, alat rusak, kebersihan, sikap tim, komplain pelanggan, lainnya), menulis cerita, dan boleh melampirkan **foto** (lokasi/EXIF dihapus saat foto diperkecil di HP).
+Karyawan melaporkan masalah/temuan (misalnya plating menemukan oyster pecah) lewat QR atau link. Ketik **`#lapor`** di grup tim: bot mengirim **gambar QR + link** (`…?p=lapor&e=KODE`), dan link yang sama ikut di pesan tugas pagi jam 08.00. Pelapor memilih bagian (Kasir/Pemanggang/Getok/Plating/Gudang/Umum), jenis masalah (oyster pecah/rusak, bahan basi, alat rusak, kebersihan, sikap tim, komplain pelanggan, lainnya), menulis cerita, boleh melampirkan **foto** (lokasi/EXIF dihapus saat foto diperkecil di HP), dan **memilih sendiri**:
+- **🙈 Tanpa nama (anonim, pilihan awal):** kolom *Pelapor* di tab **Laporan Tim** dibiarkan kosong, tidak ada identitas lain yang dicatat, dan nama yang terselip dari browser diabaikan server. PIC dan owner tidak bisa tahu siapa pelaporinya. Batas anti-spam dihitung per event, bukan per orang.
+- **🙋 Pakai nama saya:** pelapor mengisi/memilih namanya (saran dari anggota tim event), dan nama itu tercantum di kolom *Pelapor* serta di pesan ke PIC dan owner.
 
-**Anonim sungguhan:** tab **Laporan Anonim** tidak punya kolom nama/nomor, tidak mencatat siapa pun, dan batas anti-spam dihitung per event (bukan per orang). Bot meneruskan tiap laporan ke **PIC dan owner** lewat chat pribadi (bagian, jenis, cerita, link foto) tanpa identitas, lalu Status jadi DITERUSKAN. PIC menandai **SELESAI** di tab itu setelah ditindaklanjuti. Pemasangan: tempel `Code.gs` terbaru dan jalankan ulang **MULAI_PASANG** (membuat tab Laporan Anonim), deploy versi baru.
+Bot meneruskan tiap laporan ke **PIC dan owner** lewat chat pribadi (pelapor atau "anonim", bagian, jenis, cerita, link foto), lalu Status jadi DITERUSKAN. PIC menandai **SELESAI** di tab itu setelah ditindaklanjuti. Pemasangan: tempel `Code.gs` terbaru dan jalankan ulang **MULAI_PASANG** (membuat tab Laporan Tim), deploy versi baru.
 
 ## Penilaian harian: catatan tidak dikirim ke karyawan
 

@@ -6,7 +6,7 @@
 // PIC juga ditanya "kejadian / PR hari ini?" di akhir penilaian harian.
 // Hanya teks, tanpa harga. Kejadian & barang yang dilapor di grup tim diteruskan ke grup pengeluaran.
 
-import { linkLapor } from './laporanAnonim.js';
+import { linkLapor } from './laporanTim.js';
 import { STATUS } from './schema.js';
 import { tanggalLokal, waktuLokal, tambahHari } from './util.js';
 
@@ -36,7 +36,7 @@ export async function teksCatatanPagi(ctx, event, tanggal) {
   if (beli.length) bagian.push(`🛒 *Perlu dibeli*\n${beli.map((r) => `   • ${r.isi} _(${r.id})_`).join('\n')}\n   _Sudah dibeli: *#sudahbeli ${beli[0].id}*_`);
   if (lalu.length) bagian.push(`📌 *Kejadian kemarin & PR*\n${lalu.map((r) => `   ${IKON[r.jenis]} ${r.isi}`).join('\n')}`);
   const lapor = await linkLapor(ctx, event.kode);
-  if (lapor) bagian.push(`🙈 *Ada masalah / temuan?* Lapor tanpa nama (oyster pecah, bahan basi, alat rusak, dll.):\n   ${lapor}`);
+  if (lapor) bagian.push(`📣 *Ada masalah / temuan?* Lapor pakai nama atau tanpa nama, bebas (oyster pecah, bahan basi, alat rusak, dll.):\n   ${lapor}`);
   return bagian.join('\n\n');
 }
 
