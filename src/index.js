@@ -18,6 +18,7 @@ import { tugasArsip } from './arsip.js';
 import { catatDenyut } from './denyut.js';
 import { tugasPengingatOwner } from './pengingatOwner.js';
 import { tugasSlipGaji } from './slipGaji.js';
+import { tugasPesananOnline } from './toko.js';
 import { tugasAbsensi } from './absensi.js';
 import { tugasLaporan } from './laporanFoto.js';
 import { tugasRekening } from './rekening.js';
@@ -133,6 +134,8 @@ async function main() {
     for (const p of await tugasPengingatOwner(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Slip gaji bulanan tiap tanggal 3 jam 08.00 (ke karyawan; owner mendapat laporan terkirim).
     for (const p of await tugasSlipGaji(ctx)) { if (p.dokumen) await wa.kirimDokumen(p.nomor, p.dokumen.buffer, p.dokumen.namaFile, p.text); else await wa.kirimPribadi(p.nomor, p.text); }
+    // Toko online: pesanan baru / bukti transfer masuk -> owner; kabar pembayaran, pengiriman, selesai -> pembeli.
+    for (const p of await tugasPesananOnline(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Komplain pelanggan dari QR booth -> WhatsApp owner.
     for (const p of await tugasKomplain(ctx)) await wa.kirimPribadi(p.nomor, p.text);
     // Ringkasan tutup kasir antrian -> WhatsApp owner.

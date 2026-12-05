@@ -7,6 +7,7 @@ Web app gratis di akun Google owner. Satu link, beberapa halaman:
 | Kasir | `<url>?p=kasir` | HP/tablet kasir (PIN): foto struk → nomor antrian + QR pesanan, kolom Menunggu / Dibakar / Siap, foto saat dibakar, Panggil |
 | Pelanggan | `<url>?p=pesanan&t=<token>` | dibuka dari QR di layar kasir: foto struk, menu, nomor antrian, nomor yang dipanggil, status + foto dibakar, bunyi & getar saat dipanggil |
 | Komplain | `<url>?p=komplain&e=<KODE>` | QR di depan booth; bot WhatsApp meneruskan ke owner |
+| Toko online | `<url>?p=toko` · `?p=lacak&t=<token>` · POST JSON (`pesan`, `bukti`, `lacak`, `nilai`, `admin`) | API untuk website toko di GitHub Pages (`docs/pesan/`): katalog, pesanan + kode unik, bukti transfer (privat), pelacakan, admin PIN. Tab **Produk** & **Pesanan Online** |
 
 Data masuk ke Google Sheet pembukuan (tab **Antrian** & **Komplain**), foto ke folder Drive *CPS ANTRIAN*.
 Menu dibaca dari foto struk (OCR Google Drive) dan dicocokkan dengan tab **Harga Menu**; kasir bisa memperbaikinya.

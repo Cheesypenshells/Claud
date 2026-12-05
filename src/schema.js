@@ -274,6 +274,29 @@ export const KOLOM = {
       k('status', 'Status', 100, { catatan: 'BARU = belum diteruskan bot · DITERUSKAN · BATAL = tidak valid (tidak mengurangi KPI)' }), k('diteruskan', 'Diteruskan ke Owner', 140),
     ],
   },
+  // Toko online oyster fresh (website docs/pesan + Apps Script). Judul kolom HARUS sama dengan apps-script/Code.gs (KOLOM_PRODUK / KOLOM_PESANAN_ONLINE).
+  Produk: {
+    warna: '#0B8043',
+    kolom: [
+      k('kode', 'Kode', 100), k('kategori', 'Kategori', 120), k('nama', 'Nama', 220), k('deskripsi', 'Deskripsi', 320),
+      k('harga', 'Harga (Rp)', 120, { format: 'rupiah', catatan: '0 = belum dibuka untuk dipesan. Diubah dari halaman admin toko.' }),
+      k('satuan', 'Satuan', 110), k('stok', 'Stok (kosong = tanpa batas)', 150, { format: 'angka' }),
+      k('foto', 'Foto (nama file di img/ atau URL)', 200), k('aktif', 'Aktif', 70), k('urut', 'Urut', 60, { format: 'angka' }),
+    ],
+  },
+  'Pesanan Online': {
+    warna: '#0B8043',
+    kolom: [
+      k('kode', 'Kode Pesanan', 140), k('token', 'Token', 160), k('waktu', 'Waktu', 140), k('nama', 'Nama', 140), k('hp', 'HP', 120),
+      k('alamat', 'Alamat', 300), k('patokan', 'Patokan', 200), k('catatan', 'Catatan Pembeli', 200), k('item', 'Item (JSON)', 200),
+      k('ringkas', 'Ringkasan', 260), k('subtotal', 'Subtotal (Rp)', 120, { format: 'rupiah' }), k('kode_unik', 'Kode Unik', 80, { format: 'angka' }),
+      k('total', 'Total Transfer (Rp)', 140, { format: 'rupiah' }),
+      k('status', 'Status', 150, { catatan: 'MENUNGGU BAYAR · MENUNGGU VERIFIKASI · PO · DIKIRIM · SELESAI · BATAL' }),
+      k('bukti', 'Bukti Transfer (ID file)', 160), k('bukti_waktu', 'Waktu Bukti', 140), k('kurir', 'Kurir', 100), k('link_kirim', 'Link Pantau Kurir', 220),
+      k('catatan_admin', 'Catatan Admin', 220), k('waktu_status', 'Waktu Status', 140), k('bintang', 'Bintang', 70, { format: 'angka' }), k('ulasan', 'Ulasan', 220),
+      k('notif', 'Notif Bot', 80, { catatan: 'Penanda notifikasi yang sudah dikirim bot (N B P K S X). Jangan diubah.' }),
+    ],
+  },
   // Buku kontak per kota/lokasi event (tukang es batu, katering, gas, supplier, dll.).
   'Kontak Lokasi': {
     warna: '#00897B',
