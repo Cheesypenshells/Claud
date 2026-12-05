@@ -8,7 +8,7 @@
 // Rata-rata nilai harian dipakai untuk nilai Kinerja KPI.
 
 import { STATUS } from './schema.js';
-import { waktuLokal, tambahHari } from './util.js';
+import { waktuLokal, tambahHari, tanggalLokal } from './util.js';
 import { tanggalClosing } from './stokHarian.js';
 import { saatClosing } from './absensi.js';
 import { tambahCatatan } from './catatanHarian.js';
@@ -154,13 +154,51 @@ export async function perintahNilaiHarian(ctx, pesan, event) {
   return k.length ? [{ text: k[0].text }] : balas('⚠️ Belum ada tim untuk dinilai.');
 }
 
+const BLN_ID = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, jun: 6, jul: 7, agu: 8, sep: 9, okt: 10, nov: 11, des: 12 };
+// Balasan (reply) pada pertanyaan "Penilaian harian KODE – 4 Des (5/5) / Bima – Getok": nilai itu untuk ORANG & TANGGAL yang dikutip,
+// bukan orang yang kebetulan sedang giliran di sesi (pertanyaan lama bisa dibalas belakangan).
+export function bacaKutipanNilai(teks, waktu = new Date()) {
+  const m = String(teks || '').match(/Penilaian harian\s+([A-Z]{3}\d{2}-\d{2}[A-Za-z0-9-]*)\*?\s*[–-]\s*(\d{1,2})\s+([A-Za-z]{3})\s*\(\d+\/\d+\)\s*\n\s*\*?([^\n*]+?)\*?\s*(?:[–-]|\n|$)/);
+  const bulan = m && BLN_ID[m[3].toLowerCase()];
+  if (!bulan) return null;
+  const hariIni = tanggalLokal(waktu);
+  let tahun = Number(hariIni.slice(0, 4));
+  const bentuk = (y) => `${y}-${String(bulan).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+  if (bentuk(tahun) > tambahHari(hariIni, 31)) tahun -= 1;
+  return { kode: m[1], tanggal: bentuk(tahun), nama: m[4].trim() };
+}
+
+async function simpanNilaiHarian(ctx, { kode, tanggal, o, j, penilai, waktu }) {
+  await ctx.store.updateWhere('Nilai Harian', (r) => r.kode_event === kode && String(r.tanggal) === tanggal && sama(r.nama, o.nama) && r.status !== STATUS.BATAL, { status: STATUS.BATAL });
+  await ctx.store.append('Nilai Harian', {
+    tanggal, kode_event: kode, nama: o.nama, bagian: o.bagian.join(' + '), kategori: j.kategori,
+    poin: j.poin, catatan: j.catatan, penilai, status: STATUS.OK, dicatat: waktuLokal(waktu),
+  });
+}
+
+async function nilaiDariKutipan(ctx, pesan, kutip, teks) {
+  const j = bacaJawaban(teks);
+  if (!j) return pesan.pribadi ? balas('Balas *nilai 1–100 + catatan*, contoh: *80 cepat & rapi*') : null;
+  if (j.salah) return balas(j.salah);
+  const event = (await ctx.store.all('Event')).find((e) => e.kode === kutip.kode);
+  if (!event) return null;
+  const o = (await daftarDinilai(ctx, event, kutip.tanggal)).find((x) => sama(x.nama, kutip.nama)) || { nama: kutip.nama, bagian: [] };
+  await simpanNilaiHarian(ctx, { kode: kutip.kode, tanggal: kutip.tanggal, o, j, penilai: pesan.senderName || pesan.senderId, waktu: pesan.waktu });
+  return balas(`${teksTercatat(o, j)} _(${tglPendek(kutip.tanggal)})_`);
+}
+
 export async function jawabNilaiHarian(ctx, pesan) {
   if (!ctx.sesi) return null;
   const k = kunci(pesan);
   const s = ctx.sesi.get(k);
-  if (!s || Date.now() - s.waktu > 2 * 24 * 3600e3) return null;
   const teks = String(pesan.text || '').trim();
   if (!teks || teks.startsWith('#')) return null;
+  const kutip = bacaKutipanNilai(pesan.kutipan?.teks, pesan.waktu);
+  if (kutip && !/^(batal|lewati)$/i.test(teks)) {
+    const sesiIni = s && !s.tahap && s.kode === kutip.kode && s.tanggal === kutip.tanggal && sama(s.daftar?.[s.i]?.nama, kutip.nama);
+    if (!sesiIni) return nilaiDariKutipan(ctx, pesan, kutip, teks);
+  }
+  if (!s || Date.now() - s.waktu > 2 * 24 * 3600e3) return null;
   // Balasan (reply) untuk pertanyaan bot yang lain (mis. "Cek jobdesk ...") bukan jawaban penilaian harian.
   if (pesan.kutipan?.teks && /Cek jobdesk|Cek stok|Bahan rusak|Sidak|Tindakan komplain/i.test(pesan.kutipan.teks) && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan.teks)) return null;
   // Di grup (pengeluaran) hanya balasan yang me-reply pesan penilaian, supaya catatan pengeluaran tidak tertukar.
@@ -192,11 +230,7 @@ export async function jawabNilaiHarian(ctx, pesan) {
     const j = bacaJawaban(teks);
     if (!j) return pesan.pribadi ? balas('Balas *nilai 1–100 + catatan*, contoh: *80 cepat & rapi*') : null;
     if (j.salah) return balas(j.salah);
-    await ctx.store.updateWhere('Nilai Harian', (r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, o.nama) && r.status !== STATUS.BATAL, { status: STATUS.BATAL });
-    await ctx.store.append('Nilai Harian', {
-      tanggal: s.tanggal, kode_event: s.kode, nama: o.nama, bagian: o.bagian.join(' + '), kategori: j.kategori,
-      poin: j.poin, catatan: j.catatan, penilai: pesan.senderName || pesan.senderId, status: STATUS.OK, dicatat: waktuLokal(pesan.waktu),
-    });
+    await simpanNilaiHarian(ctx, { kode: s.kode, tanggal: s.tanggal, o, j, penilai: pesan.senderName || pesan.senderId, waktu: pesan.waktu });
     s.i += 1;
     s.waktu = Date.now();
     const info = `${teksTercatat(o, j)}\n\n`;

@@ -65,3 +65,24 @@ test('ringkasChecklist menyebut siapa yang belum mengumpulkan', () => {
   assert.match(r, /Imam \(#gudang\)/);
   assert.match(r, /Alam \(#display\)/);
 });
+
+test('penilaian harian: balasan pada pertanyaan lama dicatat untuk ORANG & TANGGAL yang dikutip, bukan yang kebetulan giliran', async () => {
+  const { handlePesan } = await import('../src/handlers.js');
+  const { bacaKutipanNilai, mulaiNilaiHarian } = await import('../src/nilaiHarian.js');
+  const PIC = '6282222222222';
+  assert.deepEqual(bacaKutipanNilai('📝 *Penilaian harian PLM26-12* – 4 Des (5/5)\n*Bima* – Getok\n• Es batu dipesan jam 09.30', new Date('2026-12-05T15:44:00Z')), { kode: 'PLM26-12', tanggal: '2026-12-04', nama: 'Bima' });
+  const ctx = await siap();
+  await ctx.store.append('Karyawan', { nama: 'George', nomor_wa: '081111111111' });
+  for (const [tgl, nama, bagian] of [['2026-12-04', 'Bima', 'Getok'], ['2026-12-05', 'Adit', 'Plating'], ['2026-12-05', 'Bima', 'Getok']]) await ctx.store.append('Tugas Harian', { tanggal: tgl, kode_event: 'PLM26-12', bagian, nama, status: 'OK' });
+  await mulaiNilaiHarian(ctx, event, '2026-12-05', { nomor: PIC });   // sesi: giliran Adit (5 Des)
+  const dm = (text, kutipan) => handlePesan(ctx, { id: `d${Math.random()}`, groupId: 'dm', pribadi: true, senderId: PIC, senderName: 'George', text, adaFoto: false, kutipan, waktu: new Date('2026-12-05T15:44:00Z') }).then((r) => r.map((x) => x.text).join('\n'));
+  ctx.ownerIds.add(PIC);
+  const r = await dm('60 oyster pecah', { teks: '📝 *Penilaian harian PLM26-12* – 4 Des (5/5)\n*Bima* – Getok\n• Es batu dipesan jam 09.30 & cooler box siap?' });
+  assert.match(r, /Bima\*: 60 → \*Sudah cukup\*.*oyster pecah.*\(4 Des\)/s);
+  const rows = (await ctx.store.all('Nilai Harian')).filter((x) => x.status === 'OK');
+  assert.deepEqual(rows.map((x) => [x.tanggal, x.nama, x.poin, x.bagian]), [['2026-12-04', 'Bima', 60, 'Getok']]);   // Adit TIDAK terisi 60
+  // balasan tanpa kutipan / kutipan giliran sekarang tetap berjalan normal untuk orang yang sedang giliran
+  const normal = await dm('80 rapi', { teks: '📝 *Penilaian harian PLM26-12* – 5 Des (1/2)\n*Adit* – Plating' });
+  assert.match(normal, /Adit\*: 80/);
+  assert.ok((await ctx.store.all('Nilai Harian')).some((x) => x.nama === 'Adit' && x.tanggal === '2026-12-05' && x.poin === 80));
+});
