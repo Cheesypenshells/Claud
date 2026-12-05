@@ -182,6 +182,11 @@ footer img{width:72px}
 .nav a.tengah{margin-top:-30px;color:var(--navy)}
 .nav a.tengah i{width:62px;height:62px;border-radius:50%;background:var(--kuning);display:grid;place-items:center;box-shadow:0 6px 16px rgba(246,184,0,.45);border:4px solid var(--putih)}
 .nav a.tengah img{width:40px;height:40px}
+.pesan-online{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;background:var(--navy);color:var(--putih);border-radius:22px;padding:14px;margin:6px 0 4px;text-decoration:none}
+.pesan-online img{width:96px;height:96px;border-radius:16px;object-fit:cover}
+.pesan-online b{display:block;font-family:var(--judul);font-weight:800;font-size:26px;letter-spacing:.03em;line-height:1.05}
+.pesan-online small{display:block;opacity:.92;margin-top:4px;font-weight:600}
+.pesan-online span.cta{margin-top:10px}
 </style>
 </head>
 <body>
@@ -231,13 +236,15 @@ footer img{width:72px}
   <div class="titik" id="titik" aria-label="Pilih banner"></div>
 
   <nav class="kategori" aria-label="Bagian halaman">
+    <a href="pesan/"><span class="bulat kuning"><img src="img/fresh-oyster.jpg" alt=""></span>Pesan</a>
     <a href="#menu"><span class="bulat"><img src="img/fresh-oyster.jpg" alt=""></span>Menu</a>
     <a href="#sehat"><span class="bulat"><img src="img/oyster-segar.jpg" alt=""></span>Sehat</a>
     <a href="#cerita"><span class="bulat"><img src="img/suasana.jpg" alt=""></span>Cerita</a>
     <a href="#jadwal"><span class="bulat ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Jadwal</a>
     <a href="#project"><span class="bulat kuning"><img src="img/logo.png" alt=""></span>Project</a>
-    <a href="#sosmed"><span class="bulat ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg></span>Sosmed</a>
   </nav>
+
+  <a class="pesan-online" href="pesan/"><img src="img/fresh-oyster.jpg" alt="Oyster fresh"><div><b>Pesan Oyster Fresh online</b><small>Tahap 10 kg · 50 kg · 100 kg, dikirim ke alamat Anda (PO 2-3 hari).</small><span class="cta">Pesan sekarang <span>→</span></span></div></a>
 
   <section id="menu">
     <div class="judul-bagian"><h2 class="judul"><span>Menu andalan</span></h2></div>
