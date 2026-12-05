@@ -65,9 +65,20 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
   let tersambungWA = false; // dipakai denyut: bot dianggap hidup hanya kalau WhatsApp tersambung
   let sudahMintaKode = false;
 
+  // Pesan terkirim disimpan sementara (500 terakhir). Saat HP penerima gagal membuka pesan, WhatsApp meminta bot mengirim ULANG
+  // lewat getMessage; tanpa ini tulisan "Menunggu pesan ini" di HP penerima tidak pernah hilang.
+  const terkirim = new Map();
+  const ingatTerkirim = (hasil) => {
+    if (hasil?.key?.id && hasil.message) {
+      terkirim.set(hasil.key.id, hasil.message);
+      if (terkirim.size > 500) terkirim.delete(terkirim.keys().next().value);
+    }
+    return hasil;
+  };
+
   const kirim = async (groupId, text, quoted) => {
     try {
-      await sock.sendMessage(groupId, { text }, quoted ? { quoted } : {});
+      ingatTerkirim(await sock.sendMessage(groupId, { text }, quoted ? { quoted } : {}));
     } catch (err) {
       console.error(`[WA] Gagal kirim ke ${groupId}:`, err.message);
     }
@@ -77,7 +88,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
   const kirimDokumen = async (tujuan, buffer, namaFile, caption = '') => {
     const jid = String(tujuan).includes('@') ? tujuan : `${String(tujuan).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`;
     try {
-      await sock.sendMessage(jid, { document: buffer, fileName: namaFile, mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', caption });
+      ingatTerkirim(await sock.sendMessage(jid, { document: buffer, fileName: namaFile, mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', caption }));
     } catch (err) {
       console.error(`[WA] Gagal kirim file ke ${jid}:`, err.message);
     }
@@ -87,7 +98,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
   const kirimGambar = async (tujuan, buffer, caption = '') => {
     const jid = String(tujuan).includes('@') ? tujuan : `${String(tujuan).replace(/\D/g, '').replace(/^0/, '62')}@s.whatsapp.net`;
     try {
-      await sock.sendMessage(jid, { image: buffer, caption });
+      ingatTerkirim(await sock.sendMessage(jid, { image: buffer, caption }));
     } catch (err) {
       console.error(`[WA] Gagal kirim gambar ke ${jid}:`, err.message);
     }
@@ -103,6 +114,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
       browser: Browsers.ubuntu('Chrome'),
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      getMessage: async (key) => terkirim.get(key?.id),
     });
 
     sock.ev.on('creds.update', saveCreds);
