@@ -293,7 +293,7 @@ function halamanBeranda() {
       '<a class="pilih" href="#/event"><img src="../img/menu-mozzarella.jpg" alt="Oyster bakar mozzarella"><div><h3>Menu Event</h3><p>Oyster bakar keju, garlic &amp; seafood mix. Dijual langsung di booth bazaar, cek kami ada di kota mana.</p><span class="lencana abu">Beli di booth</span></div></a>' +
       '<a class="pilih" href="#/fresh"><img src="../img/fresh-oyster.jpg" alt="Oyster fresh"><div><h3>Oyster Fresh</h3><p>Oyster mentah segar langsung dari laut. Pilih Tahap 1, 2, atau 3 sesuai kebutuhan, dikirim ke alamat Anda.</p><span class="lencana">Bisa dipesan online</span></div></a>' +
     '</div>' +
-    '<div class="tautan-kecil"><a class="tombol-kecil" href="#/lacak">🔎 Lacak pesanan</a><a class="tombol-kecil" href="../">Tentang kami</a></div>' +
+    '<div class="tautan-kecil"><a class="tombol-kecil" href="#/lacak">🔎 Lacak pesanan</a><a class="tombol-kecil" href="../">Halaman utama</a></div>' +
     '<footer><img src="../img/logo.png" alt="">Cheesy Pen Shells · @cheesypenshells</footer>';
 }
 
@@ -554,7 +554,7 @@ function rute() {
   clearInterval(timer);
   var h = location.hash || '#/';
   var m;
-  if (h === '#/' || h === '#' || h === '') return halamanBeranda();
+  if (h === '#/' || h === '#' || h === '') { location.replace('../#toko'); return; }
   if (h === '#/event') return halamanEvent();
   if (h === '#/fresh') return halamanFresh();
   if (h === '#/keranjang') return halamanKeranjang();

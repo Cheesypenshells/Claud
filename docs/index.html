@@ -187,6 +187,39 @@ footer img{width:72px}
 .pesan-online b{display:block;font-family:var(--judul);font-weight:800;font-size:26px;letter-spacing:.03em;line-height:1.05}
 .pesan-online small{display:block;opacity:.92;margin-top:4px;font-weight:600}
 .pesan-online span.cta{margin-top:10px}
+.tombol-bulat.keranjang{position:relative}
+.tombol-bulat.keranjang em{position:absolute;top:-4px;right:-4px;background:var(--kuning);color:var(--navy-tua);border-radius:999px;min-width:20px;height:20px;font:800 12px/20px var(--isi);font-style:normal;text-align:center;padding:0 5px}
+.tombol-bulat[hidden]{display:none}
+#toko{margin-top:18px}
+.toko-rak{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,78vw);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin}
+@media(min-width:760px){.toko-rak{grid-auto-columns:minmax(230px,260px)}}
+.tk{scroll-snap-align:start;background:var(--putih);border-radius:22px;box-shadow:0 6px 20px rgba(34,52,140,.1);overflow:hidden;display:flex;flex-direction:column;min-width:0;border:2px solid transparent}
+.tk.sudah{border-color:var(--kuning)}
+.tk .foto{position:relative;aspect-ratio:16/10;background:var(--kuning-muda);overflow:hidden}
+.tk .foto img{width:100%;height:100%;object-fit:cover}
+.tk .foto .lencana{position:absolute;top:10px;left:10px}
+.tk .foto.redup img{filter:grayscale(.35) brightness(.8)}
+.tk .foto .segera{position:absolute;inset:0;display:grid;place-items:center;background:rgba(22,34,106,.55);color:#fff;font:800 28px/1 var(--judul);letter-spacing:.08em;text-transform:uppercase;text-align:center;padding:10px}
+.tk .isi{padding:10px 14px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.tk h3{margin:0;font-size:17px;font-weight:800;line-height:1.25;color:var(--navy)}
+.tk p{margin:0;color:var(--redup);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk .hrg{font-family:var(--judul);font-size:28px;font-weight:800;color:var(--navy);line-height:1;margin-top:auto;padding-top:6px}
+.tk .hrg small{font:700 12px var(--isi);color:var(--redup);white-space:nowrap}
+.tk .stok{font-size:12.5px;font-weight:800}
+.tk .stok.sedikit{color:#C5221F}.tk .stok.ok{color:var(--hijau)}
+.tk .beli{display:flex;gap:8px;margin-top:8px;align-items:center}
+.tk .lg{display:flex;align-items:center;border:2px solid var(--garis);border-radius:12px;overflow:hidden;background:#fff}
+.tk .lg button{width:38px;height:42px;border:0;background:#fff;font-size:20px;font-weight:800;color:var(--navy);cursor:pointer}
+.tk .lg output{min-width:28px;text-align:center;font-weight:800}
+.tk .masuk{flex:1;min-height:44px;border:0;border-radius:12px;background:var(--navy);color:#fff;font:800 14px var(--isi);cursor:pointer}
+.tk .masuk:hover{background:var(--navy-tua)}
+.tk .masuk[disabled]{background:var(--garis);color:var(--redup);cursor:not-allowed}
+.tk .info{margin-top:8px;font-weight:800;font-size:13px;color:var(--redup);background:var(--kertas);border-radius:12px;padding:10px 12px;text-align:center}
+.bar-keranjang{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 24px));z-index:40;background:var(--navy);color:#fff;border-radius:18px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(22,34,106,.35)}
+.bar-keranjang[hidden]{display:none}
+.bar-keranjang div{flex:1;line-height:1.15;min-width:0}.bar-keranjang small{opacity:.85;font-weight:700}.bar-keranjang b{font:800 22px var(--judul);display:block}
+.bar-keranjang a{background:var(--kuning);color:var(--navy-tua);text-decoration:none;font-weight:800;border-radius:12px;padding:11px 14px;white-space:nowrap}
+.toko-catatan{margin:2px 0 0;color:var(--redup);font-size:14px}
 </style>
 </head>
 <body>
@@ -199,10 +232,17 @@ footer img{width:72px}
       <b>CHEESY PEN SHELLS</b>
       <i>dibakar di atas bara, disajikan penuh keju</i>
     </div>
+    <a class="tombol-bulat keranjang" id="ikonKeranjang" href="pesan/#/keranjang" aria-label="Buka keranjang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2l2-8H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><em id="jumKeranjang">0</em></a>
     <a class="tombol-bulat" href="https://www.instagram.com/cheesypenshells/" target="_blank" rel="noopener" aria-label="Buka Instagram Cheesy Pen Shells">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>
     </a>
   </header>
+
+  <section id="toko" aria-labelledby="judulToko">
+    <div class="judul-bagian"><h2 class="judul" id="judulToko"><span>Menu &amp; Pesan</span></h2><a href="pesan/#/lacak">Lacak pesanan</a></div>
+    <p class="toko-catatan">Ketuk menu untuk dimasukkan ke keranjang. Sekarang yang bisa dipesan online: <b>oyster fresh (mentah)</b>, dikirim PO 2-3 hari.</p>
+    <div class="toko-rak" id="tokoRak"><p class="toko-catatan">Memuat menu…</p></div>
+  </section>
 
   <div class="banner" id="banner" aria-roledescription="carousel">
     <div class="slide" id="slide-1">
@@ -236,15 +276,13 @@ footer img{width:72px}
   <div class="titik" id="titik" aria-label="Pilih banner"></div>
 
   <nav class="kategori" aria-label="Bagian halaman">
-    <a href="pesan/"><span class="bulat kuning"><img src="img/fresh-oyster.jpg" alt=""></span>Pesan</a>
+    <a href="#toko"><span class="bulat kuning"><img src="img/fresh-oyster.jpg" alt=""></span>Pesan</a>
     <a href="#menu"><span class="bulat"><img src="img/fresh-oyster.jpg" alt=""></span>Menu</a>
     <a href="#sehat"><span class="bulat"><img src="img/oyster-segar.jpg" alt=""></span>Sehat</a>
     <a href="#cerita"><span class="bulat"><img src="img/suasana.jpg" alt=""></span>Cerita</a>
     <a href="#jadwal"><span class="bulat ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Jadwal</a>
     <a href="#project"><span class="bulat kuning"><img src="img/logo.png" alt=""></span>Project</a>
   </nav>
-
-  <a class="pesan-online" href="pesan/"><img src="img/fresh-oyster.jpg" alt="Oyster fresh"><div><b>Pesan Oyster Fresh online</b><small>Tahap 10 kg · 50 kg · 100 kg, dikirim ke alamat Anda (PO 2-3 hari).</small><span class="cta">Pesan sekarang <span>→</span></span></div></a>
 
   <section id="menu">
     <div class="judul-bagian"><h2 class="judul"><span>Menu andalan</span></h2></div>
@@ -356,6 +394,8 @@ footer img{width:72px}
   </footer>
 </div>
 
+<div class="bar-keranjang" id="barKeranjang" hidden><div><small id="barJumlah">0 paket</small><b id="barTotal">Rp 0</b></div><a href="pesan/#/keranjang">Lanjut ke keranjang →</a></div>
+
 <nav class="nav" aria-label="Navigasi">
   <div>
     <a href="#beranda" class="aktif"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z"/></svg>Beranda</a>
@@ -443,6 +483,66 @@ footer img{width:72px}
   }
   tampil(CADANGAN);
   fetch(API + '?p=jadwal').then(function (r) { return r.json(); }).then(function (d) { if (Array.isArray(d) && d.length) tampil(d); }).catch(function () {});
+})();
+
+// Menu & keranjang: katalog dari Apps Script (?p=toko). Keranjang disimpan di perangkat (localStorage "cps_keranjang"),
+// dipakai bersama halaman pesan/ (sama domain), jadi tinggal "Lanjut ke keranjang" untuk checkout.
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbzShLEvpvRQ9sxlJXi9GhGgDbo3EkxVsLLRsU1YEPPBV6m44cL-nLLVDvp1wEYpekBDgA/exec';
+  var rak = document.getElementById('tokoRak');
+  var katalog = null, keranjang = {};
+  function baca(k, a) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? a : v; } catch (e) { return a; } }
+  function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  keranjang = baca('cps_keranjang', {});
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+  function foto(f) { f = String(f || ''); return /^https?:\/\//i.test(f) ? f : 'img/' + (f || 'fresh-oyster.jpg').replace(/[^A-Za-z0-9._-]/g, ''); }
+  function produk(kode) { return katalog && katalog.produk.filter(function (p) { return p.kode === kode; })[0]; }
+  function jumlah() { return Object.keys(keranjang).reduce(function (a, k) { return a + keranjang[k]; }, 0); }
+  function total() { return Object.keys(keranjang).reduce(function (a, k) { var p = produk(k); return a + (p ? p.harga * keranjang[k] : 0); }, 0); }
+  function bersih() { if (!katalog) return; Object.keys(keranjang).forEach(function (k) { var p = produk(k); if (!p || p.harga <= 0 || p.habis || keranjang[k] < 1) delete keranjang[k]; }); simpan('cps_keranjang', keranjang); }
+  function segarkan() {
+    var n = jumlah();
+    document.getElementById('jumKeranjang').textContent = n;
+    document.getElementById('ikonKeranjang').hidden = n === 0;
+    var bar = document.getElementById('barKeranjang');
+    bar.hidden = n === 0;
+    document.getElementById('barJumlah').textContent = n + ' paket di keranjang';
+    document.getElementById('barTotal').textContent = rp(total());
+    document.querySelectorAll('#tokoRak .tk[data-kode]').forEach(function (k) { k.classList.toggle('sudah', !!keranjang[k.getAttribute('data-kode')]); });
+  }
+  function kartuFresh(p) {
+    var stok = p.stok === null || p.stok === undefined ? '' : (p.habis ? '<div class="stok sedikit">Stok habis</div>' : (p.stok <= 3 ? '<div class="stok sedikit">Sisa ' + p.stok + ' paket</div>' : '<div class="stok ok">Stok tersedia</div>'));
+    var sedia = p.harga > 0 && !p.habis && katalog.buka;
+    var jml = keranjang[p.kode] || 0;
+    return '<article class="tk' + (jml ? ' sudah' : '') + '" data-kode="' + esc(p.kode) + '"><div class="foto"><img src="' + esc(foto(p.foto)) + '" alt="' + esc(p.nama) + '" loading="lazy"><span class="lencana kuning">Fresh · Mentah</span></div>' +
+      '<div class="isi"><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p><div class="hrg">' + (p.harga > 0 ? rp(p.harga) + ' <small>/ ' + esc(p.satuan || 'paket') + '</small>' : '<small>Harga segera diumumkan</small>') + '</div>' + stok +
+      (sedia ? '<div class="beli"><div class="lg"><button type="button" data-a="kurang" aria-label="Kurangi">−</button><output>' + (jml || 1) + '</output><button type="button" data-a="tambah" aria-label="Tambah">+</button></div><button type="button" class="masuk" data-a="beli">' + (jml ? 'Perbarui (' + jml + ')' : '+ Keranjang') + '</button></div>'
+        : '<div class="beli"><button type="button" class="masuk" disabled>' + (p.habis ? 'Stok habis' : (katalog.buka ? 'Segera dibuka' : 'Pemesanan ditutup')) + '</button></div>') + '</div></article>';
+  }
+  var STATIS = '<article class="tk"><div class="foto redup"><img src="img/menu-mozzarella.jpg" alt="Oyster bakar beku, tinggal dipanggang" loading="lazy"><span class="lencana">Pack beku / vakum</span><span class="segera">Coming soon</span></div><div class="isi"><h3>Oyster Siap Panggang (Pack Beku)</h3><p>Oyster yang sudah dibumbui, dibekukan dan divakum. Tinggal dipanggang di rumah.</p><div class="info">Segera hadir 🔥</div></div></article>' +
+    '<article class="tk"><div class="foto"><img src="img/menu-garlic.jpg" alt="Oyster bakar garlic" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Garlic</h3><p>Bawang putih, mentega, peterseli.</p><div class="hrg">15K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>' +
+    '<article class="tk"><div class="foto"><img src="img/menu-mozzarella.jpg" alt="Oyster bakar mozzarella" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Mozzarella</h3><p>Mozzarella meleleh dengan saus keju.</p><div class="hrg">20K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>' +
+    '<article class="tk"><div class="foto"><img src="img/menu-seafood.jpg" alt="Oyster bakar seafood mix" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Seafood Mix</h3><p>Udang dan cumi dengan keju mozzarella.</p><div class="hrg">25K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>';
+  function gambar() {
+    var fresh = katalog ? katalog.produk.filter(function (p) { return /^FRESH/i.test(p.kode) || /fresh/i.test(p.kategori); }) : [];
+    var depan = fresh.length ? fresh.map(kartuFresh).join('') : '<article class="tk"><div class="foto"><img src="img/fresh-oyster.jpg" alt="Oyster fresh" loading="lazy"></div><div class="isi"><h3>Oyster Fresh (Mentah)</h3><p>Tahap 1 · 10 kg, Tahap 2 · 50 kg, Tahap 3 · 100 kg.</p><a class="info" style="text-decoration:none" href="pesan/#/fresh">Lihat &amp; pesan →</a></div></article>';
+    rak.innerHTML = depan + STATIS;
+    segarkan();
+  }
+  rak.addEventListener('click', function (e) {
+    var t = e.target.closest('button[data-a]'); if (!t) return;
+    var kartu = t.closest('.tk'), kode = kartu.getAttribute('data-kode'), out = kartu.querySelector('output'), p = produk(kode);
+    var n = Number(out.textContent) || 1, maks = Math.min(20, p && p.stok !== null && p.stok !== undefined ? p.stok : 20);
+    if (t.dataset.a === 'kurang') out.textContent = Math.max(1, n - 1);
+    if (t.dataset.a === 'tambah') out.textContent = Math.min(maks, n + 1);
+    if (t.dataset.a === 'beli') { keranjang[kode] = n; simpan('cps_keranjang', keranjang); t.textContent = 'Perbarui (' + n + ')'; segarkan(); }
+  });
+  gambar();
+  fetch(API + '?p=toko').then(function (r) { return r.text(); }).then(function (t) {
+    var j = JSON.parse(t); if (!j || !j.ok) throw new Error('x');
+    katalog = j.data; bersih(); gambar();
+  }).catch(function () { /* tetap tampil kartu cadangan */ });
 })();
 </script>
 </body>
