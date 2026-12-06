@@ -1,0 +1,125 @@
+// Chatbot pelanggan (chat pribadi ke nomor bot dari orang yang BUKAN owner/karyawan).
+// Menjawab: cara pesan, harga & stok, status pesanan (kode CPS-… atau otomatis dari nomor pengirim), pembayaran, pengiriman/PO,
+// jadwal event, dan "bicara dengan admin". Pesan yang tidak dikenali dibiarkan (bot diam) supaya admin manusia bisa membalas;
+// setelah pelanggan meminta admin, bot diam 12 jam di chat itu dan owner diberi tahu.
+import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan } from './toko.js';
+import { tanggalLokal } from './util.js';
+
+const balas = (text) => [{ text }];
+const baca = async (ctx, tab) => { try { return await ctx.store.all(tab); } catch { return []; } };
+const JAM = 3600 * 1000;
+const norm = (t) => ` ${String(t || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+// Kata pendek (≤3 huruf) harus persis; kata lain cocok dari awal kata, jadi "bayarnya"/"transfernya"/"dikirimnya" ikut terbaca.
+const ada = (t, ...kata) => kata.some((k) => (k instanceof RegExp ? k.test(t) : k.includes(' ') ? t.includes(` ${k}`) : (k.length <= 3 ? t.includes(` ${k} `) : t.includes(` ${k}`))));
+
+export async function adalahStaf(ctx, senderId) {
+  const n = nomor62(senderId);
+  if ([...(ctx.ownerIds || [])].some((o) => nomor62(o) === n)) return true;
+  return (await baca(ctx, 'Karyawan')).some((k) => k.nomor_wa && nomor62(k.nomor_wa) === n);
+}
+
+function menu(a) {
+  return ['Halo kak 👋 Selamat datang di *Cheesy Pen Shells*! Saya bot admin. Balas angka atau tulis pertanyaannya ya:', '',
+    '1️⃣ Cara pesan', '2️⃣ Harga & stok oyster fresh', '3️⃣ Cek status pesanan', '4️⃣ Pembayaran', '5️⃣ Pengiriman & PO', '6️⃣ Jadwal event / booth', '7️⃣ Bicara dengan admin', '',
+    `🛒 Pesan online: ${a.urlToko}`].join('\n');
+}
+const caraPesan = (a) => ['🛒 *Cara pesan oyster fresh*', `1. Buka ${a.urlToko} lalu pilih *Oyster Fresh* (Tahap 1: 10 kg · Tahap 2: 50 kg · Tahap 3: 100 kg).`, '2. Masukkan ke keranjang, isi nama, HP aktif, alamat lengkap dan patokan.',
+  `3. Transfer sesuai nominal yang muncul (ada *kode unik* di 3 digit terakhir) ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}.`, '4. Unggah foto bukti transfer di halaman yang sama.',
+  `5. Admin cek, pesanan masuk antrean *PO ${a.poHari}*, lalu dikirim lewat kurir instan dengan link pantau.`, '', 'Bingung? Tulis *admin* untuk dibantu langsung.'].join('\n');
+const pembayaran = (a) => [`💳 *Pembayaran*`, `${a.bank} *${a.rekening}* a.n. ${a.atasNama}`, 'Nominal transfer harus *persis* seperti yang tampil di halaman pembayaran (termasuk kode unik 3 digit terakhir), jangan dibulatkan. Lalu unggah bukti transfernya di halaman pesanan.',
+  `Belum pesan? ${a.urlToko}`].join('\n');
+const pengiriman = (a) => [`🚚 *Pengiriman & PO*`, `Pesanan dikumpulkan dulu *PO ${a.poHari}* setelah pembayaran diverifikasi, supaya oysternya segar.`, 'Dikirim lewat kurir instan (Grab / Gojek) dan Anda mendapat *link pantau*. Mohon alamat detail + patokan jelas dan HP aktif karena kurir akan menelepon.',
+  'Ongkir mengikuti tarif kurir dan dikonfirmasi admin.'].join('\n');
+
+async function teksProduk(ctx, a) {
+  const p = (await baca(ctx, 'Produk')).filter((x) => String(x.aktif || '').toLowerCase() !== 'tidak').sort((x, y) => (Number(x.urut) || 99) - (Number(y.urut) || 99));
+  if (!p.length) return `Katalog sedang disiapkan. Lihat di ${a.urlToko}`;
+  const baris = p.map((x) => {
+    const stok = String(x.stok ?? '').trim();
+    const st = Number(x.harga) > 0 ? (stok === '' ? 'tersedia' : Number(stok) > 0 ? `tersedia (sisa ${stok})` : 'habis') : 'segera dibuka';
+    return `• *${x.nama}*: ${Number(x.harga) > 0 ? rp(x.harga) : 'harga segera diumumkan'} / ${x.satuan || 'paket'} · ${st}`;
+  });
+  return [`🦪 *Oyster Fresh*`, ...baris, '', `Pesan: ${a.urlToko}`].join('\n');
+}
+
+async function teksEvent(ctx, a) {
+  const hari = tanggalLokal(new Date());
+  const ev = (await baca(ctx, 'Event')).filter((e) => e.status !== 'BATAL' && e.kota && String(e.selesai || e.mulai) >= hari).sort((x, y) => String(x.mulai).localeCompare(String(y.mulai))).slice(0, 4);
+  if (!ev.length) return 'Jadwal event berikutnya segera diumumkan. Ikuti Instagram *@cheesypenshells* ya 🙏';
+  const tgl = (s) => String(s).slice(8, 10).replace(/^0/, '') + '/' + String(s).slice(5, 7).replace(/^0/, '');
+  return ['📍 *Kami ada di sini*', ...ev.map((e) => `• ${e.kota} · ${tgl(e.mulai)} – ${tgl(e.selesai || e.mulai)}${e.mulai <= hari ? ' (sedang buka)' : ''}`), '', 'Menu event (oyster bakar) dibeli langsung di booth.'].join('\n');
+}
+
+function statusTeks(r, a) {
+  const petunjuk = {
+    [ST.BAYAR]: `Silakan transfer *${rp(r.total)}* (3 digit terakhir *${String(Number(r.total) % 1000).padStart(3, '0')}*) ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}, lalu unggah bukti di link di bawah.${r.catatan_admin ? `\n⚠️ Catatan admin: ${r.catatan_admin}` : ''}`,
+    [ST.VERIF]: 'Bukti transfer sudah kami terima dan sedang dicek admin.',
+    [ST.PO]: `Pembayaran terverifikasi ✅ Pesanan masuk antrean PO ${a.poHari}, kami kabari saat dikirim.`,
+    [ST.KIRIM]: `Sedang dikirim lewat ${r.kurir || 'kurir instan'}.${r.link_kirim ? `\n📍 Pantau: ${r.link_kirim}` : ''}\nMohon HP tetap aktif.`,
+    [ST.SELESAI]: 'Pesanan selesai. Terima kasih sudah order! 🙏',
+    [ST.BATAL]: `Pesanan dibatalkan.${r.catatan_admin ? ` ${r.catatan_admin}` : ''}`,
+  }[r.status] || '';
+  return [`📦 *${r.kode}* · *${r.status}*`, `🧾 ${r.ringkas}`, `💰 ${rp(r.total)}`, petunjuk, `🔗 ${linkPesanan(a, r)}`].filter(Boolean).join('\n');
+}
+
+async function cekStatus(ctx, pesan, a, teksAsli) {
+  const orders = await baca(ctx, 'Pesanan Online');
+  const kode = (String(teksAsli).match(POLA_KODE) || [])[0]?.toUpperCase();
+  const nomor = nomor62(pesan.senderId);
+  if (kode) {
+    const r = orders.find((o) => String(o.kode).toUpperCase() === kode);
+    const hp4 = (String(teksAsli).replace(POLA_KODE, ' ').match(/\b\d{4}\b/) || [])[0];
+    if (!r) return `Pesanan ${kode} tidak ditemukan. Cek lagi kodenya ya.`;
+    if (nomor62(r.hp) !== nomor && String(r.hp).slice(-4) !== hp4) return `Untuk keamanan, tulis kode pesanan beserta 4 digit terakhir HP pemesan, contoh: *${kode} 1234*`;
+    return statusTeks(r, a);
+  }
+  const milik = orders.filter((o) => nomor62(o.hp) === nomor).sort((x, y) => String(y.waktu).localeCompare(String(x.waktu))).slice(0, 3);
+  if (!milik.length) return `Belum ada pesanan atas nomor ini. Kalau memesan dengan nomor lain, kirim kode pesanannya (contoh *CPS-261205-K7M2*) dan 4 digit terakhir HP pemesan. Pesan baru: ${a.urlToko}`;
+  return milik.map((r) => statusTeks(r, a)).join('\n\n');
+}
+
+export async function jawabPelanggan(ctx, pesan) {
+  const asli = String(pesan.text || '').trim();
+  if (!asli || pesan.groupId) return null;
+  if (await adalahStaf(ctx, pesan.senderId)) return null;
+  const nomor = nomor62(pesan.senderId);
+  const kunci = `cs:${nomor}`;
+  const sesi = ctx.sesi?.get?.(kunci) || {};
+  const sekarang = Date.now();
+  const simpan = (o) => ctx.sesi?.set?.(kunci, { ...sesi, ...o });
+  if (sesi.bisu && sekarang < sesi.bisu) return [];
+  const a = await aturToko(ctx);
+  const t = norm(asli);
+  let intent = '';
+  if (/^ ?[1-7] ?$/.test(t) && sesi.menu && sekarang - sesi.menu < 30 * 60 * 1000) intent = ['', 'cara', 'harga', 'status', 'bayar', 'kirim', 'event', 'admin'][Number(t.trim())];
+  else if (POLA_KODE.test(asli) || ada(t, 'status', 'resi', 'tracking', 'lacak', 'cek pesanan', 'pesanan saya', 'sampai mana', 'sudah sampai', 'udah sampe', 'sampai kapan')) intent = 'status';
+  else if (ada(t, 'admin', 'cs', 'operator', 'manusia', 'komplain', 'keluhan', 'refund', 'retur', 'rusak')) intent = 'admin';
+  else if (ada(t, 'stok', 'ready', 'tersedia', 'harga', 'pricelist', 'price', 'masih ada') || (ada(t, 'berapa') && !ada(t, 'ongkir', 'kirim', 'hari', 'bayar', 'transfer', 'jam', 'lama'))) intent = 'harga';
+  else if (ada(t, 'cara pesan', 'cara order', 'cara beli', 'cara memesan', 'gimana pesan', 'gimana order', 'bagaimana pesan', 'bagaimana order', 'mau pesan', 'mau order', 'mau beli', 'order dimana', 'pesan dimana')) intent = 'cara';
+  else if (ada(t, 'bayar', 'transfer', 'rekening', 'norek', 'pembayaran', 'kode unik', 'dp')) intent = 'bayar';
+  else if (ada(t, 'kirim', 'pengiriman', 'ongkir', 'grab', 'gojek', 'kurir', 'po', 'estimasi', 'berapa hari', 'kapan sampai', 'kapan dikirim')) intent = 'kirim';
+  else if (ada(t, 'event', 'jadwal', 'booth', 'bazaar', 'dimana', 'lokasi', 'buka')) intent = 'event';
+  else if (ada(t, 'terima kasih', 'makasih', 'thanks', 'thank you', 'thx', 'oke makasih')) intent = 'terima';
+  else if (/^ ?(halo|hallo|hai|hi|hello|p|pagi|siang|sore|malam|assalamualaikum|assalamu alaikum|permisi|selamat \w+|info|menu|bantuan|tanya) ?\w{0,12} ?$/.test(t) || t.trim().split(' ').length <= 2 && /^ ?(halo|hai|hi|p|min|kak|admin)/.test(t)) intent = 'sapa';
+
+  if (!intent) {
+    // Tidak dikenali: sapa sekali (kalau belum 12 jam) lalu diam supaya admin manusia yang membalas.
+    if (!sesi.sapa || sekarang - sesi.sapa > 12 * JAM) { simpan({ sapa: sekarang, menu: sekarang }); return balas(`${menu(a)}\n\n_Pesan Anda juga sudah kami baca. Kalau tidak ada di pilihan, admin akan membalas._`); }
+    return [];
+  }
+  if (intent === 'sapa') { simpan({ sapa: sekarang, menu: sekarang }); return balas(menu(a)); }
+  if (intent === 'terima') return balas('Sama-sama kak 🙏 Senang bisa membantu. Salam dari Cheesy Pen Shells 🦪');
+  if (intent === 'admin') {
+    simpan({ bisu: sekarang + 12 * JAM, sapa: sekarang });
+    const keluar = balas('Baik kak 🙏 Pesan Anda kami teruskan ke admin. Admin akan membalas langsung di chat ini. Terima kasih sudah menunggu.');
+    for (const o of ctx.ownerIds || []) keluar.push({ nomor: o, text: `🙋 *Pelanggan minta admin* (${nomor})\n💬 ${asli.slice(0, 300)}\nBalas langsung ke nomor itu. Bot diam di chat tersebut selama 12 jam.` });
+    return keluar;
+  }
+  simpan({ sapa: sekarang });
+  if (intent === 'cara') return balas(caraPesan(a));
+  if (intent === 'harga') return balas(await teksProduk(ctx, a));
+  if (intent === 'bayar') return balas(pembayaran(a));
+  if (intent === 'kirim') return balas(pengiriman(a));
+  if (intent === 'event') return balas(await teksEvent(ctx, a));
+  return balas(await cekStatus(ctx, pesan, a, asli));
+}
