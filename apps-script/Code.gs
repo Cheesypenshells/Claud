@@ -926,9 +926,9 @@ var LABEL_TOKO = {
 };
 // Harga 0 = belum diatur: produk tampil "segera" dan belum bisa dipesan. Owner mengisinya dari halaman admin.
 var PRODUK_AWAL = [
-  ['FRESH-10', 'Oyster Fresh', 'Tahap 1 · Rumahan · 10 kg', 'Sekitar 50 biji (±5 biji per kg), pas untuk keluarga di rumah. Dikirim dalam kotak kayu berisi jerami kering agar tetap hidup dan dingin.', 0, 'paket 10 kg', '', 'fresh-oyster.jpg', 'ya', 1],
-  ['FRESH-50', 'Oyster Fresh', 'Tahap 2 · Resto · 50 kg', 'Sekitar 250 biji, untuk restoran dan usaha kuliner. Dikemas dalam styrofoam dingin.', 0, 'paket 50 kg', '', 'oyster-es.jpg', 'ya', 2],
-  ['FRESH-100', 'Oyster Fresh', 'Tahap 3 · Industri · 100 kg', 'Sekitar 500 biji, untuk industri dan pasokan besar. Dikemas dalam beberapa styrofoam dingin.', 0, 'paket 100 kg', '', 'oyster-segar.jpg', 'ya', 3],
+  ['FRESH-10', 'Oyster Fresh', 'Tahap 1 · Rumahan · 10 kg', 'Sekitar 50 biji (±5 biji per kg), pas untuk keluarga di rumah. Dikirim dalam kotak kayu berisi jerami kering agar tetap hidup dan dingin.', 0, 'paket 10 kg', '', 'oyster-fresh-box.jpg', 'ya', 1],
+  ['FRESH-50', 'Oyster Fresh', 'Tahap 2 · Resto · 50 kg', 'Sekitar 250 biji, untuk restoran dan usaha kuliner. Dikemas dalam styrofoam dingin.', 0, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 2],
+  ['FRESH-100', 'Oyster Fresh', 'Tahap 3 · Industri · 100 kg', 'Sekitar 500 biji, untuk industri dan pasokan besar. Dikemas dalam beberapa styrofoam dingin.', 0, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 3],
 ];
 var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info'];
 

@@ -496,7 +496,7 @@ footer img{width:72px}
   keranjang = baca('cps_keranjang', {});
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
-  function foto(f) { f = String(f || ''); return /^https?:\/\//i.test(f) ? f : 'img/' + (f || 'fresh-oyster.jpg').replace(/[^A-Za-z0-9._-]/g, ''); }
+  function foto(f) { f = String(f || ''); return /^https?:\/\//i.test(f) ? f : 'img/' + (f || 'oyster-fresh-box.jpg').replace(/[^A-Za-z0-9._-]/g, ''); }
   function produk(kode) { return katalog && katalog.produk.filter(function (p) { return p.kode === kode; })[0]; }
   function jumlah() { return Object.keys(keranjang).reduce(function (a, k) { return a + keranjang[k]; }, 0); }
   function total() { return Object.keys(keranjang).reduce(function (a, k) { var p = produk(k); return a + (p ? p.harga * keranjang[k] : 0); }, 0); }
@@ -526,7 +526,7 @@ footer img{width:72px}
     '<article class="tk"><div class="foto"><img src="img/menu-seafood.jpg" alt="Oyster bakar seafood mix" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Seafood Mix</h3><p>Udang dan cumi dengan keju mozzarella.</p><div class="hrg">25K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>';
   function gambar() {
     var fresh = katalog ? katalog.produk.filter(function (p) { return /^FRESH/i.test(p.kode) || /fresh/i.test(p.kategori); }) : [];
-    var depan = fresh.length ? fresh.map(kartuFresh).join('') : '<article class="tk"><div class="foto"><img src="img/fresh-oyster.jpg" alt="Oyster fresh" loading="lazy"></div><div class="isi"><h3>Oyster Fresh (Mentah)</h3><p>Tahap 1 · 10 kg, Tahap 2 · 50 kg, Tahap 3 · 100 kg.</p><a class="info" style="text-decoration:none" href="pesan/#/fresh">Lihat &amp; pesan →</a></div></article>';
+    var depan = fresh.length ? fresh.map(kartuFresh).join('') : '<article class="tk"><div class="foto"><img src="img/oyster-fresh-box.jpg" alt="Oyster fresh dalam box styrofoam Wild Oyster" loading="lazy"></div><div class="isi"><h3>Oyster Fresh (Mentah)</h3><p>Tahap 1 · 10 kg, Tahap 2 · 50 kg, Tahap 3 · 100 kg.</p><a class="info" style="text-decoration:none" href="pesan/#/fresh">Lihat &amp; pesan →</a></div></article>';
     rak.innerHTML = depan + STATIS;
     segarkan();
   }

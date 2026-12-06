@@ -224,9 +224,9 @@ function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID
 function foto(p) {
   var f = String(p || '');
   if (/^https?:\/\//i.test(f)) return f;
-  return '../img/' + (f || 'fresh-oyster.jpg').replace(/[^A-Za-z0-9._-]/g, '');
+  return '../img/' + (f || 'oyster-fresh-box.jpg').replace(/[^A-Za-z0-9._-]/g, '');
 }
-function galatGambar(img) { img.onerror = null; img.src = '../img/fresh-oyster.jpg'; }
+function galatGambar(img) { img.onerror = null; img.src = '../img/oyster-fresh-box.jpg'; }
 window.cpsGambar = galatGambar;
 function gambar(p, alt) { return '<img src="' + esc(foto(p)) + '" alt="' + esc(alt || '') + '" loading="lazy" onerror="cpsGambar(this)">'; }
 function pecahJson(r) {
