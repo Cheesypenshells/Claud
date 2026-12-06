@@ -220,6 +220,8 @@ footer img{width:72px}
 .bar-keranjang div{flex:1;line-height:1.15;min-width:0}.bar-keranjang small{opacity:.85;font-weight:700}.bar-keranjang b{font:800 22px var(--judul);display:block}
 .bar-keranjang a{background:var(--kuning);color:var(--navy-tua);text-decoration:none;font-weight:800;border-radius:12px;padding:11px 14px;white-space:nowrap}
 .toko-catatan{margin:2px 0 0;color:var(--redup);font-size:14px}
+.sub-toko{font:800 24px/1.1 var(--judul);letter-spacing:.02em;text-transform:uppercase;color:var(--navy);margin:20px 0 4px}
+.sub-toko small{font:700 13px var(--isi);letter-spacing:0;text-transform:none;color:var(--redup);margin-left:6px}
 </style>
 </head>
 <body>
@@ -240,8 +242,11 @@ footer img{width:72px}
 
   <section id="toko" aria-labelledby="judulToko">
     <div class="judul-bagian"><h2 class="judul" id="judulToko"><span>Menu &amp; Pesan</span></h2><a href="pesan/#/lacak">Lacak pesanan</a></div>
-    <p class="toko-catatan">Ketuk menu untuk dimasukkan ke keranjang. Sekarang yang bisa dipesan online: <b>oyster fresh (mentah)</b>, dikirim PO 2-3 hari.</p>
-    <div class="toko-rak" id="tokoRak"><p class="toko-catatan">Memuat menu…</p></div>
+    <p class="toko-catatan">Pilih menu favoritmu. <b>Menu Delivery</b> bisa dikirim ke alamatmu, <b>Menu Event</b> dijual langsung di booth bazaar.</p>
+    <h3 class="sub-toko">🔥 Menu Event <small>dijual di booth bazaar</small></h3>
+    <div class="toko-rak" id="tokoEvent"></div>
+    <h3 class="sub-toko">🚚 Menu Delivery <small>bisa dikirim ke rumah · PO 2-3 hari</small></h3>
+    <div class="toko-rak" id="tokoDelivery"><p class="toko-catatan">Memuat menu…</p></div>
   </section>
 
   <div class="banner" id="banner" aria-roledescription="carousel">
@@ -276,8 +281,8 @@ footer img{width:72px}
   <div class="titik" id="titik" aria-label="Pilih banner"></div>
 
   <nav class="kategori" aria-label="Bagian halaman">
-    <a href="#toko"><span class="bulat kuning"><img src="img/fresh-oyster.jpg" alt=""></span>Pesan</a>
-    <a href="#menu"><span class="bulat"><img src="img/fresh-oyster.jpg" alt=""></span>Menu</a>
+    <a href="#toko"><span class="bulat kuning"><img src="img/oyster-fresh-box.jpg" alt="" style="width:100%;height:100%;object-fit:cover"></span>Pesan</a>
+    <a href="#menu"><span class="bulat"><img src="img/menu-garlic.jpg" alt=""></span>Menu</a>
     <a href="#sehat"><span class="bulat"><img src="img/oyster-segar.jpg" alt=""></span>Sehat</a>
     <a href="#cerita"><span class="bulat"><img src="img/suasana.jpg" alt=""></span>Cerita</a>
     <a href="#jadwal"><span class="bulat ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Jadwal</a>
@@ -290,7 +295,6 @@ footer img{width:72px}
       <article class="menu"><img class="poster-menu" src="img/menu-garlic.jpg" alt="Poster Oyster Bakar Garlic, 15 ribu per pcs" loading="lazy"><h3>Oyster Bakar Garlic</h3><p>Bawang putih, mentega, dan peterseli di atas oyster bakar. 15K / pcs.</p></article>
       <article class="menu"><img class="poster-menu" src="img/menu-mozzarella.jpg" alt="Poster Oyster Bakar Mozzarella, 20 ribu per pcs" loading="lazy"><h3>Oyster Bakar Mozzarella</h3><p>Mozzarella meleleh dengan saus keju, dibakar sampai kecokelatan. 20K / pcs.</p></article>
       <article class="menu"><img class="poster-menu" src="img/menu-seafood.jpg" alt="Poster Oyster Bakar Seafood Mix, 25 ribu per pcs" loading="lazy"><h3>Oyster Bakar Seafood Mix</h3><p>Udang dan cumi di atas oyster dengan keju mozzarella. 25K / pcs.</p></article>
-      <article class="menu"><img class="poster-menu" src="img/fresh-oyster.jpg" alt="Fresh oyster dengan irisan lemon" loading="lazy"><h3>Fresh Oyster</h3><p>Oyster segar disajikan dingin dengan perasan lemon. Tanyakan harga di booth.</p></article>
     </div>
     <p class="paket">Pilihan isi: <span>4</span><span>6</span><span>10</span><span>20</span> pcs</p>
   </section>
@@ -489,7 +493,7 @@ footer img{width:72px}
 // dipakai bersama halaman pesan/ (sama domain), jadi tinggal "Lanjut ke keranjang" untuk checkout.
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbzShLEvpvRQ9sxlJXi9GhGgDbo3EkxVsLLRsU1YEPPBV6m44cL-nLLVDvp1wEYpekBDgA/exec';
-  var rak = document.getElementById('tokoRak');
+  var rakEvent = document.getElementById('tokoEvent'), rakDelivery = document.getElementById('tokoDelivery');
   var katalog = null, keranjang = {};
   function baca(k, a) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? a : v; } catch (e) { return a; } }
   function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -509,7 +513,7 @@ footer img{width:72px}
     bar.hidden = n === 0;
     document.getElementById('barJumlah').textContent = n + ' paket di keranjang';
     document.getElementById('barTotal').textContent = rp(total());
-    document.querySelectorAll('#tokoRak .tk[data-kode]').forEach(function (k) { k.classList.toggle('sudah', !!keranjang[k.getAttribute('data-kode')]); });
+    document.querySelectorAll('#tokoDelivery .tk[data-kode]').forEach(function (k) { k.classList.toggle('sudah', !!keranjang[k.getAttribute('data-kode')]); });
   }
   function kartuFresh(p) {
     var stok = p.stok === null || p.stok === undefined ? '' : (p.habis ? '<div class="stok sedikit">Stok habis</div>' : (p.stok <= 3 ? '<div class="stok sedikit">Sisa ' + p.stok + ' paket</div>' : '<div class="stok ok">Stok tersedia</div>'));
@@ -520,17 +524,18 @@ footer img{width:72px}
       (sedia ? '<div class="beli"><div class="lg"><button type="button" data-a="kurang" aria-label="Kurangi">−</button><output>' + (jml || 1) + '</output><button type="button" data-a="tambah" aria-label="Tambah">+</button></div><button type="button" class="masuk" data-a="beli">' + (jml ? 'Perbarui (' + jml + ')' : '+ Keranjang') + '</button></div>'
         : '<div class="beli"><button type="button" class="masuk" disabled>' + (p.habis ? 'Stok habis' : (katalog.buka ? 'Segera dibuka' : 'Pemesanan ditutup')) + '</button></div>') + '</div></article>';
   }
-  var STATIS = '<article class="tk"><div class="foto redup"><img src="img/menu-mozzarella.jpg" alt="Oyster bakar beku, tinggal dipanggang" loading="lazy"><span class="lencana">Pack beku / vakum</span><span class="segera">Coming soon</span></div><div class="isi"><h3>Oyster Siap Panggang (Pack Beku)</h3><p>Oyster yang sudah dibumbui, dibekukan dan divakum. Tinggal dipanggang di rumah.</p><div class="info">Segera hadir 🔥</div></div></article>' +
-    '<article class="tk"><div class="foto"><img src="img/menu-garlic.jpg" alt="Oyster bakar garlic" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Garlic</h3><p>Bawang putih, mentega, peterseli.</p><div class="hrg">15K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>' +
+  var EVENT = '<article class="tk"><div class="foto"><img src="img/menu-garlic.jpg" alt="Oyster bakar garlic" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Garlic</h3><p>Bawang putih, mentega, peterseli.</p><div class="hrg">15K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>' +
     '<article class="tk"><div class="foto"><img src="img/menu-mozzarella.jpg" alt="Oyster bakar mozzarella" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Mozzarella</h3><p>Mozzarella meleleh dengan saus keju.</p><div class="hrg">20K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>' +
     '<article class="tk"><div class="foto"><img src="img/menu-seafood.jpg" alt="Oyster bakar seafood mix" loading="lazy"><span class="lencana">Menu event</span></div><div class="isi"><h3>Oyster Bakar Seafood Mix</h3><p>Udang dan cumi dengan keju mozzarella.</p><div class="hrg">25K <small>/ pcs</small></div><div class="info">Dijual di booth bazaar</div></div></article>';
+  var BEKU = '<article class="tk"><div class="foto redup"><img src="img/menu-mozzarella.jpg" alt="Oyster bakar beku, tinggal dipanggang" loading="lazy"><span class="lencana">Pack beku / vakum</span><span class="segera">Coming soon</span></div><div class="isi"><h3>Oyster Siap Panggang (Pack Beku)</h3><p>Oyster yang sudah dibumbui, dibekukan dan divakum. Tinggal dipanggang di rumah.</p><div class="info">Segera hadir 🔥</div></div></article>';
   function gambar() {
     var fresh = katalog ? katalog.produk.filter(function (p) { return /^FRESH/i.test(p.kode) || /fresh/i.test(p.kategori); }) : [];
     var depan = fresh.length ? fresh.map(kartuFresh).join('') : '<article class="tk"><div class="foto"><img src="img/oyster-fresh-box.jpg" alt="Oyster fresh dalam box styrofoam Wild Oyster" loading="lazy"></div><div class="isi"><h3>Oyster Fresh (Mentah)</h3><p>Tahap 1 · 10 kg, Tahap 2 · 50 kg, Tahap 3 · 100 kg.</p><a class="info" style="text-decoration:none" href="pesan/#/fresh">Lihat &amp; pesan →</a></div></article>';
-    rak.innerHTML = depan + STATIS;
+    rakEvent.innerHTML = EVENT;
+    rakDelivery.innerHTML = depan + BEKU;
     segarkan();
   }
-  rak.addEventListener('click', function (e) {
+  rakDelivery.addEventListener('click', function (e) {
     var t = e.target.closest('button[data-a]'); if (!t) return;
     var kartu = t.closest('.tk'), kode = kartu.getAttribute('data-kode'), out = kartu.querySelector('output'), p = produk(kode);
     var n = Number(out.textContent) || 1, maks = Math.min(20, p && p.stok !== null && p.stok !== undefined ? p.stok : 20);
