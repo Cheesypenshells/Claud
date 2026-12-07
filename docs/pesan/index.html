@@ -351,7 +351,7 @@ function halamanFresh() {
     if (!k) { el.innerHTML = '<div class="galat">' + esc(katalogGalat || 'Toko belum bisa dimuat.') + '</div><a class="utama" style="display:flex;align-items:center;justify-content:center;margin-top:12px;text-decoration:none" href="' + esc(pesanWa('Halo Cheesy Pen Shells, saya mau pesan oyster fresh.')) + '" target="_blank" rel="noopener">Pesan lewat WhatsApp</a>'; return; }
     bersihKeranjang();
     var catatan = k.buka ? '' : '<div class="catatan merah">' + esc(k.pesanTutup) + '</div>';
-    el.innerHTML = catatan + k.produk.map(kartuProduk).join('') +
+    el.innerHTML = catatan + k.produk.filter(function (p) { return !/distributor/i.test(p.kategori); }).map(kartuProduk).join('') + '<a class="tombol-kecil" style="display:block;margin-top:14px" href="../distributor/">Resto, reseller, atau industri? Lihat harga distributor →</a>' +
       '<div class="catatan"><b>Cara kerja:</b> pilih paket, isi alamat, transfer, lalu unggah bukti transfer. Pesanan dikumpulkan dulu <b>PO ' + esc(k.poHari) + '</b>, lalu dikirim lewat kurir instan (Grab/Gojek) dengan link pantau.</div>';
     segarkanBar(true);
     el.onclick = function (e) {

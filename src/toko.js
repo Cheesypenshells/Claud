@@ -16,6 +16,9 @@ export async function aturToko(ctx) {
   const a = Object.fromEntries((await baca(ctx, 'Pengaturan')).map((p) => [p.kunci, p.nilai]));
   return {
     urlToko: String(a.url_toko || 'https://cheesypenshells.github.io/Claud/pesan/').replace(/\/?$/, '/'),
+    // Halaman utama (menu biasa) dan halaman distributor (resto/reseller/industri) satu tingkat di atas halaman pesan.
+    get urlUtama() { return this.urlToko.replace(/pesan\/$/, ''); },
+    get urlDistributor() { return String(a.url_distributor || `${this.urlUtama}distributor/`).replace(/\/?$/, '/'); },
     bank: a.rekening_bank || 'BCA', rekening: a.rekening_no || '1270236941', atasNama: a.rekening_nama || 'George Vallentino',
     poHari: a.po_hari || '2-3 hari', adminWa: a.admin_wa || '6287766444003',
     notifPelanggan: String(a.notif_pelanggan ?? '1') !== '0',

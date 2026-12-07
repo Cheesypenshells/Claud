@@ -21,25 +21,28 @@ export async function adalahStaf(ctx, senderId) {
 function menu(a) {
   return ['Halo kak 👋 Selamat datang di *Cheesy Pen Shells*! Saya bot admin. Balas angka atau tulis pertanyaannya ya:', '',
     '1️⃣ Cara pesan', '2️⃣ Harga & stok oyster fresh', '3️⃣ Cek status pesanan', '4️⃣ Pembayaran', '5️⃣ Pengiriman & PO', '6️⃣ Jadwal event / booth', '7️⃣ Bicara dengan admin', '',
-    `🛒 Pesan online: ${a.urlToko}`].join('\n');
+    `🛒 Pesan online: ${a.urlUtama}`, `🏪 Resto / reseller / jumlah besar: ${a.urlDistributor}`].join('\n');
 }
-const caraPesan = (a) => ['🛒 *Cara pesan oyster fresh*', `1. Buka ${a.urlToko} lalu pilih *Oyster Fresh* (Tahap 1: 10 kg · Tahap 2: 50 kg · Tahap 3: 100 kg).`, '2. Masukkan ke keranjang, isi nama, HP aktif, alamat lengkap dan patokan.',
+const caraPesan = (a) => ['🛒 *Cara pesan oyster fresh*', `1. Buka ${a.urlUtama} lalu pilih menu di *Menu Delivery* (oyster fresh mentah untuk dimakan di rumah).`, '2. Masukkan ke keranjang, isi nama, HP aktif, alamat lengkap dan patokan.',
   `3. Transfer sesuai nominal yang muncul (ada *kode unik* di 3 digit terakhir) ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}.`, '4. Unggah foto bukti transfer di halaman yang sama.',
-  `5. Admin cek, pesanan masuk antrean *PO ${a.poHari}*, lalu dikirim lewat kurir instan dengan link pantau.`, '', 'Bingung? Tulis *admin* untuk dibantu langsung.'].join('\n');
+  `5. Admin cek, pesanan masuk antrean *PO ${a.poHari}*, lalu dikirim lewat kurir instan dengan link pantau.`, '',
+  `🏪 *Resto / reseller / industri* (paket 10, 50, 100 kg, harga distributor): ${a.urlDistributor}`, '', 'Bingung? Tulis *admin* untuk dibantu langsung.'].join('\n');
 const pembayaran = (a) => [`💳 *Pembayaran*`, `${a.bank} *${a.rekening}* a.n. ${a.atasNama}`, 'Nominal transfer harus *persis* seperti yang tampil di halaman pembayaran (termasuk kode unik 3 digit terakhir), jangan dibulatkan. Lalu unggah bukti transfernya di halaman pesanan.',
-  `Belum pesan? ${a.urlToko}`].join('\n');
+  `Belum pesan? ${a.urlUtama}`].join('\n');
 const pengiriman = (a) => [`🚚 *Pengiriman & PO*`, `Pesanan dikumpulkan dulu *PO ${a.poHari}* setelah pembayaran diverifikasi, supaya oysternya segar.`, 'Dikirim lewat kurir instan (Grab / Gojek) dan Anda mendapat *link pantau*. Mohon alamat detail + patokan jelas dan HP aktif karena kurir akan menelepon.',
   'Ongkir mengikuti tarif kurir dan dikonfirmasi admin.'].join('\n');
 
 async function teksProduk(ctx, a) {
   const p = (await baca(ctx, 'Produk')).filter((x) => String(x.aktif || '').toLowerCase() !== 'tidak').sort((x, y) => (Number(x.urut) || 99) - (Number(y.urut) || 99));
-  if (!p.length) return `Katalog sedang disiapkan. Lihat di ${a.urlToko}`;
-  const baris = p.map((x) => {
+  if (!p.length) return `Katalog sedang disiapkan. Lihat di ${a.urlUtama}`;
+  const baris = (daftar) => daftar.map((x) => {
     const stok = String(x.stok ?? '').trim();
     const st = Number(x.harga) > 0 ? (stok === '' ? 'tersedia' : Number(stok) > 0 ? `tersedia (sisa ${stok})` : 'habis') : 'segera dibuka';
     return `• *${x.nama}*: ${Number(x.harga) > 0 ? rp(x.harga) : 'harga segera diumumkan'} / ${x.satuan || 'paket'} · ${st}`;
   });
-  return [`🦪 *Oyster Fresh*`, ...baris, '', `Pesan: ${a.urlToko}`].join('\n');
+  const biasa = p.filter((x) => !/distributor/i.test(x.kategori)), dist = p.filter((x) => /distributor/i.test(x.kategori));
+  return [`🦪 *Oyster Fresh (pembeli biasa)*`, ...baris(biasa), '', `Pesan: ${a.urlUtama}`,
+    ...(dist.length ? ['', `🏪 *Distributor (resto / reseller / industri)*`, ...baris(dist), '', `Pesan: ${a.urlDistributor}`] : [])].join('\n');
 }
 
 async function teksEvent(ctx, a) {

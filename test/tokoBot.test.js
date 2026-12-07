@@ -88,13 +88,14 @@ test('#pesanan: daftar, detail, verifikasi, tolak, kirim, selesai, batal (stok k
 test('chatbot pelanggan: sapa & menu, cara pesan, harga & stok, bayar, kirim, jadwal; staf & grup diabaikan', async () => {
   const { store, ctx } = siap();
   await store.append('Karyawan', { kode: 'K1', nama: 'Adit', nomor_wa: '085711112222' });
-  await store.append('Produk', { kode: 'FRESH-10', nama: 'Tahap 1 · Rumahan · 10 kg', harga: 450000, satuan: 'paket 10 kg', stok: 8, aktif: 'ya', urut: 1 });
-  await store.append('Produk', { kode: 'FRESH-100', nama: 'Tahap 3 · Industri · 100 kg', harga: 0, satuan: 'paket 100 kg', stok: '', aktif: 'ya', urut: 3 });
+  await store.append('Produk', { kode: 'FRESH-ECER', kategori: 'Oyster Fresh', nama: 'Oyster Fresh (Mentah)', harga: 35000, satuan: 'pcs', stok: 8, aktif: 'ya', urut: 1 });
+  await store.append('Produk', { kode: 'FRESH-10', kategori: 'Distributor', nama: 'Paket 10 kg · Reseller', harga: 450000, satuan: 'paket 10 kg', stok: 8, aktif: 'ya', urut: 11 });
+  await store.append('Produk', { kode: 'FRESH-100', kategori: 'Distributor', nama: 'Tahap 3 · Industri · 100 kg', harga: 0, satuan: 'paket 100 kg', stok: '', aktif: 'ya', urut: 13 });
   await store.append('Event', { kode: 'PLM26-12', kota: 'Palembang', mulai: '2099-12-03', selesai: '2099-12-13', status: 'AKTIF' });
   const t = async (text, id = PEMBELI) => (await jawabPelanggan(ctx, { senderId: id, text }))?.map((x) => x.text).join('\n') ?? null;
   assert.match(await t('Halo kak'), /Selamat datang di \*Cheesy Pen Shells\*.*1️⃣ Cara pesan.*7️⃣ Bicara dengan admin/s);
-  assert.match(await t('2'), /Rp 450\.000.*sisa 8.*harga segera diumumkan/s);           // pilihan menu angka
-  assert.match(await t('gimana cara order ya?'), /Cara pesan oyster fresh.*Tahap 1: 10 kg.*kode unik/s);
+  assert.match(await t('2'), /pembeli biasa.*Rp 35\.000.*sisa 8.*Distributor.*Rp 450\.000.*sisa 8.*harga segera diumumkan/s);           // pilihan menu angka
+  assert.match(await t('gimana cara order ya?'), /Cara pesan oyster fresh.*Menu Delivery.*kode unik.*Resto \/ reseller \/ industri.*\/distributor\//s);
   assert.match(await t('stoknya ready ga?'), /tersedia \(sisa 8\)/);
   assert.match(await t('bayarnya kemana'), /BCA \*1270236941\* a\.n\. George Vallentino/);
   assert.match(await t('ongkirnya berapa?'), /Pengiriman & PO.*PO 2-3 hari.*Grab/s);
