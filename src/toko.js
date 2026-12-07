@@ -16,7 +16,7 @@ export async function aturToko(ctx) {
   const a = Object.fromEntries((await baca(ctx, 'Pengaturan')).map((p) => [p.kunci, p.nilai]));
   return {
     urlToko: String(a.url_toko || 'https://cheesypenshells.github.io/Claud/pesan/').replace(/\/?$/, '/'),
-    bank: a.rekening_bank || 'BCA', rekening: a.rekening_no || '127023691', atasNama: a.rekening_nama || 'George Vallentino',
+    bank: a.rekening_bank || 'BCA', rekening: a.rekening_no || '1270236941', atasNama: a.rekening_nama || 'George Vallentino',
     poHari: a.po_hari || '2-3 hari', adminWa: a.admin_wa || '6287766444003',
     notifPelanggan: String(a.notif_pelanggan ?? '1') !== '0',
   };

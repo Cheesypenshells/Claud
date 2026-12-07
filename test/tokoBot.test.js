@@ -96,7 +96,7 @@ test('chatbot pelanggan: sapa & menu, cara pesan, harga & stok, bayar, kirim, ja
   assert.match(await t('2'), /Rp 450\.000.*sisa 8.*harga segera diumumkan/s);           // pilihan menu angka
   assert.match(await t('gimana cara order ya?'), /Cara pesan oyster fresh.*Tahap 1: 10 kg.*kode unik/s);
   assert.match(await t('stoknya ready ga?'), /tersedia \(sisa 8\)/);
-  assert.match(await t('bayarnya kemana'), /BCA \*127023691\* a\.n\. George Vallentino/);
+  assert.match(await t('bayarnya kemana'), /BCA \*1270236941\* a\.n\. George Vallentino/);
   assert.match(await t('ongkirnya berapa?'), /Pengiriman & PO.*PO 2-3 hari.*Grab/s);
   assert.match(await t('lokasi booth dimana'), /Palembang · 3\/12 – 13\/12/);
   assert.match(await t('makasih ya'), /Sama-sama/);

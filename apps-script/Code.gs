@@ -955,7 +955,7 @@ function setelanToko_() {
     buka: atur_('toko_buka') !== '0',
     pesanTutup: atur_('toko_pesan_tutup') || 'Pemesanan sedang ditutup sementara. Silakan hubungi admin lewat WhatsApp.',
     bank: atur_('rekening_bank') || 'BCA',
-    rekening: atur_('rekening_no') || '127023691',
+    rekening: atur_('rekening_no') || '1270236941',
     atasNama: atur_('rekening_nama') || 'George Vallentino',
     adminWa: atur_('admin_wa') || '6287766444003',
     poHari: atur_('po_hari') || '2-3 hari',
