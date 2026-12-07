@@ -2,6 +2,8 @@
 // Menjawab: cara pesan, harga & stok, status pesanan (kode CPS-… atau otomatis dari nomor pengirim), pembayaran, pengiriman/PO,
 // jadwal event, dan "bicara dengan admin". Pesan yang tidak dikenali dibiarkan (bot diam) supaya admin manusia bisa membalas;
 // setelah pelanggan meminta admin, bot diam 12 jam di chat itu dan owner diberi tahu.
+// Pemesanan lewat chat: kalimat seperti "mau 2 paket 50 kg pakai styrofoam" dipahami; bot menanyakan kemasan (karung gratis / styrofoam berbayar),
+// memberi ringkasan + total, dan tautan keranjang yang sudah terisi. Obrolan bebas dijawab Claude kalau ctx.llm terpasang (ANTHROPIC_API_KEY).
 import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan } from './toko.js';
 import { tanggalLokal } from './util.js';
 
@@ -81,6 +83,108 @@ async function cekStatus(ctx, pesan, a, teksAsli) {
   return milik.map((r) => statusTeks(r, a)).join('\n\n');
 }
 
+// ---------- pemesanan lewat chat ----------
+const TINGKAT = [100, 50, 10];
+const KEMASAN_S = ['styro', 'styrofoam', 'sterofoam', 'stereofoam', 'gabus'];
+const KEMASAN_K = ['karung', 'goni', 'sak'];
+const kgProduk = (p) => { const m = String(`${p.satuan} ${p.nama}`).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; };
+// Kata eksplisit (styrofoam / karung) atau ungkapan "yang aman" / "yang gratis". Kata lepas seperti "gratis" (mis. "ongkir gratis?") tidak dianggap pilihan kemasan.
+export const bacaKemasanChat = (t) => (ada(t, ...KEMASAN_S) || /(yang|paling) aman/.test(t) ? 's' : ada(t, ...KEMASAN_K) || /yang (gratis|hemat|murah)/.test(t) ? 'k' : '');
+const sebutKemasan = (k) => (k === 's' ? 'styrofoam' : 'karung');
+
+// "2 paket 50 kg", "mau 150 kg" (= 1×100 + 1×50), "50 kg 3 paket" -> [{ kg, qty }] ; paketTidakAda = jumlah kg yang tidak cocok dengan paket
+export function bacaItemChat(t) {
+  const item = new Map(), tidak = [];
+  let dekomposisi = false;
+  for (const m of String(t).matchAll(/(?:(\d+)\s*(?:paket|pak|box|dus)\s*)?(\d+)\s*kg(?:\s*(?:x|sebanyak)?\s*(\d+)\s*(?:paket|pak|box|dus))?/g)) {
+    const kg = Number(m[2]);
+    const qty = Math.max(1, Math.min(20, Number(m[1] || m[3]) || 1));
+    if (TINGKAT.includes(kg)) item.set(kg, (item.get(kg) || 0) + qty);
+    else if (kg >= 10 && kg % 10 === 0 && !m[1] && !m[3]) {
+      let sisa = kg;
+      for (const tk of TINGKAT) { const n = Math.floor(sisa / tk); if (n) { item.set(tk, (item.get(tk) || 0) + n); sisa -= n * tk; } }
+      dekomposisi = true;
+    } else tidak.push(kg);
+  }
+  return { item: [...item].map(([kg, qty]) => ({ kg, qty })).sort((x, y) => y.kg - x.kg), tidak, dekomposisi };
+}
+
+async function paketDistributor(ctx) {
+  return (await baca(ctx, 'Produk')).filter((p) => /distributor/i.test(p.kategori) && String(p.aktif || '').toLowerCase() !== 'tidak' && kgProduk(p) > 0);
+}
+
+function hitungPesanChat(draft, paket, a) {
+  const baris = [];
+  let subtotal = 0, biaya = 0, tanpaHarga = false;
+  for (const it of draft.items) {
+    const p = paket.find((x) => kgProduk(x) === it.kg);
+    if (!p || !(Number(p.harga) > 0)) { tanpaHarga = true; baris.push({ ...it, p, harga: 0 }); continue; }
+    const styro = draft.kemasan === 's' ? Math.ceil((it.kg * it.qty) / a.styroPerKg) : 0;
+    subtotal += Number(p.harga) * it.qty; biaya += styro * a.styroHarga;
+    baris.push({ ...it, p, harga: Number(p.harga) * it.qty, styro });
+  }
+  return { baris, subtotal, biaya, tanpaHarga };
+}
+
+const teksTanyaKemasan = (draft, hit, a) => [
+  `Siap kak 🙏 Ringkasannya: ${hit.baris.map((b) => `${b.qty} paket ${b.kg} kg${b.harga ? ` (${rp(b.harga)})` : ''}`).join(' + ')}.`, '',
+  'Mau dikemas pakai apa?',
+  '1️⃣ *Karung*: gratis, tapi ada risiko oyster rusak kalau perjalanan jauh dan siang hari.',
+  `2️⃣ *Styrofoam*: +${rp(a.styroHarga)} per ${a.styroPerKg} kg (untuk pesanan ini ${hit.baris.reduce((n, b) => n + Math.ceil((b.kg * b.qty) / a.styroPerKg), 0)} styrofoam = ${rp(hit.baris.reduce((n, b) => n + Math.ceil((b.kg * b.qty) / a.styroPerKg), 0) * a.styroHarga)}), lebih aman untuk perjalanan jauh.`, '',
+  'Balas *1* atau *2* (atau tulis karung / styrofoam). Kalau tujuannya jauh atau dikirim siang hari, saya sarankan *styrofoam*. Ragu? Tulis *admin*.'].join('\n');
+
+function teksRingkasChat(draft, hit, a) {
+  const kode = { 100: 'FRESH-100', 50: 'FRESH-50', 10: 'FRESH-10' };
+  const i = draft.items.map((it) => `${kode[it.kg]}:${it.qty}:${draft.kemasan}`).join(',');
+  const link = `${a.urlToko}#/keranjang?i=${i}`;
+  return ['📦 *Ringkasan pesanan*',
+    ...hit.baris.map((b) => `• ${b.qty}× ${b.p.nama} = ${rp(b.harga)}${draft.kemasan === 's' ? ` (${b.styro} styrofoam)` : ''}`),
+    `Kemasan: *${sebutKemasan(draft.kemasan)}*${draft.kemasan === 's' ? ` (+${rp(hit.biaya)})` : ' (gratis; risiko rusak di perjalanan jauh / siang hari)'}`,
+    `Perkiraan total: *${rp(hit.subtotal + hit.biaya)}* (belum termasuk kode unik Rp 1–199 dan ongkir kurir)`, '',
+    `Keranjang Anda sudah terisi. Lanjut isi alamat dan bayar di sini:\n${link}`, '',
+    'Mau ubah jumlah atau kemasan? Tulis saja, misalnya "ganti jadi 3 paket" atau "pakai styrofoam". Mau bicara dengan admin? Tulis *admin*.'].join('\n');
+}
+
+const teksTentangKemasan = (a) => ['📦 *Pilihan kemasan paket distributor*',
+  '• *Karung*: gratis. Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.',
+  `• *Styrofoam*: ${rp(a.styroHarga)} per ${a.styroPerKg} kg (1 styrofoam tiap ${a.styroPerKg} kg), lebih aman untuk perjalanan jauh.`, '',
+  'Saran: tujuan dekat dan dikirim pagi → karung cukup. Tujuan jauh / siang hari → styrofoam. Mau langsung pesan? Tulis contoh: *mau 2 paket 50 kg pakai styrofoam*.'].join('\n');
+
+// ---------- obrolan bebas (Claude), hanya kalau ctx.llm terpasang ----------
+async function promptAsisten(ctx, a) {
+  const produk = (await baca(ctx, 'Produk')).filter((p) => String(p.aktif || '').toLowerCase() !== 'tidak');
+  const baris = produk.map((p) => `- ${p.nama} [${p.kategori}]: ${Number(p.harga) > 0 ? rp(p.harga) : 'harga belum diumumkan'} / ${p.satuan}${String(p.stok ?? '').trim() === '' ? '' : `, stok ${p.stok}`}`).join('\n');
+  return [
+    'Kamu adalah asisten admin WhatsApp Cheesy Pen Shells (oyster bakar keliling bazaar + oyster fresh yang dikirim). Jawab dalam bahasa Indonesia yang ramah, santai tapi sopan, panggil pelanggan "kak". Singkat (maksimal 5 kalimat), boleh pakai emoji secukupnya.',
+    'FAKTA TOKO (jangan mengarang di luar ini):',
+    baris || '(katalog sedang disiapkan)',
+    `- Kemasan paket distributor 10/50/100 kg: karung gratis (risiko oyster rusak kalau perjalanan jauh dan siang hari) atau styrofoam ${rp(a.styroHarga)} per ${a.styroPerKg} kg (lebih aman).`,
+    `- Pemesanan dikumpulkan PO ${a.poHari}, dikirim lewat kurir instan (Grab/Gojek) dengan link pantau; ongkir mengikuti tarif kurir dan dikonfirmasi admin.`,
+    `- Pembayaran transfer ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}; total ada kode unik 3 digit terakhir; unggah bukti transfer di halaman pesanan.`,
+    `- Pembeli biasa pesan di ${a.urlUtama}. Resto/reseller/industri di ${a.urlDistributor}.`,
+    'ATURAN: jangan menjanjikan harga, stok, diskon, atau jadwal yang tidak ada di fakta. Kalau pelanggan ingin memesan paket 10/50/100 kg, bantu pilih jumlah dan kemasan, lalu arahkan menulis contoh "mau 2 paket 50 kg pakai styrofoam" agar sistem membuatkan ringkasan dan tautan keranjang.',
+    'Jika pertanyaan butuh manusia (komplain, negosiasi harga, kontrak/reseller khusus, pengiriman luar biasa, atau kamu tidak yakin), katakan akan diteruskan ke admin dan akhiri jawaban dengan tanda [[ADMIN]] di baris terakhir.',
+  ].join('\n');
+}
+
+async function obrolBebas(ctx, pesan, a, sesi, simpan, sekarang) {
+  if (!ctx.llm) return null;
+  const hari = tanggalLokal(new Date(sekarang));
+  const pakai = sesi.llmHari?.tgl === hari ? sesi.llmHari.n : 0;
+  if (pakai >= 25) return null;                                   // batas harian per pelanggan (kendali biaya)
+  const riwayat = [...(sesi.riwayat || []), { role: 'user', content: String(pesan.text).slice(0, 600) }].slice(-8);
+  while (riwayat.length && riwayat[0].role !== 'user') riwayat.shift();
+  let teks;
+  try { teks = await ctx.llm({ sistem: await promptAsisten(ctx, a), riwayat }); } catch { return null; }
+  if (!teks) return null;
+  const serah = /\[\[ADMIN\]\]/.test(teks);
+  teks = teks.replace(/\[\[ADMIN\]\]/g, '').trim();
+  simpan({ riwayat: [...riwayat, { role: 'assistant', content: teks.slice(0, 600) }].slice(-8), llmHari: { tgl: hari, n: pakai + 1 }, sapa: sekarang, ...(serah ? { bisu: sekarang + 12 * JAM } : {}) });
+  const keluar = [{ text: teks }];
+  if (serah) for (const o of ctx.ownerIds || []) keluar.push({ nomor: o, text: `🙋 *Pelanggan perlu admin* (${nomor62(pesan.senderId)})\n💬 ${String(pesan.text).slice(0, 300)}\n🤖 Bot menjawab: ${teks.slice(0, 200)}\nBalas langsung ke nomor itu. Bot diam di chat tersebut selama 12 jam.` });
+  return keluar;
+}
+
 export async function jawabPelanggan(ctx, pesan) {
   const asli = String(pesan.text || '').trim();
   if (!asli || pesan.groupId) return null;
@@ -93,6 +197,38 @@ export async function jawabPelanggan(ctx, pesan) {
   if (sesi.bisu && sekarang < sesi.bisu) return [];
   const a = await aturToko(ctx);
   const t = norm(asli);
+
+  // --- pemesanan lewat chat (draf pesanan disimpan 30 menit) ---
+  const draf = sesi.draf && sekarang - sesi.draf.waktu < 30 * 60 * 1000 ? sesi.draf : null;
+  const baru = bacaItemChat(t);
+  let kemasanTulis = bacaKemasanChat(t);
+  if (draf && !draf.kemasan && /^ ?[12] ?$/.test(t)) kemasanTulis = t.trim() === '1' ? 'k' : 's';
+  if (baru.item.length || (draf && kemasanTulis) || baru.tidak.length) {
+    const paket = await paketDistributor(ctx);
+    if (baru.tidak.length && !baru.item.length) {
+      simpan({ sapa: sekarang });
+      return balas(`Paket distributor yang tersedia: ${paket.map(kgProduk).sort((x, y) => x - y).join(', ')} kg (kelipatan 10 kg juga bisa, otomatis dipecah ke paket terbesar). Untuk jumlah lain, tulis *admin* ya kak 🙏`);
+    }
+    const draftBaru = {
+      items: baru.item.length ? baru.item : draf.items,
+      kemasan: kemasanTulis || (baru.item.length && draf ? draf.kemasan : ''),
+      waktu: sekarang,
+    };
+    const hit = hitungPesanChat(draftBaru, paket, a);
+    if (hit.tanpaHarga || !hit.baris.length) {
+      simpan({ draf: null, bisu: sekarang + 12 * JAM, sapa: sekarang });
+      const keluar = balas(`Baik kak, untuk ${draftBaru.items.map((i) => `${i.qty} paket ${i.kg} kg`).join(' + ')} harganya belum kami umumkan di sistem, jadi saya teruskan ke admin untuk dikonfirmasi langsung ya 🙏`);
+      for (const o of ctx.ownerIds || []) keluar.push({ nomor: o, text: `🙋 *Calon pembeli distributor* (${nomor})
+💬 ${asli.slice(0, 300)}
+Harga paket belum diisi di sistem. Balas langsung ke nomor itu.` });
+      return keluar;
+    }
+    simpan({ draf: draftBaru, sapa: sekarang });
+    const pendek = baru.dekomposisi ? `Dari permintaan Anda: ${baru.item.map((i) => `${i.qty} paket ${i.kg} kg`).join(' + ')}.\n` : '';
+    if (!draftBaru.kemasan) return balas(pendek + teksTanyaKemasan(draftBaru, hit, a));
+    return balas(teksRingkasChat(draftBaru, hit, a));
+  }
+  if (ada(t, 'karung', 'styrofoam', 'styro', 'kemasan', 'packing', 'bungkus') && !draf) { simpan({ sapa: sekarang }); return balas(teksTentangKemasan(a)); }
   let intent = '';
   if (/^ ?[1-7] ?$/.test(t) && sesi.menu && sekarang - sesi.menu < 30 * 60 * 1000) intent = ['', 'cara', 'harga', 'status', 'bayar', 'kirim', 'event', 'admin'][Number(t.trim())];
   else if (POLA_KODE.test(asli) || ada(t, 'status', 'resi', 'tracking', 'lacak', 'cek pesanan', 'pesanan saya', 'sampai mana', 'sudah sampai', 'udah sampe', 'sampai kapan')) intent = 'status';
@@ -105,7 +241,12 @@ export async function jawabPelanggan(ctx, pesan) {
   else if (ada(t, 'terima kasih', 'makasih', 'thanks', 'thank you', 'thx', 'oke makasih')) intent = 'terima';
   else if (/^ ?(halo|hallo|hai|hi|hello|p|pagi|siang|sore|malam|assalamualaikum|assalamu alaikum|permisi|selamat \w+|info|menu|bantuan|tanya) ?\w{0,12} ?$/.test(t) || t.trim().split(' ').length <= 2 && /^ ?(halo|hai|hi|p|min|kak|admin)/.test(t)) intent = 'sapa';
 
+  // Kalau obrolan bebas (Claude) aktif, kalimat panjang yang bukan status/admin/sapaan dijawab Claude supaya terasa seperti ngobrol,
+  // bukan jawaban baku. Pertanyaan pendek & menu angka tetap dijawab aturan (gratis dan pasti).
+  if (intent && ctx.llm && t.trim().split(' ').length > 6 && !['status', 'admin', 'sapa', 'terima'].includes(intent)) intent = '';
   if (!intent) {
+    const obrol = await obrolBebas(ctx, pesan, a, sesi, simpan, sekarang);
+    if (obrol) return obrol;
     // Tidak dikenali: sapa sekali (kalau belum 12 jam) lalu diam supaya admin manusia yang membalas.
     if (!sesi.sapa || sekarang - sesi.sapa > 12 * JAM) { simpan({ sapa: sekarang, menu: sekarang }); return balas(`${menu(a)}\n\n_Pesan Anda juga sudah kami baca. Kalau tidak ada di pilihan, admin akan membalas._`); }
     return [];
@@ -119,7 +260,7 @@ export async function jawabPelanggan(ctx, pesan) {
     return keluar;
   }
   simpan({ sapa: sekarang });
-  if (intent === 'cara') return balas(caraPesan(a));
+  if (intent === 'cara') return balas(`${caraPesan(a)}\n\n💬 Atau langsung tulis kebutuhan Anda di sini, contoh: *mau 2 paket 50 kg pakai styrofoam*. Saya bantu hitungkan.`);
   if (intent === 'harga') return balas(await teksProduk(ctx, a));
   if (intent === 'bayar') return balas(pembayaran(a));
   if (intent === 'kirim') return balas(pengiriman(a));

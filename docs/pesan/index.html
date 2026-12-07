@@ -119,6 +119,13 @@ textarea{min-height:92px;resize:vertical}
 .catatan.hijau{background:var(--hijau-muda);color:#0a5d2f}
 .galat{background:var(--merah-muda);color:var(--merah);border-radius:14px;padding:12px 14px;margin-top:14px;font-weight:700}
 
+/* kemasan */
+.kemasan{margin:2px 0 12px;padding:10px 12px;background:var(--kuning-muda);border-radius:14px}
+.kemasan b{font-size:14px}
+.kemasan label{display:flex;gap:10px;align-items:flex-start;margin:8px 0 0;padding:10px 12px;background:#fff;border:2px solid var(--garis);border-radius:12px;font-weight:600;line-height:1.3;cursor:pointer}
+.kemasan label:has(input:checked){border-color:var(--navy)}
+.kemasan input{width:auto;margin:3px 0 0;accent-color:var(--navy)}
+.kemasan small{display:block;color:var(--redup);font-weight:600}
 /* pembayaran */
 .total-bayar{text-align:center;background:var(--navy);color:#fff;border-radius:20px;padding:18px 12px;margin-top:16px}
 .total-bayar small{display:block;opacity:.85;font-weight:700}
@@ -211,6 +218,13 @@ var isi = $('isi'), katalog = null, katalogGalat = '', timer = null;
 function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function baca(k, awal) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? awal : v; } catch (e) { return awal; } }
 var keranjang = baca('cps_keranjang', {});
+var kemasan = baca('cps_kemasan', {});          // {kode: 'karung' | 'styrofoam'} hanya untuk paket distributor
+function kgP(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
+function adaKemasan(p) { return /distributor/i.test(p.kategori) && kgP(p) > 0; }
+function pilihanKemasan(kode) { return kemasan[kode] === 'styrofoam' ? 'styrofoam' : 'karung'; }
+function jumlahStyro(p, qty) { return Math.ceil(kgP(p) * qty / ((katalog && katalog.styroPerKg) || 50)); }
+function biayaKemasanItem(kode) { var p = produkDi(kode); return p && adaKemasan(p) && pilihanKemasan(kode) === 'styrofoam' ? jumlahStyro(p, keranjang[kode]) * ((katalog && katalog.styroHarga) || 100000) : 0; }
+function biayaKemasan() { return Object.keys(keranjang).reduce(function (a, k) { return a + biayaKemasanItem(k); }, 0); }
 function riwayat() { return baca('cps_pesanan', []); }
 function ingatPesanan(p) {
   var r = riwayat().filter(function (x) { return x.token !== p.token; });
@@ -372,6 +386,25 @@ function halamanFresh() {
 }
 
 /* ---------- halaman: keranjang & pemesanan ---------- */
+function blokKemasan(kode, p) {
+  var pil = pilihanKemasan(kode), n = jumlahStyro(p, keranjang[kode]), harga = (katalog && katalog.styroHarga) || 100000;
+  return '<div class="kemasan" data-kemasan="' + esc(kode) + '"><b>Pilih kemasan</b>' +
+    '<label><input type="radio" name="km-' + esc(kode) + '" value="karung"' + (pil === 'karung' ? ' checked' : '') + '><span>Karung (gratis)<small>Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</small></span></label>' +
+    '<label><input type="radio" name="km-' + esc(kode) + '" value="styrofoam"' + (pil === 'styrofoam' ? ' checked' : '') + '><span>Styrofoam (+' + rp(harga) + ' per ' + ((katalog && katalog.styroPerKg) || 50) + ' kg)<small class="ketStyro">' + n + ' styrofoam = ' + rp(n * harga) + '. Lebih aman untuk perjalanan jauh.</small></span></label>' +
+    '<small style="margin-top:6px">Bingung memilih? <a href="https://wa.me/' + esc((katalog && katalog.adminWa) || ADMIN_WA) + '?text=' + encodeURIComponent('Halo admin, saya mau konsultasi kemasan karung atau styrofoam untuk pesanan saya.') + '" target="_blank" rel="noopener">Tanya admin</a></small></div>';
+}
+function segarkanTotalKeranjang() {
+  var el = $('subKeranjang'); if (!el) return;
+  var b = biayaKemasan();
+  el.textContent = rp(subtotal());
+  $('barisKemasan').hidden = b === 0; $('biayaKemasan').textContent = rp(b);
+  $('totalKeranjang').textContent = rp(subtotal() + b);
+  document.querySelectorAll('.kemasan[data-kemasan]').forEach(function (k) {
+    var kode = k.getAttribute('data-kemasan'), p = produkDi(kode); if (!p) return;
+    var n = jumlahStyro(p, keranjang[kode]), harga = (katalog && katalog.styroHarga) || 100000;
+    k.querySelector('.ketStyro').textContent = n + ' styrofoam = ' + rp(n * harga) + '. Lebih aman untuk perjalanan jauh.';
+  });
+}
 function halamanKeranjang() {
   atasHalaman('#/fresh', 'Keranjang'); segarkanBar(false);
   isi.innerHTML = '<p class="muat">Memuat…</p>';
@@ -384,10 +417,10 @@ function halamanKeranjang() {
     var baris = Object.keys(keranjang).map(function (kode) {
       var p = produkDi(kode);
       return '<div class="baris-item" data-kode="' + esc(kode) + '"><img src="' + esc(foto(p.foto)) + '" alt="" onerror="cpsGambar(this)"><div class="n"><b>' + esc(p.nama) + '</b><small>' + rp(p.harga) + ' / ' + esc(p.satuan) + '</small></div>' +
-        '<div class="langkah"><button type="button" data-aksi="kurang" aria-label="Kurangi">−</button><output>' + keranjang[kode] + '</output><button type="button" data-aksi="tambah" aria-label="Tambah">+</button></div></div>';
+        '<div class="langkah"><button type="button" data-aksi="kurang" aria-label="Kurangi">−</button><output>' + keranjang[kode] + '</output><button type="button" data-aksi="tambah" aria-label="Tambah">+</button></div></div>' + (adaKemasan(p) ? blokKemasan(kode, p) : '');
     }).join('');
     isi.innerHTML = '<h1><span class="judul-kuas">Keranjang</span></h1>' +
-      '<div class="kartu" id="isiKeranjang">' + baris + '<div class="jumlah besar"><span>Subtotal</span><span id="subKeranjang">' + rp(subtotal()) + '</span></div></div>' +
+      '<div class="kartu" id="isiKeranjang">' + baris + '<div class="jumlah"><span>Subtotal</span><span id="subKeranjang">' + rp(subtotal()) + '</span></div><div class="jumlah" id="barisKemasan" hidden><span>Biaya styrofoam</span><span id="biayaKemasan">Rp 0</span></div><div class="jumlah besar"><span>Total</span><span id="totalKeranjang">' + rp(subtotal() + biayaKemasan()) + '</span></div></div>' +
       '<form class="kartu" id="formPesan" novalidate><h2>Data pengiriman</h2>' +
       '<label for="fNama">Nama penerima</label><input type="text" id="fNama" autocomplete="name" value="' + esc(data.nama) + '" required>' +
       '<label for="fHp">Nomor HP aktif <small>(kurir akan menelepon)</small></label><input type="tel" id="fHp" inputmode="tel" autocomplete="tel" placeholder="0812xxxxxxxx" value="' + esc(data.hp) + '" required>' +
@@ -397,6 +430,12 @@ function halamanKeranjang() {
       '<div class="catatan">Pastikan alamat detail dan HP aktif. Kurir Grab/Gojek akan menelepon saat mengantar. ' + esc(k.ongkirInfo) + '</div>' +
       '<div class="galat" id="galatPesan" hidden></div>' +
       '<div class="baris-beli"><button type="submit" class="utama" id="kirimPesan">Buat pesanan &amp; lanjut bayar</button></div></form>';
+    segarkanTotalKeranjang();
+    $('isiKeranjang').onchange = function (e) {
+      var r = e.target.closest('input[type=radio]'); if (!r) return;
+      var kode = r.closest('.kemasan').getAttribute('data-kemasan');
+      kemasan[kode] = r.value; simpan('cps_kemasan', kemasan); segarkanTotalKeranjang();
+    };
     $('isiKeranjang').onclick = function (e) {
       var t = e.target.closest('button[data-aksi]'); if (!t) return;
       var kode = t.closest('.baris-item').getAttribute('data-kode'), n = keranjang[kode], p = produkDi(kode);
@@ -412,9 +451,9 @@ function halamanKeranjang() {
       simpan('cps_data', { nama: f.nama, hp: f.hp, alamat: f.alamat, patokan: f.patokan });
       var tmb = $('kirimPesan'), galat = $('galatPesan');
       galat.hidden = true; tmb.disabled = true; tmb.textContent = 'Membuat pesanan…';
-      f.items = Object.keys(keranjang).map(function (kode) { return { kode: kode, qty: keranjang[kode] }; });
+      f.items = Object.keys(keranjang).map(function (kode) { var p = produkDi(kode); return { kode: kode, qty: keranjang[kode], kemasan: p && adaKemasan(p) ? pilihanKemasan(kode) : '' }; });
       panggilPost('pesan', f).then(function (p) {
-        ingatPesanan(p); keranjang = {}; simpan('cps_keranjang', keranjang); katalog = null;
+        ingatPesanan(p); keranjang = {}; kemasan = {}; simpan('cps_keranjang', keranjang); simpan('cps_kemasan', kemasan); katalog = null;
         location.hash = '#/bayar/' + p.token;
       }).catch(function (er) { galat.textContent = er.message; galat.hidden = false; tmb.disabled = false; tmb.textContent = 'Buat pesanan & lanjut bayar'; galat.scrollIntoView({ block: 'center' }); });
     };
@@ -519,7 +558,7 @@ function tampilPesanan(token, tahanScroll) {
       '<div class="kartu" style="text-align:center"><small class="sub">Kode pesanan</small><div class="kode">' + esc(p.kode) + '</div><small class="sub">Simpan halaman ini atau kode di atas untuk melacak pesanan.</small></div>' +
       bagianBayar(p) +
       '<div class="kartu"><h2>Status: ' + esc(p.label) + '</h2>' + garisWaktu(p) + tombolKurir + '</div>' +
-      '<div class="kartu"><h2>Rincian</h2>' + p.item.map(function (i) { return '<div class="jumlah"><span>' + i.qty + '× ' + esc(i.nama) + '</span><span>' + rp(i.harga * i.qty) + '</span></div>'; }).join('') +
+      '<div class="kartu"><h2>Rincian</h2>' + p.item.map(function (i) { return '<div class="jumlah"><span>' + i.qty + '× ' + esc(i.nama) + (i.kemasan ? ' <small class="sub">(' + (i.kemasan === 'styrofoam' ? i.styro + ' styrofoam' : 'karung') + ')</small>' : '') + '</span><span>' + rp(i.harga * i.qty) + '</span></div>'; }).join('') + (p.biayaKemasan ? '<div class="jumlah"><span>Biaya styrofoam</span><span>' + rp(p.biayaKemasan) + '</span></div>' : '') +
       '<div class="jumlah"><span>Kode unik</span><span>' + rp(p.kodeUnik) + '</span></div><div class="jumlah besar"><span>Total transfer</span><span>' + rp(p.total) + '</span></div>' +
       '<p class="sub">Penerima: ' + esc(p.nama) + ' · HP ' + esc(p.hp) + '</p></div>' +
       kotakNilai(p) +
@@ -557,6 +596,13 @@ function rute() {
   if (h === '#/' || h === '#' || h === '') { location.replace('../#toko'); return; }
   if (h === '#/event') return halamanEvent();
   if (h === '#/fresh') return halamanFresh();
+  if ((m = h.match(/^#\/keranjang\?i=([A-Za-z0-9:,_-]+)$/))) {
+    // Tautan dari bot WhatsApp: isi keranjang otomatis, mis. #/keranjang?i=FRESH-50:2:s,FRESH-10:1:k (s = styrofoam, k = karung)
+    var baru = {}, km = {};
+    m[1].split(',').forEach(function (b) { var x = b.split(':'); var n = Math.min(20, Math.max(1, parseInt(x[1], 10) || 1)); if (x[0]) { baru[x[0].toUpperCase()] = n; km[x[0].toUpperCase()] = x[2] === 's' ? 'styrofoam' : 'karung'; } });
+    keranjang = baru; kemasan = km; simpan('cps_keranjang', keranjang); simpan('cps_kemasan', kemasan);
+    location.replace('#/keranjang'); return;
+  }
   if (h === '#/keranjang') return halamanKeranjang();
   if (h === '#/lacak') return halamanLacak();
   if ((m = h.match(/^#\/(bayar|pesanan)\/([a-z0-9]+)$/i))) return tampilPesanan(m[2]);

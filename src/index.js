@@ -19,6 +19,7 @@ import { catatDenyut } from './denyut.js';
 import { tugasPengingatOwner } from './pengingatOwner.js';
 import { tugasSlipGaji } from './slipGaji.js';
 import { tugasPesananOnline } from './toko.js';
+import { buatLlmClaude, MODEL_BAWAAN } from './llm.js';
 import { tugasLaporanTim } from './laporanTim.js';
 import { tugasAbsensi } from './absensi.js';
 import { tugasLaporan } from './laporanFoto.js';
@@ -75,7 +76,10 @@ async function main() {
       emailBot: store.emailBot,
     })
     : buatFilePribadi({ buatStore: () => new MemoryStore(KOLOM_PRIBADI), idDefault: 'memori' });
-  const ctx = { store, pribadi, ownerIds: config.ownerIds, sesi: buatSesi(path.join(config.folderData, 'sesi.json')), terakhir: new Map(), wajibStruk: true };
+  // Obrolan bebas chatbot pelanggan (opsional): aktif hanya kalau ANTHROPIC_API_KEY diisi di .env.
+  const llm = buatLlmClaude({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.CS_MODEL || MODEL_BAWAAN });
+  console.log(llm ? `[Bot] Obrolan bebas pelanggan AKTIF (Claude ${process.env.CS_MODEL || MODEL_BAWAAN}).` : '[Bot] Obrolan bebas pelanggan nonaktif (ANTHROPIC_API_KEY kosong); chatbot memakai jawaban aturan.');
+  const ctx = { llm, store, pribadi, ownerIds: config.ownerIds, sesi: buatSesi(path.join(config.folderData, 'sesi.json')), terakhir: new Map(), wajibStruk: true };
   // Sheet Main dihitung ulang paling lambat 30 detik setelah ada laporan baru.
   let perluPerbaruiMain = false;
 

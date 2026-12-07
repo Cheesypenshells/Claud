@@ -163,7 +163,7 @@ function kartuPesanan(p) {
   var tanya = waLink(p.hpLengkap, 'Halo kak ' + p.nama + ', ini admin Cheesy Pen Shells soal pesanan ' + p.kode + '.');
   return '<article class="kartu pes" data-token="' + esc(p.token) + '"><div class="atas"><div><div class="kode">' + esc(p.kode) + '</div><div class="kecil">' + esc(waktuPendek(p.waktu)) + '</div></div>' + lencana(p.status) + '</div>' +
     '<div class="total" style="margin-top:8px">Rp ' + depan + '<em>' + akhir + '</em></div><div class="kecil">Cocokkan 3 digit terakhir <b>' + akhir + '</b> dengan mutasi bank</div>' +
-    '<div class="item">' + p.item.map(function (i) { return i.qty + '× ' + esc(i.nama); }).join('<br>') + '</div>' +
+    '<div class="item">' + p.item.map(function (i) { return i.qty + '× ' + esc(i.nama) + (i.kemasan ? ' <b>(' + (i.kemasan === 'styrofoam' ? i.styro + ' styrofoam' : 'karung') + ')</b>' : ''); }).join('<br>') + (p.biayaKemasan ? '<br><span class="kecil">Termasuk biaya styrofoam ' + rp(p.biayaKemasan) + '</span>' : '') + '</div>' +
     '<p style="margin:6px 0"><b>' + esc(p.nama) + '</b> · <a href="' + esc(tanya) + '" target="_blank" rel="noopener">' + esc(p.hpLengkap) + '</a><br>' + esc(p.alamat) + '<br><span class="kecil">Patokan: ' + esc(p.patokan) + (p.catatan ? ' · Catatan: ' + esc(p.catatan) : '') + '</span></p>' +
     (p.linkKirim ? '<p class="kecil">🚚 ' + esc(p.kurir) + ': <a href="' + esc(p.linkKirim) + '" target="_blank" rel="noopener">link pantau</a></p>' : '') + catatan + ulasan + bukti +
     '<div class="aksi">' + aksi + '</div></article>';
@@ -179,10 +179,10 @@ function tampilProduk() {
         '<div class="aksi"><button class="utama" data-simpan="produk">Simpan</button></div></div>';
     }).join('') + '</div>';
 }
-var LABEL_ATUR = [['toko_buka', 'Toko buka? (1 = buka, 0 = tutup)'], ['toko_pesan_tutup', 'Pesan saat toko ditutup'], ['po_hari', 'Lama PO (teks)'], ['rekening_bank', 'Bank'], ['rekening_no', 'Nomor rekening'], ['rekening_nama', 'Atas nama'], ['admin_wa', 'WhatsApp admin (62…)'], ['ongkir_info', 'Keterangan ongkir']];
+var LABEL_ATUR = [['toko_buka', 'Toko buka? (1 = buka, 0 = tutup)'], ['toko_pesan_tutup', 'Pesan saat toko ditutup'], ['po_hari', 'Lama PO (teks)'], ['rekening_bank', 'Bank'], ['rekening_no', 'Nomor rekening'], ['rekening_nama', 'Atas nama'], ['admin_wa', 'WhatsApp admin (62…)'], ['ongkir_info', 'Keterangan ongkir'], ['styrofoam_harga', 'Harga 1 styrofoam (Rp)'], ['styrofoam_per_kg', 'Berat per styrofoam (kg)']];
 function tampilAtur() {
   var s = data.setelan;
-  var nilai = { toko_buka: s.buka ? '1' : '0', toko_pesan_tutup: s.pesanTutup, po_hari: s.poHari, rekening_bank: s.bank, rekening_no: s.rekening, rekening_nama: s.atasNama, admin_wa: s.adminWa, ongkir_info: s.ongkirInfo };
+  var nilai = { toko_buka: s.buka ? '1' : '0', toko_pesan_tutup: s.pesanTutup, po_hari: s.poHari, rekening_bank: s.bank, rekening_no: s.rekening, rekening_nama: s.atasNama, admin_wa: s.adminWa, ongkir_info: s.ongkirInfo, styrofoam_harga: s.styroHarga, styrofoam_per_kg: s.styroPerKg };
   return '<div class="kartu">' + LABEL_ATUR.map(function (l) {
     return '<div class="p" data-kunci="' + l[0] + '"><label style="display:block;font-weight:800;font-size:14px">' + l[1] + '</label><input type="text" value="' + esc(nilai[l[0]]) + '"><div class="aksi"><button class="utama" data-simpan="atur">Simpan</button></div></div>';
   }).join('') + '</div>';

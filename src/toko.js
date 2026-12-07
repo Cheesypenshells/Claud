@@ -22,13 +22,14 @@ export async function aturToko(ctx) {
     bank: a.rekening_bank || 'BCA', rekening: a.rekening_no || '1270236941', atasNama: a.rekening_nama || 'George Vallentino',
     poHari: a.po_hari || '2-3 hari', adminWa: a.admin_wa || '6287766444003',
     notifPelanggan: String(a.notif_pelanggan ?? '1') !== '0',
+    styroHarga: Number(a.styrofoam_harga) || 100000, styroPerKg: Number(a.styrofoam_per_kg) || 50,
   };
 }
 export const linkPesanan = (a, p) => `${a.urlToko}#/pesanan/${p.token}`;
 export const linkAdmin = (a) => `${a.urlToko}admin.html`;
 
 function teksBaru(r, a) {
-  return [`🛒 *Pesanan baru ${r.kode}*`, `👤 ${r.nama} · ${r.hp}`, `📦 ${r.ringkas}`, `💰 *${rp(r.total)}* (kode unik ${rp(r.kode_unik)}, 3 digit terakhir *${akhir3(r.total)}*)`,
+  return [`🛒 *Pesanan baru ${r.kode}*`, `👤 ${r.nama} · ${r.hp}`, `📦 ${r.ringkas}`, Number(r.biaya_kemasan) ? `📦 Kemasan: ${r.kemasan} (biaya styrofoam ${rp(r.biaya_kemasan)})` : (r.kemasan ? `📦 Kemasan: ${r.kemasan}` : ''), `💰 *${rp(r.total)}* (kode unik ${rp(r.kode_unik)}, 3 digit terakhir *${akhir3(r.total)}*)`,
     `📍 ${r.alamat}`, `🧭 ${r.patokan}`, r.catatan ? `📝 ${r.catatan}` : '', '⏳ Menunggu pembayaran dan bukti transfer dari pembeli.'].filter(Boolean).join('\n');
 }
 function teksBukti(r, a) {

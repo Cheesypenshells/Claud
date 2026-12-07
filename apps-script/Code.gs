@@ -918,6 +918,7 @@ var KOLOM_PESANAN_ONLINE = [
   ['kode_unik', 'Kode Unik'], ['total', 'Total Transfer (Rp)'], ['status', 'Status'], ['bukti', 'Bukti Transfer (ID file)'],
   ['bukti_waktu', 'Waktu Bukti'], ['kurir', 'Kurir'], ['link_kirim', 'Link Pantau Kurir'], ['catatan_admin', 'Catatan Admin'],
   ['waktu_status', 'Waktu Status'], ['bintang', 'Bintang'], ['ulasan', 'Ulasan'], ['notif', 'Notif Bot'],
+  ['biaya_kemasan', 'Biaya Kemasan (Rp)'], ['kemasan', 'Kemasan'],
 ];
 var ST_TOKO = { BAYAR: 'MENUNGGU BAYAR', VERIF: 'MENUNGGU VERIFIKASI', PO: 'PO', KIRIM: 'DIKIRIM', SELESAI: 'SELESAI', BATAL: 'BATAL' };
 var LABEL_TOKO = {
@@ -931,7 +932,7 @@ var PRODUK_AWAL = [
   ['FRESH-50', 'Distributor', 'Paket 50 kg · Resto', 'Sekitar 250 biji, untuk restoran dan usaha kuliner. Dikemas dalam styrofoam dingin.', 0, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 12],
   ['FRESH-100', 'Distributor', 'Paket 100 kg · Industri', 'Sekitar 500 biji, untuk industri dan pasokan besar. Dikemas dalam beberapa styrofoam dingin.', 0, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 13],
 ];
-var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info'];
+var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info', 'styrofoam_harga', 'styrofoam_per_kg'];
 
 function folderToko_() {
   var id = prop_('FOLDER_TOKO');
@@ -961,6 +962,9 @@ function setelanToko_() {
     adminWa: atur_('admin_wa') || '6287766444003',
     poHari: atur_('po_hari') || '2-3 hari',
     ongkirInfo: atur_('ongkir_info') || 'Pengiriman memakai kurir instan (Grab / Gojek). Ongkir mengikuti tarif kurir dan dikonfirmasi admin lewat WhatsApp.',
+    // Kemasan paket distributor: karung (gratis, berisiko untuk perjalanan jauh / siang hari) atau styrofoam (berbayar per 50 kg).
+    styroHarga: Number(atur_('styrofoam_harga')) || 100000,
+    styroPerKg: Number(atur_('styrofoam_per_kg')) || 50,
   };
 }
 
@@ -991,7 +995,7 @@ function tokoPublik() {
       stok: p.stok, habis: p.stok !== null && p.stok <= 0, segera: p.harga <= 0 };
   });
   return { buka: s.buka, pesanTutup: s.pesanTutup, produk: produk, bank: s.bank, rekening: s.rekening, atasNama: s.atasNama,
-    adminWa: s.adminWa, poHari: s.poHari, ongkirInfo: s.ongkirInfo };
+    adminWa: s.adminWa, poHari: s.poHari, ongkirInfo: s.ongkirInfo, styroHarga: s.styroHarga, styroPerKg: s.styroPerKg };
 }
 
 // Pembatas pesanan beruntun (anti-spam): 5 per nomor HP dan 200 seluruhnya per jam.
@@ -1050,6 +1054,17 @@ function cariPesanan_(semua, f) {
 }
 
 // Pesanan baru dari website. Harga dan stok SELALU dihitung ulang di server (isi keranjang dari browser tidak dipercaya).
+// Berat paket (kg) dari satuan / nama produk, mis. "paket 50 kg" -> 50. 0 kalau tidak ada.
+function kgProduk_(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
+function paketDistributor_(p) { return /distributor/i.test(String(p.kategori)) && kgProduk_(p) > 0; }
+// Biaya styrofoam: satu styrofoam per 50 kg (dibulatkan ke atas) untuk total berat item itu.
+function hitungKemasan_(p, qty, pilih, s) {
+  if (!paketDistributor_(p)) return { kemasan: '', styro: 0, biaya: 0 };
+  if (String(pilih) !== 'styrofoam') return { kemasan: 'karung', styro: 0, biaya: 0 };
+  var n = Math.ceil((kgProduk_(p) * qty) / s.styroPerKg);
+  return { kemasan: 'styrofoam', styro: n, biaya: n * s.styroHarga };
+}
+
 function buatPesananToko(f) {
   var s = setelanToko_();
   if (!s.buka) throw new Error(s.pesanTutup);
@@ -1065,7 +1080,7 @@ function buatPesananToko(f) {
   batasLaju_(hp);
   return kunci_(function () {
     var pr = produkSemua_();
-    var item = [], subtotal = 0;
+    var item = [], subtotal = 0, biayaKemasan = 0;
     (f.items || []).forEach(function (x) {
       var p = pr.baris.filter(function (q) { return q.kode === String(x.kode); })[0];
       var qty = Math.floor(Number(x.qty) || 0);
@@ -1074,16 +1089,20 @@ function buatPesananToko(f) {
       if (p.harga <= 0) throw new Error(p.nama + ' belum dibuka untuk dipesan.');
       if (p.stok !== null && p.stok < qty) throw new Error('Stok ' + p.nama + ' tinggal ' + p.stok + '.');
       if (item.some(function (y) { return y.kode === p.kode; })) throw new Error('Produk ganda di keranjang.');
-      item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty: qty, harga: p.harga });
+      var km = hitungKemasan_(p, qty, x.kemasan, s);
+      item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty: qty, harga: p.harga, kemasan: km.kemasan, styro: km.styro, biayaKemasan: km.biaya });
       subtotal += p.harga * qty;
+      biayaKemasan += km.biaya;
     });
     if (!item.length) throw new Error('Keranjang masih kosong.');
     var ps = bacaPesanan_();
-    var k = kodeUnik_(subtotal, ps.baris);
+    var k = kodeUnik_(subtotal + biayaKemasan, ps.baris);
     var o = {
       kode: kodePesanan_(ps.baris), token: Utilities.getUuid().replace(/-/g, '').slice(0, 20), waktu: sekarang_(), nama: nama, hp: hp,
       alamat: alamat, patokan: patokan, catatan: catatan, item: JSON.stringify(item),
-      ringkas: item.map(function (y) { return y.qty + '× ' + y.nama; }).join('; '), subtotal: subtotal, kode_unik: k, total: subtotal + k,
+      ringkas: item.map(function (y) { return y.qty + '× ' + y.nama + (y.kemasan ? ' (' + (y.kemasan === 'styrofoam' ? y.styro + ' styrofoam' : 'karung') + ')' : ''); }).join('; '),
+      subtotal: subtotal, biaya_kemasan: biayaKemasan, kemasan: item.map(function (y) { return y.kemasan; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(' + '),
+      kode_unik: k, total: subtotal + biayaKemasan + k,
       status: ST_TOKO.BAYAR, waktu_status: sekarang_(),
     };
     tulisBaris_(ps.t, o);
@@ -1103,7 +1122,7 @@ function ringkasPesanan_(o, s) {
   var item = []; try { item = JSON.parse(o.item || '[]'); } catch (e) { item = []; }
   return {
     kode: String(o.kode), token: String(o.token), status: st, label: LABEL_TOKO[st] || st, nama: String(o.nama), hp: maskHp_(o.hp),
-    ringkas: String(o.ringkas || ''), item: item, subtotal: Number(o.subtotal) || 0, kodeUnik: Number(o.kode_unik) || 0, total: Number(o.total) || 0,
+    ringkas: String(o.ringkas || ''), item: item, subtotal: Number(o.subtotal) || 0, biayaKemasan: Number(o.biaya_kemasan) || 0, kemasan: String(o.kemasan || ''), kodeUnik: Number(o.kode_unik) || 0, total: Number(o.total) || 0,
     waktu: waktuStr_(o.waktu), waktuStatus: waktuStr_(o.waktu_status), sudahBukti: !!o.bukti,
     linkKirim: String(o.link_kirim || ''), kurir: String(o.kurir || ''), catatanAdmin: String(o.catatan_admin || ''),
     bisaUnggah: st === ST_TOKO.BAYAR || st === ST_TOKO.VERIF, bisaNilai: (st === ST_TOKO.KIRIM || st === ST_TOKO.SELESAI) && !Number(o.bintang),

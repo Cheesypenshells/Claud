@@ -140,3 +140,88 @@ test('handlePesan: chat pribadi pelanggan dijawab bot; #pesanan hanya owner', as
   assert.match(await kirim(PEMBELI, '#pesanan'), /khusus owner/);
   assert.match(await kirim(OWNER, '#pesanan'), /Pesanan online.*PO: 1.*Perlu tindakan/s);
 });
+
+// ---------- pemesanan lewat chat & obrolan bebas ----------
+async function tokoDistributor(harga = { 10: 450000, 50: 2000000, 100: 3800000 }) {
+  const store = new MemoryStore();
+  const ctx = { store, ownerIds: new Set([OWNER]), sesi: buatSesi(null), terakhir: new Map() };
+  for (const kg of [10, 50, 100]) await store.append('Produk', { kode: `FRESH-${kg}`, kategori: 'Distributor', nama: `Paket ${kg} kg`, harga: harga[kg], satuan: `paket ${kg} kg`, aktif: 'ya', urut: kg });
+  const t = async (text, id = PEMBELI) => (await jawabPelanggan(ctx, { senderId: id, text })) ?? [];
+  return { store, ctx, t, teks: async (text, id) => (await t(text, id)).map((x) => x.text).join('\n') };
+}
+
+test('chat: baca item "2 paket 50 kg", "150 kg" (dipecah), "50 kg 3 paket"; kemasan hanya dari kata eksplisit', async () => {
+  const { bacaItemChat, bacaKemasanChat } = await import('../src/pelanggan.js');
+  const n = (x) => ` ${x} `;
+  assert.deepEqual(bacaItemChat(n('mau 2 paket 50 kg')).item, [{ kg: 50, qty: 2 }]);
+  assert.deepEqual(bacaItemChat(n('pesan 50 kg 3 paket')).item, [{ kg: 50, qty: 3 }]);
+  assert.deepEqual(bacaItemChat(n('mau 150 kg')), { item: [{ kg: 100, qty: 1 }, { kg: 50, qty: 1 }], tidak: [], dekomposisi: true });
+  assert.deepEqual(bacaItemChat(n('mau 25 kg')).tidak, [25]);
+  assert.deepEqual(bacaItemChat(n('1 paket 100 kg dan 2 paket 10 kg')).item, [{ kg: 100, qty: 1 }, { kg: 10, qty: 2 }]);
+  assert.equal(bacaKemasanChat(n('pakai styrofoam ya')), 's');
+  assert.equal(bacaKemasanChat(n('yang aman aja')), 's');
+  assert.equal(bacaKemasanChat(n('pakai karung')), 'k');
+  assert.equal(bacaKemasanChat(n('ongkir gratis ga?')), '');
+});
+
+test('chat: "mau 2 paket 50 kg" -> bot tanya kemasan; balas 2 -> ringkasan + total + tautan keranjang terisi', async () => {
+  const { teks } = await tokoDistributor();
+  const tanya = await teks('Halo, mau 2 paket 50 kg');
+  assert.match(tanya, /2 paket 50 kg \(Rp 4\.000\.000\).*Karung.*gratis.*risiko.*Styrofoam.*Rp 100\.000 per 50 kg.*2 styrofoam = Rp 200\.000/s);
+  const hasil = await teks('2');
+  assert.match(hasil, /Ringkasan pesanan.*2× Paket 50 kg = Rp 4\.000\.000 \(2 styrofoam\).*Kemasan: \*styrofoam\* \(\+Rp 200\.000\).*Perkiraan total: \*Rp 4\.200\.000\*.*#\/keranjang\?i=FRESH-50:2:s/s);
+});
+
+test('chat: sekali jalan "pakai karung", ganti pikiran, 150 kg dipecah, harga belum ada -> serah ke admin', async () => {
+  const { teks, t } = await tokoDistributor();
+  assert.match(await teks('mau 1 paket 100 kg pakai karung'), /Kemasan: \*karung\* \(gratis.*Perkiraan total: \*Rp 3\.800\.000\*.*i=FRESH-100:1:k/s);
+  assert.match(await teks('ganti jadi 3 paket 100 kg pakai styrofoam'), /3× Paket 100 kg = Rp 11\.400\.000 \(6 styrofoam\).*\+Rp 600\.000.*Rp 12\.000\.000/s);
+  assert.match(await teks('oke kalau mau 150 kg total', '628111222333'), /Dari permintaan Anda: 1 paket 100 kg \+ 1 paket 50 kg\.\n.*Mau dikemas pakai apa/s);
+  assert.match(await teks('mau 25 kg', '628111222334'), /10, 50, 100 kg.*admin/s);
+  const x = await tokoDistributor({ 10: 0, 50: 0, 100: 0 });
+  const r = await x.t('mau 1 paket 50 kg styrofoam');
+  assert.match(r[0].text, /belum kami umumkan.*admin/s);
+  assert.equal(r[1].nomor, OWNER);
+});
+
+test('chat: tanya soal kemasan menjelaskan karung vs styrofoam; "ongkir gratis?" tidak dianggap memilih kemasan', async () => {
+  const { teks } = await tokoDistributor();
+  assert.match(await teks('bedanya karung sama styrofoam apa?'), /Pilihan kemasan.*Karung.*gratis.*Styrofoam.*Rp 100\.000 per 50 kg/s);
+  await teks('mau 1 paket 50 kg');
+  assert.match(await teks('ongkirnya gratis ga?'), /Pengiriman & PO/);
+});
+
+test('obrolan bebas: dijawab Claude kalau ctx.llm terpasang; [[ADMIN]] -> bot diam & owner diberi tahu; batas harian; tanpa llm tetap diam', async () => {
+  const { ctx, t, teks } = await tokoDistributor();
+  const panggilan = [];
+  ctx.llm = async ({ sistem, riwayat }) => { panggilan.push({ sistem, riwayat }); return riwayat.at(-1).content.includes('nego') ? 'Untuk harga khusus saya teruskan ke admin ya kak.\n[[ADMIN]]' : 'Boleh kak, oyster kami dikirim dalam box dingin 🦪'; };
+  assert.match(await teks('oyster nya dikirim pakai apa ya biar tetap dingin gitu'), /box dingin/);
+  assert.match(panggilan[0].sistem, /FAKTA TOKO.*Paket 50 kg.*Rp 2\.000\.000.*karung gratis.*styrofoam Rp 100\.000 per 50 kg.*\[\[ADMIN\]\]/s);
+  await teks('terus kalau jauh gimana kirimnya begitu ya');
+  assert.equal(panggilan[1].riwayat.length, 3);                                   // riwayat ikut: user, assistant, user
+  const r = await t('boleh nego harga ga kalau ambil banyak banget');
+  assert.match(r[0].text, /teruskan ke admin/); assert.ok(!r[0].text.includes('[[ADMIN]]'));
+  assert.equal(r[1].nomor, OWNER);
+  assert.deepEqual(await t('halo? kok diam'), []);                                // bisu 12 jam setelah serah ke admin
+  // tanpa llm: pesan tak dikenal -> sapaan sekali lalu diam (perilaku lama)
+  const y = await tokoDistributor();
+  assert.match((await y.teks('asdf qwer zxcv uiop lmn')), /admin akan membalas/);
+  assert.deepEqual(await y.t('asdf lagi qwer zxcv'), []);
+  // llm error -> jatuh ke perilaku lama
+  const z = await tokoDistributor(); z.ctx.llm = async () => { throw new Error('putus'); };
+  assert.match(await z.teks('asdf qwer zxcv uiop lmn'), /admin akan membalas/);
+});
+
+test('klien Claude: POST ke api.anthropic.com dengan kunci & model, mengembalikan teks; tanpa kunci = null', async () => {
+  const { buatLlmClaude, MODEL_BAWAAN } = await import('../src/llm.js');
+  assert.equal(buatLlmClaude({ apiKey: '' }), null);
+  let dikirim;
+  const llm = buatLlmClaude({ apiKey: 'kunci-uji', fetchFn: async (url, opsi) => { dikirim = { url, opsi }; return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'Halo kak ' }, { type: 'text', text: '🦪' }] }) }; } });
+  assert.equal(await llm({ sistem: 'S', riwayat: [{ role: 'user', content: 'hai' }] }), 'Halo kak 🦪');
+  assert.equal(dikirim.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(dikirim.opsi.headers['x-api-key'], 'kunci-uji');
+  const badan = JSON.parse(dikirim.opsi.body);
+  assert.equal(badan.model, MODEL_BAWAAN); assert.equal(badan.system, 'S'); assert.deepEqual(badan.messages, [{ role: 'user', content: 'hai' }]);
+  const gagal = buatLlmClaude({ apiKey: 'k', fetchFn: async () => ({ ok: false, status: 529 }) });
+  await assert.rejects(() => gagal({ sistem: 'S', riwayat: [{ role: 'user', content: 'x' }] }), /529/);
+});

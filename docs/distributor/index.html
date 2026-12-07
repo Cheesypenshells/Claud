@@ -87,6 +87,13 @@ footer img{width:44px;margin:0 auto 6px}
   <p class="sub">Harga per paket, dengan perkiraan harga per kg supaya mudah dibandingkan.</p>
   <div id="daftar"><p class="sub">Memuat paket…</p></div>
 
+  <div class="catatan" id="infoKemasan"><b>Pilihan kemasan</b>
+    <ul>
+      <li><b>Karung: gratis.</b> Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</li>
+      <li><b>Styrofoam: <span id="hargaStyro">Rp 100.000</span> per <span id="perStyro">50</span> kg.</b> Lebih aman untuk perjalanan jauh.</li>
+      <li>Pilih kemasan di keranjang saat memesan, atau konsultasikan dulu dengan admin.</li>
+    </ul>
+  </div>
   <div class="catatan"><b>Cara kerja</b>
     <ul>
       <li>Pilih paket dan jumlah, isi alamat pengiriman, lalu transfer (ada kode unik di 3 digit terakhir).</li>
@@ -150,6 +157,7 @@ $('daftar').addEventListener('click', function (e) {
 fetch(API + '?p=toko').then(function (r) { return r.text(); }).then(function (t) {
   var j = JSON.parse(t); if (!j || !j.ok) throw new Error('x');
   katalog = j.data; if (katalog.adminWa) $('waAdmin').href = 'https://wa.me/' + katalog.adminWa + '?text=' + encodeURIComponent('Halo Cheesy Pen Shells, saya tertarik menjadi reseller / pembeli oyster fresh dalam jumlah besar.');
+  if (katalog.styroHarga) $('hargaStyro').textContent = rp(katalog.styroHarga); if (katalog.styroPerKg) $('perStyro').textContent = katalog.styroPerKg;
   bersih(); gambar();
 }).catch(function () { gambar(); });
 })();

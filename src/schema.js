@@ -306,6 +306,7 @@ export const KOLOM = {
       k('bukti', 'Bukti Transfer (ID file)', 160), k('bukti_waktu', 'Waktu Bukti', 140), k('kurir', 'Kurir', 100), k('link_kirim', 'Link Pantau Kurir', 220),
       k('catatan_admin', 'Catatan Admin', 220), k('waktu_status', 'Waktu Status', 140), k('bintang', 'Bintang', 70, { format: 'angka' }), k('ulasan', 'Ulasan', 220),
       k('notif', 'Notif Bot', 80, { catatan: 'Penanda notifikasi yang sudah dikirim bot (N B P K S X). Jangan diubah.' }),
+      k('biaya_kemasan', 'Biaya Kemasan (Rp)', 120, { format: 'rupiah' }), k('kemasan', 'Kemasan', 130),
     ],
   },
   // Buku kontak per kota/lokasi event (tukang es batu, katering, gas, supplier, dll.).

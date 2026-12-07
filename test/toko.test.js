@@ -153,3 +153,31 @@ test('toko: toko bisa ditutup dari admin; pengaturan rekening hanya kunci yang d
   assert.deepEqual(gagal, { ok: false, pesan: 'PIN PIC salah.' });
   assert.equal(JSON.parse(c.doPost({ postData: { contents: 'bukan json' } }).isi).ok, false);
 });
+
+test('toko: kemasan paket distributor — karung gratis (bawaan), styrofoam Rp100.000 per 50 kg (dibulatkan ke atas), masuk total & ringkasan', () => {
+  const { c, tabel } = buatToko();
+  buka(c, { 'FRESH-ECER': 35000, 'FRESH-10': 450000, 'FRESH-50': 2000000, 'FRESH-100': 3800000 });
+  const ok = { ...alamatBagus };
+  // karung (bawaan): tanpa biaya
+  const a = c.buatPesananToko({ ...ok, hp: '081200000001', items: [{ kode: 'FRESH-50', qty: 1 }] });
+  assert.equal(a.biayaKemasan, 0); assert.equal(a.kemasan, 'karung'); assert.equal(a.total, 2000000 + a.kodeUnik);
+  assert.match(a.ringkas, /1× .*50 kg.*\(karung\)/);
+  // styrofoam: 100 kg = 2 styrofoam = Rp200.000
+  const b = c.buatPesananToko({ ...ok, hp: '081200000002', items: [{ kode: 'FRESH-100', qty: 1, kemasan: 'styrofoam' }] });
+  assert.equal(b.biayaKemasan, 200000); assert.equal(b.total, 3800000 + 200000 + b.kodeUnik); assert.match(b.ringkas, /\(2 styrofoam\)/);
+  // 10 kg x 3 paket = 30 kg -> 1 styrofoam; 50 kg x 3 = 150 kg -> 3 styrofoam
+  const d = c.buatPesananToko({ ...ok, hp: '081200000003', items: [{ kode: 'FRESH-10', qty: 3, kemasan: 'styrofoam' }, { kode: 'FRESH-50', qty: 3, kemasan: 'styrofoam' }] });
+  assert.equal(d.biayaKemasan, 100000 + 300000);
+  // produk eceran: tidak ada kemasan
+  const e = c.buatPesananToko({ ...ok, hp: '081200000004', items: [{ kode: 'FRESH-ECER', qty: 1, kemasan: 'styrofoam' }] });
+  assert.equal(e.biayaKemasan, 0); assert.equal(e.kemasan, '');
+  // pilihan ngawur -> karung; tercatat di sheet
+  const f = c.buatPesananToko({ ...ok, hp: '081200000005', items: [{ kode: 'FRESH-50', qty: 1, kemasan: 'ngawur' }] });
+  assert.equal(f.kemasan, 'karung');
+  assert.equal(tabel['Pesanan Online'][1].kemasan, 'styrofoam'); assert.equal(tabel['Pesanan Online'][1].biaya_kemasan, 200000);
+  // harga styrofoam bisa diatur dari Pengaturan
+  c.adminToko({ pin: '9999', op: 'atur', kunci: 'styrofoam_harga', nilai: '120000' });
+  const g = c.buatPesananToko({ ...ok, hp: '081200000006', items: [{ kode: 'FRESH-50', qty: 1, kemasan: 'styrofoam' }] });
+  assert.equal(g.biayaKemasan, 120000);
+  assert.equal(JSON.parse(JSON.stringify(c.tokoPublik())).styroHarga, 120000);
+});
