@@ -40,7 +40,8 @@ h2{font:800 28px/1.05 var(--judul);color:var(--navy);margin:26px 0 6px;text-tran
 .untuk div{background:var(--kuning-muda);border-radius:14px;padding:10px 8px;text-align:center;font-weight:800;font-size:14px;line-height:1.2}
 .kartu{background:#fff;border:2px solid transparent;border-radius:22px;box-shadow:0 6px 20px rgba(34,52,140,.1);overflow:hidden;margin-top:14px}
 .kartu.sudah{border-color:var(--kuning)}
-.kartu .foto{aspect-ratio:16/9;background:var(--kuning-muda);overflow:hidden}
+.wildtag{position:absolute;top:10px;left:10px;background:#22348c;color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.kartu .foto{position:relative;aspect-ratio:16/9;background:var(--kuning-muda);overflow:hidden}
 .kartu .foto img{width:100%;height:100%;object-fit:cover}
 .kartu .isi{padding:14px 16px 16px}
 .tag{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;padding:2px 12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase}
@@ -82,6 +83,8 @@ footer img{width:44px;margin:0 auto 6px}
     </div>
   </section>
   <div class="untuk"><div>🍽️<br>Restoran &amp; kafe</div><div>🤝<br>Reseller</div><div>🏭<br>Industri</div></div>
+
+  <div class="catatan"><b>🦪 Oyster Wild</b> (hasil alam). Nanti tersedia juga <b>Oyster Farm</b>: bentuknya sama dan seragam, cangkang lebih kuat dan lebih bersih, dengan harga lebih mahal. Belum rilis; kabari admin kalau berminat.</div>
 
   <h2>Paket &amp; harga distributor</h2>
   <p class="sub"><b>Mulai Rp 22.500 per kg · minimal order 10 kg.</b> Ukuran besar, 5–7 biji per kg (estimasi 50–70 biji per 10 kg). Pilih kategori sesuai kebutuhan, jumlahnya bisa dikali.</p>
@@ -135,7 +138,7 @@ function kartu(p) {
   var stok = p.stok === null || p.stok === undefined ? '' : (p.habis ? '<div class="stok sedikit">Stok habis</div>' : (p.stok <= 3 ? '<div class="stok sedikit">Sisa ' + p.stok + ' paket</div>' : '<div class="stok ok">Stok tersedia</div>'));
   var sedia = p.harga > 0 && !p.habis && katalog.buka, jml = keranjang[p.kode] || 0, berat = kg(p);
   var perkg = p.harga > 0 && berat ? '<span class="perkg">≈ ' + rp(p.harga / berat) + ' / kg</span>' : '';
-  return '<article class="kartu' + (jml ? ' sudah' : '') + '" data-kode="' + esc(p.kode) + '"><div class="foto"><img src="' + esc(foto(p.foto)) + '" alt="' + esc(p.nama) + '" loading="lazy" onerror="this.onerror=null;this.src=\'../img/oyster-fresh-box.jpg\'"></div>' +
+  return '<article class="kartu' + (jml ? ' sudah' : '') + '" data-kode="' + esc(p.kode) + '"><div class="foto"><span class="wildtag">🦪 Oyster Wild</span><img src="' + esc(foto(p.foto)) + '" alt="' + esc(p.nama) + '" loading="lazy" onerror="this.onerror=null;this.src=\'../img/oyster-fresh-box.jpg\'"></div>' +
     '<div class="isi"><span class="tag">Distributor</span><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p>' +
     '<div class="hrg">' + (p.harga > 0 ? rp(p.harga) + ' <small>/ ' + esc(p.satuan || 'paket') + '</small>' : '<small>Harga distributor: tanya admin</small>') + '</div>' + perkg + stok +
     (sedia ? '<div class="beli"><div class="lg"><button type="button" data-a="kurang" aria-label="Kurangi">−</button><output>' + (jml || 1) + '</output><button type="button" data-a="tambah" aria-label="Tambah">+</button></div><button type="button" class="masuk" data-a="beli">' + (jml ? 'Perbarui (' + jml + ')' : '+ Masukkan keranjang') + '</button></div>'
