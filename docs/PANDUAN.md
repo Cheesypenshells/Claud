@@ -784,7 +784,7 @@ Bot hanya menanyakan **nilai 1–100 + catatan/alasan** per orang (contoh: *60 a
 
 ## Kemasan paket distributor & chatbot yang bisa diajak ngobrol
 
-**Harga distributor:** Rp 18.500 per kg, minimal order 10 kg, estimasi 50–70 biji per 10 kg (ukuran besar 5–7 biji/kg). Kategori 1 = 10 kg (Rp 185.000), kategori 2 = 50 kg (Rp 925.000), kategori 3 = 100 kg atau lebih (Rp 1.850.000 per paket 100 kg; lebih dari itu tinggal tambah jumlah paket).
+**Harga distributor:** Rp 22.500 per kg (harga mulai dari), minimal order 10 kg, estimasi 50–70 biji per 10 kg (ukuran besar 5–7 biji/kg). Kategori 1 = 10 kg (Rp 225.000), kategori 2 = 50 kg (Rp 1.125.000), kategori 3 = 100 kg atau lebih (Rp 2.250.000 per paket 100 kg; lebih dari itu tinggal tambah jumlah paket).
 
 **Di atas 100 kg / bulanan / stok:** harga bisa dinegosiasikan. Di chat, bot meneruskan ke admin; di halaman distributor ada keterangan dan tombol WhatsApp.
 

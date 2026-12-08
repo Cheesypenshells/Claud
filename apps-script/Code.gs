@@ -928,9 +928,9 @@ var LABEL_TOKO = {
 // Harga 0 = belum diatur: produk tampil "segera" dan belum bisa dipesan. Owner mengisinya dari halaman admin.
 var PRODUK_AWAL = [
   ['FRESH-ECER', 'Oyster Fresh', 'Oyster Fresh (Mentah)', 'Oyster mentah segar untuk dimakan di rumah, dikemas dingin.', 0, 'pcs', '', 'oyster-fresh-box.jpg', 'ya', 1],
-  ['FRESH-10', 'Distributor', 'Kategori 1 · 10 kg', 'Rp 18.500 per kg, minimal order 10 kg. Estimasi 50–70 biji (ukuran besar, 5–7 biji per kg). Untuk reseller dan usaha kecil.', 185000, 'paket 10 kg', '', 'oyster-fresh-box.jpg', 'ya', 11],
-  ['FRESH-50', 'Distributor', 'Kategori 2 · 50 kg', 'Rp 18.500 per kg. Estimasi 250–350 biji (5–7 biji per kg). Untuk restoran dan usaha kuliner.', 925000, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 12],
-  ['FRESH-100', 'Distributor', 'Kategori 3 · 100 kg atau lebih', 'Rp 18.500 per kg. Estimasi 500–700 biji (5–7 biji per kg). Untuk industri dan pasokan besar; butuh lebih dari 100 kg? Hubungi admin.', 1850000, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 13],
+  ['FRESH-10', 'Distributor', 'Kategori 1 · 10 kg', 'Mulai Rp 22.500 per kg, minimal order 10 kg. Estimasi 50–70 biji (ukuran besar, 5–7 biji per kg). Untuk reseller dan usaha kecil.', 225000, 'paket 10 kg', '', 'oyster-fresh-box.jpg', 'ya', 11],
+  ['FRESH-50', 'Distributor', 'Kategori 2 · 50 kg', 'Mulai Rp 22.500 per kg. Estimasi 250–350 biji (5–7 biji per kg). Untuk restoran dan usaha kuliner.', 1125000, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 12],
+  ['FRESH-100', 'Distributor', 'Kategori 3 · 100 kg atau lebih', 'Mulai Rp 22.500 per kg. Estimasi 500–700 biji (5–7 biji per kg). Untuk industri dan pasokan besar; butuh lebih dari 100 kg? Hubungi admin.', 2250000, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 13],
 ];
 var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info', 'styrofoam_harga', 'styrofoam_harga_10kg', 'styrofoam_per_kg'];
 

@@ -207,7 +207,7 @@ test('obrolan bebas: dijawab Claude kalau ctx.llm terpasang; [[ADMIN]] -> bot di
   const panggilan = [];
   ctx.llm = async ({ sistem, riwayat }) => { panggilan.push({ sistem, riwayat }); return riwayat.at(-1).content.includes('nego') ? 'Untuk harga khusus saya teruskan ke admin ya kak.\n[[ADMIN]]' : 'Boleh kak, oyster kami dikirim dalam box dingin 🦪'; };
   assert.match(await teks('oyster nya dikirim pakai apa ya biar tetap dingin gitu'), /box dingin/);
-  assert.match(panggilan[0].sistem, /FAKTA TOKO.*Paket 50 kg.*Rp 2\.000\.000.*karung gratis.*styrofoam .*Rp 100\.000 untuk 50 kg.*Rp 18\.500 per kg.*\[\[ADMIN\]\]/s);
+  assert.match(panggilan[0].sistem, /FAKTA TOKO.*Paket 50 kg.*Rp 2\.000\.000.*karung gratis.*styrofoam .*Rp 100\.000 untuk 50 kg.*Rp 22\.500 per kg.*\[\[ADMIN\]\]/s);
   await teks('terus kalau jauh gimana kirimnya begitu ya');
   assert.equal(panggilan[1].riwayat.length, 3);                                   // riwayat ikut: user, assistant, user
   const r = await t('boleh nego harga ga kalau ambil banyak banget');
