@@ -38,6 +38,7 @@ import { perintahPemanggang, perintahTukar, segarkanTugasHariIni } from './tugas
 import { perintahPesanan } from './toko.js';
 import { perintahLapor, pesanQrLapor } from './laporanTim.js';
 import { jawabPelanggan } from './pelanggan.js';
+import { perintahCs } from './csAdmin.js';
 import { perintahTugasFase } from './tugasFase.js';
 import { jawabNilaiHarian, perintahNilaiHarian } from './nilaiHarian.js';
 import { perintahCatatan, perintahSudahBeli } from './catatanHarian.js';
@@ -1006,6 +1007,7 @@ async function handlePribadi(ctx, pesan) {
   if (!cmd && /Cek jobdesk/i.test(pesan.kutipan?.teks || '')) { const nj = await jawabNilaiJobdesk(ctx, pesan); if (nj) return nj; }
   if (!cmd) return (await jawabPanduJobdesk(ctx, pesan, isOwner)) || (await jawabRusak(ctx, pesan, { isOwner })) || (await jawabNilaiHarian(ctx, pesan)) || (await jawabSidak(ctx, pesan)) || (await jawabNilaiJobdesk(ctx, pesan)) || (await jawabPenilaian(ctx, pesan)) || (await jawabRekeningPribadi(ctx, pesan)) || (await jawabPelanggan(ctx, pesan)) || [];
   if (['pesanan', 'pesananonline', 'order'].includes(cmd.perintah)) return perintahPesanan(ctx, pesan, cmd.argumen, { isOwner });
+  if (cmd.perintah === 'cs') return perintahCs(ctx, cmd.argumen, { isOwner });
   if (cmd.perintah === 'gajibulan' || cmd.perintah === 'gajibulanan') return perintahGajiBulan(ctx, pesan, cmd.argumen, { isOwner });
   if (cmd.perintah === 'slip' || cmd.perintah === 'slipgaji') return perintahSlip(ctx, pesan, cmd.argumen, { isOwner });
   if (cmd.perintah === 'bawaan' || cmd.perintah === 'nilaibawaan') return perintahBawaan(ctx, pesan, null, cmd.argumen, { isOwner });

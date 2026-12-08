@@ -124,12 +124,13 @@ test('chatbot: minta admin -> bot diam 12 jam & owner diberi tahu; pesan tak dik
   const r = await jawabPelanggan(ctx, { senderId: PEMBELI, text: 'mau komplain dong, barang rusak' });
   assert.match(r[0].text, /teruskan ke admin/);
   assert.equal(r[1].nomor, OWNER);
-  assert.match(r[1].text, /Pelanggan minta admin.*barang rusak/s);
+  assert.match(r[1].text, /BOT MENTOK.*Pelanggan meminta admin.*barang rusak/s);
   assert.deepEqual(await jawabPelanggan(ctx, { senderId: PEMBELI, text: 'halo? kok belum dibalas' }), []); // bisu
   const baru = '628222000222';
   const a = await jawabPelanggan(ctx, { senderId: baru, text: 'asdf qwer zxcv uiop lmn' });
   assert.match(a[0].text, /admin akan membalas/);                                         // sapa pertama
-  assert.deepEqual(await jawabPelanggan(ctx, { senderId: baru, text: 'asdf lagi qwer zxcv' }), []);
+  assert.equal(a[1].nomor, OWNER); assert.match(a[1].text, /BOT MENTOK.*Bot tidak memahami pesan ini/s);   // owner diberi tanda
+  assert.deepEqual(await jawabPelanggan(ctx, { senderId: baru, text: 'asdf lagi qwer zxcv' }), []);     // tidak spam owner (maks tiap 3 jam)
 });
 
 test('handlePesan: chat pribadi pelanggan dijawab bot; #pesanan hanya owner', async () => {
@@ -224,4 +225,112 @@ test('klien Claude: POST ke api.anthropic.com dengan kunci & model, mengembalika
   assert.equal(badan.model, MODEL_BAWAAN); assert.equal(badan.system, 'S'); assert.deepEqual(badan.messages, [{ role: 'user', content: 'hai' }]);
   const gagal = buatLlmClaude({ apiKey: 'k', fetchFn: async () => ({ ok: false, status: 529 }) });
   await assert.rejects(() => gagal({ sistem: 'S', riwayat: [{ role: 'user', content: 'x' }] }), /529/);
+});
+
+// ---------- transaksi penuh di chat ----------
+const FOTO = (isi = 'bukti') => ({ adaFoto: true, ambilFoto: async () => Buffer.from(isi) });
+async function pelangganLanjut(opsi = {}) {
+  const x = await tokoDistributor(opsi.harga);
+  await x.store.append('Pengaturan', { kunci: 'url_antrian', nilai: 'https://x/exec' });
+  return x;
+}
+
+test('transaksi di chat: "lanjut" -> nama, alamat, patokan, konfirmasi -> pesanan dibuat (kode unik, kemasan, stok) lalu rekening', async () => {
+  const x = await pelangganLanjut();
+  await x.store.updateWhere('Produk', (r) => r.kode === 'FRESH-50', { stok: 5 });
+  assert.match(await x.teks('mau 2 paket 50 kg pakai styrofoam'), /Ringkasan pesanan.*Balas \*lanjut\*/s);
+  assert.match(await x.teks('lanjut'), /Pesanan atas nama siapa/);
+  assert.match(await x.teks('Budi Santoso'), /Alamat lengkap pengiriman/);
+  assert.match(await x.teks('Jl Melati'), /belum lengkap/);                          // validasi, tetap di langkah alamat
+  assert.match(await x.teks('Jl. Melati No. 12 RT 03/04 Sukamaju Depok Jawa Barat'), /Patokannya apa/);
+  const cek = await x.teks('pagar hijau depan masjid Al-Ikhlas');
+  assert.match(cek, /Mohon dicek.*2× Paket 50 kg = Rp 4\.000\.000 \(2 styrofoam\).*Rp 4\.200\.000.*Penerima: Budi Santoso · HP 6281234567890.*Balas \*ya\*/s);
+  const jadi = await x.teks('ya');
+  assert.match(jadi, /Pesanan dibuat.*CPS-\d{6}-[A-Z2-9]{4}.*Total transfer: \*Rp 4\.200\.\d{3}\*.*BCA \*1270236941\*.*foto bukti transfer/s);
+  const baris = (await x.store.all('Pesanan Online'))[0];
+  assert.equal(baris.status, 'MENUNGGU BAYAR'); assert.equal(baris.biaya_kemasan, 200000); assert.equal(baris.kemasan, 'styrofoam');
+  assert.equal(baris.total, 4200000 + baris.kode_unik); assert.equal(baris.hp, '6281234567890'); assert.match(baris.token, /^[a-f0-9]{20}$/);
+  assert.equal((await x.store.all('Produk')).find((r) => r.kode === 'FRESH-50').stok, 3);   // stok berkurang 2
+  // owner otomatis diberi tahu oleh tugas notifikasi yang sudah ada
+  assert.match((await tugasPesananOnline(x.ctx))[0].text, /Pesanan baru.*Kemasan: styrofoam \(biaya styrofoam Rp 200\.000\)/s);
+});
+
+test('transaksi di chat: batal di tengah jalan, ubah data, kesalahan (stok kurang) -> pesan jelas; tulis admin keluar dari alur', async () => {
+  const x = await pelangganLanjut();
+  await x.teks('mau 1 paket 100 kg pakai karung'); await x.teks('lanjut');
+  assert.match(await x.teks('batal'), /tidak jadi dibuat/);
+  assert.equal((await x.store.all('Pesanan Online')).length, 0);
+  await x.store.updateWhere('Produk', (r) => r.kode === 'FRESH-100', { stok: 1 });
+  await x.teks('mau 3 paket 100 kg pakai karung'); await x.teks('ya'); await x.teks('Budi'); await x.teks('Jl. Melati No. 12 RT 03/04 Depok Jawa Barat'); await x.teks('pagar hijau depan masjid');
+  assert.match(await x.teks('ubah'), /isi ulang.*Atas nama siapa/s);
+  await x.teks('Budi'); await x.teks('Jl. Melati No. 12 RT 03/04 Depok Jawa Barat'); await x.teks('pagar hijau depan masjid');
+  assert.match(await x.teks('ya'), /belum bisa dibuat: Stok Paket 100 kg tinggal 1.*admin/s);
+  await x.teks('mau 1 paket 50 kg pakai karung'); await x.teks('lanjut');
+  const r = await x.t('tolong admin aja deh');
+  assert.match(r[0].text, /teruskan ke admin/); assert.equal(r[1].nomor, OWNER);
+});
+
+test('bukti transfer lewat foto: status jadi MENUNGGU VERIFIKASI, foto diteruskan ke owner; tanpa pesanan menunggu -> 🆘 + foto ke owner', async () => {
+  const x = await pelangganLanjut();
+  await x.store.append('Pesanan Online', pesananContoh({ status: 'MENUNGGU BAYAR', hp: PEMBELI, notif: 'N' }));
+  const r = await jawabPelanggan(x.ctx, { senderId: PEMBELI, text: '', ...FOTO('foto-bukti') });
+  assert.match(r[0].text, /Bukti transfer pesanan \*CPS-261205-K7M2\* sudah kami terima.*Rp 900\.123/s);
+  assert.equal(r[1].nomor, OWNER); assert.equal(r[1].gambar.buffer.toString(), 'foto-bukti'); assert.match(r[1].text, /Bukti transfer masuk lewat chat.*\*123\*.*#pesanan verif CPS-261205-K7M2/s);
+  const baris = (await x.store.all('Pesanan Online'))[0];
+  assert.equal(baris.status, 'MENUNGGU VERIFIKASI'); assert.equal(baris.bukti, 'via WhatsApp'); assert.match(baris.notif, /B/);
+  assert.equal((await tugasPesananOnline(x.ctx)).filter((m) => /Bukti transfer masuk/.test(m.text)).length, 0);   // tidak ada notifikasi ganda
+  // foto dari orang tanpa pesanan menunggu bayar (mis. keluhan)
+  const lain = await jawabPelanggan(x.ctx, { senderId: '628555000111', text: 'barang saya begini', ...FOTO('foto-keluhan') });
+  assert.match(lain[0].text, /teruskan ke admin/);
+  assert.equal(lain[1].nomor, OWNER); assert.equal(lain[1].gambar.buffer.toString(), 'foto-keluhan'); assert.match(lain[1].text, /BOT MENTOK.*mengirim foto/s);
+});
+
+test('barang sampai: pelanggan bilang sudah sampai -> terima kasih + review + ditunggu order berikutnya, owner diminta tandai selesai; pesan SELESAI otomatis', async () => {
+  const x = await pelangganLanjut();
+  await x.store.append('Pesanan Online', pesananContoh({ status: 'DIKIRIM', hp: PEMBELI, notif: 'NPK', link_kirim: 'https://r.grab.com/x' }));
+  const r = await x.t('Barang sudah sampai kak, makasih ya');
+  assert.match(r[0].text, /terima kasih sudah memberi kabar.*review.*#\/pesanan\/tok123.*Ditunggu orderan berikutnya/s);
+  assert.equal(r[1].nomor, OWNER); assert.match(r[1].text, /konfirmasi barang sudah sampai.*#pesanan selesai CPS-261205-K7M2/s);
+  await x.store.updateWhere('Pesanan Online', () => true, { status: 'SELESAI' });
+  const s = await tugasPesananOnline(x.ctx);
+  assert.equal(s[0].nomor, PEMBELI);
+  assert.match(s[0].text, /sudah selesai.*Terima kasih banyak.*review.*Ditunggu orderan berikutnya.*chat di sini/s);
+  // tanpa pesanan berjalan: "sudah sampai" tidak salah arah
+  assert.match(await x.teks('sudah sampai kah?', '628555000999'), /Belum ada pesanan/);
+});
+
+test('#cs: owner melihat chat yang menunggu admin dan membukanya kembali; pelanggan boleh lanjut dengan bot setelahnya', async () => {
+  const { handlePesan } = await import('../src/handlers.js');
+  const x = await pelangganLanjut();
+  await x.t('mau komplain dong, barang rusak');
+  assert.deepEqual(await x.t('halo?'), []);
+  const dm = (id, text) => handlePesan(x.ctx, { id: `m${Math.random()}`, pribadi: true, senderId: id, senderName: 'x', text, waktu: new Date() }).then((r) => r.map((m) => m.text).join('\n'));
+  assert.match(await dm(PEMBELI, '#cs'), /khusus owner/);
+  const daftar = await dm(OWNER, '#cs');
+  assert.match(daftar, /Chat pelanggan menunggu admin.*6281234567890.*Pelanggan meminta admin.*barang rusak.*#cs buka NOMOR/s);
+  assert.match(await dm(OWNER, '#cs buka 6281234567890'), /Bot menjawab lagi di chat 6281234567890/);
+  assert.match(await dm(OWNER, '#cs'), /Tidak ada chat pelanggan yang menunggu admin/);
+  assert.match(await x.teks('halo'), /Selamat datang/);
+});
+
+test('Claude diberi data pesanan pelanggan itu (bisa menjawab "pesanan saya sudah sampai mana")', async () => {
+  const x = await pelangganLanjut();
+  await x.store.append('Pesanan Online', pesananContoh({ status: 'DIKIRIM', hp: PEMBELI, link_kirim: 'https://r.grab.com/x' }));
+  let sistem = '';
+  x.ctx.llm = async (m) => { sistem = m.sistem; return 'Pesanan kakak sedang dikirim ya 🚚'; };
+  assert.match(await x.teks('kak tolong bantu cek yang kemarin itu kira kira kapan nyampenya ya soalnya mau dipakai'), /sedang dikirim/);
+  assert.match(sistem, /PESANAN PELANGGAN INI.*CPS-261205-K7M2.*status DIKIRIM.*r\.grab\.com/s);
+});
+
+test('transaksi di chat: nomor pengirim tersembunyi (bukan nomor telepon) -> bot menanyakan HP aktif untuk kurir', async () => {
+  const x = await pelangganLanjut();
+  const id = '158736428191833';                                              // ID tersembunyi WhatsApp, bukan nomor telepon
+  await x.teks('mau 1 paket 10 kg pakai karung', id); await x.teks('lanjut', id);
+  assert.match(await x.teks('Siti', id), /Nomor HP aktif untuk kurir/);
+  assert.match(await x.teks('12345', id), /Nomor HP belum benar/);
+  assert.match(await x.teks('0812 3456 7890', id), /Alamat lengkap/);
+  await x.teks('Jl. Kenanga No. 5 RT 01/02 Bekasi Jawa Barat', id); const cek = await x.teks('pagar putih dekat warung', id);
+  assert.match(cek, /HP 6281234567890/);
+  assert.match(await x.teks('ya', id), /Pesanan dibuat/);
+  assert.equal((await x.store.all('Pesanan Online'))[0].hp, '6281234567890');
 });
