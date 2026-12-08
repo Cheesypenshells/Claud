@@ -221,7 +221,9 @@ var keranjang = baca('cps_keranjang', {});
 var kemasan = baca('cps_kemasan', {});          // {kode: 'karung' | 'styrofoam'} hanya untuk paket distributor
 function kgP(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
 function adaKemasan(p) { return /distributor/i.test(p.kategori) && kgP(p) > 0; }
-function pilihanKemasan(kode) { return kemasan[kode] === 'styrofoam' ? 'styrofoam' : 'karung'; }
+// Karung hanya untuk pembelian minimal 50 kg per item; di bawah itu wajib styrofoam.
+function karungBoleh(kode) { var p = produkDi(kode); return !!p && kgP(p) * keranjang[kode] >= ((katalog && katalog.styroPerKg) || 50); }
+function pilihanKemasan(kode) { return kemasan[kode] === 'styrofoam' || !karungBoleh(kode) ? 'styrofoam' : 'karung'; }
 // Styrofoam menurut total berat: tiap 50 kg Rp100.000, sisanya per 10 kg Rp35.000 (maks. Rp100.000). 10 kg=35rb, 50 kg=100rb, 100 kg=200rb.
 function hitungStyro(kg) {
   var per = (katalog && katalog.styroPerKg) || 50, h50 = (katalog && katalog.styroHarga) || 100000, h10 = (katalog && katalog.styroHarga10) || 35000;
@@ -396,7 +398,7 @@ function halamanFresh() {
 function blokKemasan(kode, p) {
   var pil = pilihanKemasan(kode), h = hitungStyro(kgP(p) * keranjang[kode]);
   return '<div class="kemasan" data-kemasan="' + esc(kode) + '"><b>Pilih kemasan</b>' +
-    '<label><input type="radio" name="km-' + esc(kode) + '" value="karung"' + (pil === 'karung' ? ' checked' : '') + '><span>Karung (gratis)<small>Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</small></span></label>' +
+    '<label><input type="radio" name="km-' + esc(kode) + '" value="karung"' + (pil === 'karung' ? ' checked' : '') + (karungBoleh(kode) ? '' : ' disabled') + '><span>Karung (gratis)<small class="ketKarung">' + (karungBoleh(kode) ? 'Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.' : 'Karung hanya untuk pembelian minimal 50 kg.') + '</small></span></label>' +
     '<label><input type="radio" name="km-' + esc(kode) + '" value="styrofoam"' + (pil === 'styrofoam' ? ' checked' : '') + '><span>Styrofoam (' + infoStyro() + ')<small class="ketStyro">Untuk pesanan ini +' + rp(h.biaya) + '. Lebih aman untuk perjalanan jauh.</small></span></label>' +
     '<small style="margin-top:6px">Bingung memilih? <a href="https://wa.me/' + esc((katalog && katalog.adminWa) || ADMIN_WA) + '?text=' + encodeURIComponent('Halo admin, saya mau konsultasi kemasan karung atau styrofoam untuk pesanan saya.') + '" target="_blank" rel="noopener">Tanya admin</a></small></div>';
 }
@@ -408,7 +410,9 @@ function segarkanTotalKeranjang() {
   $('totalKeranjang').textContent = rp(subtotal() + b);
   document.querySelectorAll('.kemasan[data-kemasan]').forEach(function (k) {
     var kode = k.getAttribute('data-kemasan'), p = produkDi(kode); if (!p) return;
-    var h = hitungStyro(kgP(p) * keranjang[kode]);
+    var h = hitungStyro(kgP(p) * keranjang[kode]), bol = karungBoleh(kode), kr = k.querySelector('input[value="karung"]'), st = k.querySelector('input[value="styrofoam"]');
+    kr.disabled = !bol; kr.checked = pilihanKemasan(kode) === 'karung'; st.checked = !kr.checked;
+    k.querySelector('.ketKarung').textContent = bol ? 'Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.' : 'Karung hanya untuk pembelian minimal 50 kg.';
     k.querySelector('.ketStyro').textContent = 'Untuk pesanan ini +' + rp(h.biaya) + '. Lebih aman untuk perjalanan jauh.';
   });
 }

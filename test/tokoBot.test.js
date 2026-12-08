@@ -177,8 +177,11 @@ test('chat: "mau 2 paket 50 kg" -> bot tanya kemasan; balas 2 -> ringkasan + tot
 test('chat: sekali jalan "pakai karung", ganti pikiran, 150 kg dipecah, harga belum ada -> serah ke admin', async () => {
   const { teks, t } = await tokoDistributor();
   assert.match(await teks('mau 1 paket 100 kg pakai karung'), /Kemasan: \*karung\* \(gratis.*Perkiraan total: \*Rp 3\.800\.000\*.*i=FRESH-100:1:k/s);
-  assert.match(await teks('ganti jadi 3 paket 100 kg pakai styrofoam'), /3× Paket 100 kg = Rp 11\.400\.000 \(6 styrofoam\).*\+Rp 600\.000.*Rp 12\.000\.000/s);
-  assert.match(await teks('oke kalau mau 150 kg total', '628111222333'), /Dari permintaan Anda: 1 paket 100 kg \+ 1 paket 50 kg\.\n.*Mau dikemas pakai apa/s);
+  assert.match(await teks('ganti jadi 1 paket 100 kg pakai styrofoam'), /1× Paket 100 kg = Rp 3\.800\.000 \(2 styrofoam\).*\+Rp 200\.000.*Rp 4\.000\.000/s);
+  assert.match(await teks('mau 10 kg pakai karung', '628111222335'), /Karung hanya untuk pembelian minimal 50 kg.*Kemasan: \*styrofoam\*.*Perkiraan total.*\+Rp 35\.000|Kemasan: \*styrofoam\* \(\+Rp 35\.000\)/s);
+  const besar = await t('mau 3 paket 100 kg pakai karung', '628111222336');
+  assert.match(besar[0].text, /di atas 100 kg.*admin/s); assert.equal(besar[1].nomor, OWNER);
+  assert.match(await teks('oke kalau mau 60 kg total', '628111222333'), /Dari permintaan Anda: 1 paket 50 kg \+ 1 paket 10 kg\.\n.*Karung hanya untuk pembelian minimal 50 kg.*Ringkasan pesanan.*Kemasan: \*styrofoam\* \(\+Rp 135\.000\)/s);
   assert.match(await teks('mau 25 kg', '628111222334'), /10, 50, 100 kg.*admin/s);
   const x = await tokoDistributor({ 10: 0, 50: 0, 100: 0 });
   const r = await x.t('mau 1 paket 50 kg styrofoam');
@@ -267,11 +270,11 @@ test('transaksi di chat: batal di tengah jalan, ubah data, kesalahan (stok kuran
   await x.teks('mau 1 paket 100 kg pakai karung'); await x.teks('lanjut');
   assert.match(await x.teks('batal'), /tidak jadi dibuat/);
   assert.equal((await x.store.all('Pesanan Online')).length, 0);
-  await x.store.updateWhere('Produk', (r) => r.kode === 'FRESH-100', { stok: 1 });
-  await x.teks('mau 3 paket 100 kg pakai karung'); await x.teks('ya'); await x.teks('Budi'); await x.teks('Jl. Melati No. 12 RT 03/04 Depok Jawa Barat'); await x.teks('pagar hijau depan masjid');
+  await x.store.updateWhere('Produk', (r) => r.kode === 'FRESH-50', { stok: 1 });
+  await x.teks('mau 2 paket 50 kg pakai karung'); await x.teks('ya'); await x.teks('Budi'); await x.teks('Jl. Melati No. 12 RT 03/04 Depok Jawa Barat'); await x.teks('pagar hijau depan masjid');
   assert.match(await x.teks('ubah'), /isi ulang.*Atas nama siapa/s);
   await x.teks('Budi'); await x.teks('Jl. Melati No. 12 RT 03/04 Depok Jawa Barat'); await x.teks('pagar hijau depan masjid');
-  assert.match(await x.teks('ya'), /belum bisa dibuat: Stok Paket 100 kg tinggal 1.*admin/s);
+  assert.match(await x.teks('ya'), /belum bisa dibuat: Stok Paket 50 kg tinggal 1.*admin/s);
   await x.teks('mau 1 paket 50 kg pakai karung'); await x.teks('lanjut');
   const r = await x.t('tolong admin aja deh');
   assert.match(r[0].text, /teruskan ke admin/); assert.equal(r[1].nomor, OWNER);

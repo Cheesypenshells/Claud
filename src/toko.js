@@ -28,6 +28,8 @@ export async function aturToko(ctx) {
     styroHarga: Number(a.styrofoam_harga) || 100000, styroHarga10: Number(a.styrofoam_harga_10kg) || 35000, styroPerKg: Number(a.styrofoam_per_kg) || 50,
   };
 }
+// Karung hanya untuk pembelian minimal 50 kg per item; di bawah itu wajib styrofoam. Di atas 100 kg harga dinegosiasikan dengan admin.
+export const MIN_KG_KARUNG = 50, MAKS_KG_HARGA_TETAP = 100;
 // Biaya styrofoam menurut total berat (kg): tiap 50 kg Rp100.000, sisanya per 10 kg Rp35.000 (maks. Rp100.000).
 export function biayaStyro(kg, a) {
   const penuh = Math.floor(kg / a.styroPerKg), sisa = kg - penuh * a.styroPerKg;
@@ -172,7 +174,7 @@ export async function buatPesananDariChat(ctx, { nama, hp, alamat, patokan, cata
     const stok = String(p.stok ?? '').trim() === '' ? null : Number(p.stok);
     if (stok !== null && stok < qty) throw new Error(`Stok ${p.nama} tinggal ${stok}.`);
     const dist = /distributor/i.test(p.kategori) && kgProduk(p) > 0;
-    const sb = dist && x.kemasan === 'styrofoam' ? biayaStyro(kgProduk(p) * qty, a) : { styro: 0, biaya: 0 };
+    const sb = dist && (x.kemasan === 'styrofoam' || kgProduk(p) * qty < MIN_KG_KARUNG) ? biayaStyro(kgProduk(p) * qty, a) : { styro: 0, biaya: 0 };
     const styro = sb.styro;
     const kemasan = dist ? (styro ? 'styrofoam' : 'karung') : '';
     item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty, harga, kemasan, styro, biayaKemasan: sb.biaya, _stok: stok });

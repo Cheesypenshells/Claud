@@ -65,7 +65,8 @@ test('toko: pesanan dihitung ulang di server, kode unik 3 digit terakhir acak & 
     const r = c.buatPesananToko({ ...alamatBagus, hp, items: [{ kode: 'FRESH-10', qty: 1, harga: 1 }] }); // harga dari browser diabaikan
     assert.equal(r.subtotal, 450000);
     assert.ok(r.kodeUnik >= 1 && r.kodeUnik <= 199, `kode unik ${r.kodeUnik}`);
-    assert.equal(r.total, 450000 + r.kodeUnik);
+    assert.equal(r.biayaKemasan, 35000); assert.equal(r.kemasan, 'styrofoam'); // di bawah 50 kg karung tidak boleh: otomatis styrofoam
+    assert.equal(r.total, 450000 + 35000 + r.kodeUnik);
     assert.ok(!akhir.has(r.total % 1000), 'tiga digit terakhir tidak boleh kembar');
     akhir.add(r.total % 1000);
     assert.match(r.kode, /^CPS-261205-[A-Z2-9]{4}$/);
@@ -155,6 +156,15 @@ test('toko: toko bisa ditutup dari admin; pengaturan rekening hanya kunci yang d
   const gagal = JSON.parse(c.doPost({ postData: { contents: JSON.stringify({ aksi: 'admin', pin: '1', op: 'daftar' }) } }).isi);
   assert.deepEqual(gagal, { ok: false, pesan: 'PIN PIC salah.' });
   assert.equal(JSON.parse(c.doPost({ postData: { contents: 'bukan json' } }).isi).ok, false);
+});
+
+test('toko: karung minimal 50 kg per item; di bawah itu paksa styrofoam', () => {
+  const { c } = buatToko(); buka(c);
+  const ok = { ...alamatBagus, hp: '081299990001' };
+  const a = c.buatPesananToko({ ...ok, items: [{ kode: 'FRESH-10', qty: 4, kemasan: 'karung' }] });   // 40 kg
+  assert.equal(a.kemasan, 'styrofoam'); assert.equal(a.biayaKemasan, 100000);
+  const b = c.buatPesananToko({ ...ok, hp: '081299990002', items: [{ kode: 'FRESH-10', qty: 5, kemasan: 'karung' }] });   // 50 kg
+  assert.equal(b.kemasan, 'karung'); assert.equal(b.biayaKemasan, 0);
 });
 
 test('toko: kemasan paket distributor — karung gratis (bawaan), styrofoam Rp100.000 per 50 kg (dibulatkan ke atas), masuk total & ringkasan', () => {

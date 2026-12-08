@@ -1068,7 +1068,8 @@ function biayaStyro_(kg, s) {
 }
 function hitungKemasan_(p, qty, pilih, s) {
   if (!paketDistributor_(p)) return { kemasan: '', styro: 0, biaya: 0 };
-  if (String(pilih) !== 'styrofoam') return { kemasan: 'karung', styro: 0, biaya: 0 };
+  // Karung hanya untuk minimal 50 kg per item; di bawah itu wajib styrofoam.
+  if (String(pilih) !== 'styrofoam' && kgProduk_(p) * qty >= s.styroPerKg) return { kemasan: 'karung', styro: 0, biaya: 0 };
   var b = biayaStyro_(kgProduk_(p) * qty, s);
   return { kemasan: 'styrofoam', styro: b.styro, biaya: b.biaya };
 }

@@ -4,7 +4,7 @@
 // setelah pelanggan meminta admin, bot diam 12 jam di chat itu dan owner diberi tahu.
 // Pemesanan lewat chat: kalimat seperti "mau 2 paket 50 kg pakai styrofoam" dipahami; bot menanyakan kemasan (karung gratis / styrofoam berbayar),
 // memberi ringkasan + total, dan tautan keranjang yang sudah terisi. Obrolan bebas dijawab Claude kalau ctx.llm terpasang (ANTHROPIC_API_KEY).
-import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan, kgProduk, buatPesananDariChat, tandaiBuktiChat, biayaStyro } from './toko.js';
+import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan, kgProduk, buatPesananDariChat, tandaiBuktiChat, biayaStyro, MIN_KG_KARUNG, MAKS_KG_HARGA_TETAP } from './toko.js';
 import { serahKeAdmin, BISU_JAM } from './csAdmin.js';
 import { tanggalLokal } from './util.js';
 
@@ -150,7 +150,7 @@ function teksRingkasChat(draft, hit, a) {
 }
 
 const teksTentangKemasan = (a) => ['📦 *Pilihan kemasan paket distributor*',
-  '• *Karung*: gratis. Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.',
+  `• *Karung*: gratis, khusus pembelian minimal ${MIN_KG_KARUNG} kg (di bawah itu wajib styrofoam). Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.`,
   `• *Styrofoam*: ${infoHargaStyro(a)}, lebih aman untuk perjalanan jauh.`, '',
   'Saran: tujuan dekat dan dikirim pagi → karung cukup. Tujuan jauh / siang hari → styrofoam. Mau langsung pesan? Tulis contoh: *mau 2 paket 50 kg pakai styrofoam*.'].join('\n');
 
@@ -163,6 +163,7 @@ async function promptAsisten(ctx, a, nomor) {
     'Kamu adalah asisten admin WhatsApp Cheesy Pen Shells (oyster bakar keliling bazaar + oyster fresh yang dikirim). Jawab dalam bahasa Indonesia yang ramah, santai tapi sopan, panggil pelanggan "kak". Singkat (maksimal 5 kalimat), boleh pakai emoji secukupnya.',
     'FAKTA TOKO (jangan mengarang di luar ini):',
     baris || '(katalog sedang disiapkan)',
+    `- Karung hanya untuk pembelian minimal 50 kg; di bawah 50 kg wajib styrofoam. Pembelian di atas 100 kg atau langganan bulanan/stok: harga bisa dinegosiasikan, arahkan ke admin ([[ADMIN]]).`,
     `- Kemasan paket distributor 10/50/100 kg: karung gratis (risiko oyster rusak kalau perjalanan jauh dan siang hari) atau styrofoam ${infoHargaStyro(a)} (lebih aman).`,
     '- Harga oyster distributor Rp 18.500 per kg, minimal order 10 kg. Estimasi 50–70 biji per 10 kg (ukuran besar, 5–7 biji per kg). Kategori 1 = 10 kg, kategori 2 = 50 kg, kategori 3 = 100 kg atau lebih.',
     `- Pemesanan dikumpulkan PO ${a.poHari}, dikirim lewat kurir instan (Grab/Gojek) dengan link pantau; ongkir mengikuti tarif kurir dan dikonfirmasi admin.`,
@@ -314,14 +315,23 @@ export async function jawabPelanggan(ctx, pesan) {
       kemasan: kemasanTulis || (baru.item.length && draf ? draf.kemasan : ''),
       waktu: sekarang,
     };
+    const kgTotal = draftBaru.items.reduce((n, i) => n + i.kg * i.qty, 0);
+    if (kgTotal > MAKS_KG_HARGA_TETAP) {
+      return [...balas(`Untuk pembelian di atas ${MAKS_KG_HARGA_TETAP} kg (${kgTotal} kg) atau langganan bulanan / stok, harganya bisa dibicarakan ya kak 🙏 Saya teruskan ke admin supaya dihubungi langsung.`), ...serah(`Calon pembeli distributor ${kgTotal} kg (di atas ${MAKS_KG_HARGA_TETAP} kg): harga nego / langganan bulanan`)];
+    }
+    // Karung hanya untuk minimal 50 kg per item; di bawah itu otomatis styrofoam.
+    const kecil = draftBaru.items.some((i) => i.kg * i.qty < MIN_KG_KARUNG);
+    const paksa = kecil && draftBaru.kemasan !== 's';
+    if (kecil) draftBaru.kemasan = 's';
     const hit = hitungPesanChat(draftBaru, paket, a);
     if (hit.tanpaHarga || !hit.baris.length) {
       return [...balas(`Baik kak, untuk ${draftBaru.items.map((i) => `${i.qty} paket ${i.kg} kg`).join(' + ')} harganya belum kami umumkan di sistem, jadi saya teruskan ke admin untuk dikonfirmasi langsung ya 🙏`), ...serah('Calon pembeli distributor, tetapi harga paket belum diisi di sistem')];
     }
     simpan({ draf: draftBaru, sapa: sekarang });
-    const pendek = baru.dekomposisi ? `Dari permintaan Anda: ${baru.item.map((i) => `${i.qty} paket ${i.kg} kg`).join(' + ')}.\n` : '';
+    const pendek = (baru.dekomposisi ? `Dari permintaan Anda: ${baru.item.map((i) => `${i.qty} paket ${i.kg} kg`).join(' + ')}.\n` : '')
+      + (paksa ? `ℹ️ Karung hanya untuk pembelian minimal ${MIN_KG_KARUNG} kg, jadi pesanan ini dikemas *styrofoam*.\n` : '');
     if (!draftBaru.kemasan) return balas(pendek + teksTanyaKemasan(draftBaru, hit, a));
-    return balas(teksRingkasChat(draftBaru, hit, a));
+    return balas(pendek + teksRingkasChat(draftBaru, hit, a));
   }
   if (ada(t, 'karung', 'styrofoam', 'styro', 'kemasan', 'packing', 'bungkus') && !draf) { simpan({ sapa: sekarang }); return balas(teksTentangKemasan(a)); }
 
