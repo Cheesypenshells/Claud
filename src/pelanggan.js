@@ -165,7 +165,7 @@ async function promptAsisten(ctx, a, nomor) {
     baris || '(katalog sedang disiapkan)',
     `- Karung hanya untuk pembelian minimal 50 kg; di bawah 50 kg wajib styrofoam. Pembelian di atas 100 kg atau langganan bulanan/stok: harga bisa dinegosiasikan, arahkan ke admin ([[ADMIN]]).`,
     `- Kemasan paket distributor 10/50/100 kg: karung gratis (risiko oyster rusak kalau perjalanan jauh dan siang hari) atau styrofoam ${infoHargaStyro(a)} (lebih aman).`,
-    '- Oyster yang dijual sekarang adalah oyster WILD (hasil alam). Oyster FARM akan keluar nanti: bentuk sama dan seragam, cangkang lebih kuat dan lebih bersih, harga lebih mahal; belum ada tanggal rilis, arahkan yang berminat ke admin.',
+    '- Oyster yang dijual sekarang adalah oyster WILD: dicari langsung nelayan kami di perairan Brebes yang jernih dan penuh hutan mangrove; Cheesy Pen Shells punya tambak sendiri. Oyster FARM akan keluar nanti: dari bibit pilihan, dibudidayakan dengan sistem flip cage (metode budidaya paling modern), hasilnya bentuk sama dan seragam, cangkang lebih kuat dan lebih bersih, harga lebih mahal; belum ada tanggal rilis, arahkan yang berminat ke admin.',
     '- Harga oyster distributor mulai Rp 22.500 per kg (di atas 100 kg bisa nego), minimal order 10 kg. Estimasi 50–70 biji per 10 kg (ukuran besar, 5–7 biji per kg). Kategori 1 = 10 kg, kategori 2 = 50 kg, kategori 3 = 100 kg atau lebih.',
     `- Pemesanan dikumpulkan PO ${a.poHari}, dikirim lewat kurir instan (Grab/Gojek) dengan link pantau; ongkir mengikuti tarif kurir dan dikonfirmasi admin.`,
     `- Pembayaran transfer ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}; total ada kode unik 3 digit terakhir; kirim foto bukti transfer langsung di chat ini atau unggah di halaman pesanan.`,

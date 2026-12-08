@@ -784,7 +784,7 @@ Bot hanya menanyakan **nilai 1–100 + catatan/alasan** per orang (contoh: *60 a
 
 ## Kemasan paket distributor & chatbot yang bisa diajak ngobrol
 
-**Wild vs farm:** oyster yang dijual sekarang berlabel "🦪 Oyster Wild" di foto produk. Oyster farm menyusul (bentuk seragam, cangkang lebih kuat dan bersih, harga lebih mahal); sudah dijelaskan di halaman distributor dan di bot.
+**Wild vs farm:** oyster yang dijual sekarang berlabel "🦪 Oyster Wild" di foto produk. Wild = dicari nelayan sendiri di perairan Brebes yang jernih dan penuh mangrove (perusahaan punya tambak sendiri). Farm menyusul: bibit pilihan, budidaya flip cage (modern), bentuk seragam, cangkang lebih kuat dan bersih, harga lebih mahal; sudah dijelaskan di halaman distributor dan di bot.
 
 **Harga distributor:** Rp 22.500 per kg (harga mulai dari), minimal order 10 kg, estimasi 50–70 biji per 10 kg (ukuran besar 5–7 biji/kg). Kategori 1 = 10 kg (Rp 225.000), kategori 2 = 50 kg (Rp 1.125.000), kategori 3 = 100 kg atau lebih (Rp 2.250.000 per paket 100 kg; lebih dari itu tinggal tambah jumlah paket).
 
