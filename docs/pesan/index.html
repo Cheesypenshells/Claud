@@ -222,8 +222,15 @@ var kemasan = baca('cps_kemasan', {});          // {kode: 'karung' | 'styrofoam'
 function kgP(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
 function adaKemasan(p) { return /distributor/i.test(p.kategori) && kgP(p) > 0; }
 function pilihanKemasan(kode) { return kemasan[kode] === 'styrofoam' ? 'styrofoam' : 'karung'; }
-function jumlahStyro(p, qty) { return Math.ceil(kgP(p) * qty / ((katalog && katalog.styroPerKg) || 50)); }
-function biayaKemasanItem(kode) { var p = produkDi(kode); return p && adaKemasan(p) && pilihanKemasan(kode) === 'styrofoam' ? jumlahStyro(p, keranjang[kode]) * ((katalog && katalog.styroHarga) || 100000) : 0; }
+// Styrofoam menurut total berat: tiap 50 kg Rp100.000, sisanya per 10 kg Rp35.000 (maks. Rp100.000). 10 kg=35rb, 50 kg=100rb, 100 kg=200rb.
+function hitungStyro(kg) {
+  var per = (katalog && katalog.styroPerKg) || 50, h50 = (katalog && katalog.styroHarga) || 100000, h10 = (katalog && katalog.styroHarga10) || 35000;
+  var penuh = Math.floor(kg / per), sisa = kg - penuh * per;
+  return { n: penuh + (sisa > 0 ? 1 : 0), biaya: penuh * h50 + (sisa > 0 ? Math.min(Math.ceil(sisa / 10) * h10, h50) : 0) };
+}
+function jumlahStyro(p, qty) { return hitungStyro(kgP(p) * qty).n; }
+function biayaKemasanItem(kode) { var p = produkDi(kode); return p && adaKemasan(p) && pilihanKemasan(kode) === 'styrofoam' ? hitungStyro(kgP(p) * keranjang[kode]).biaya : 0; }
+function infoStyro() { var h50 = (katalog && katalog.styroHarga) || 100000, h10 = (katalog && katalog.styroHarga10) || 35000; return '+' + rp(h10) + ' per 10 kg, +' + rp(h50) + ' per 50 kg, +' + rp(h50 * 2) + ' per 100 kg (berlaku kelipatan)'; }
 function biayaKemasan() { return Object.keys(keranjang).reduce(function (a, k) { return a + biayaKemasanItem(k); }, 0); }
 function riwayat() { return baca('cps_pesanan', []); }
 function ingatPesanan(p) {
@@ -387,10 +394,10 @@ function halamanFresh() {
 
 /* ---------- halaman: keranjang & pemesanan ---------- */
 function blokKemasan(kode, p) {
-  var pil = pilihanKemasan(kode), n = jumlahStyro(p, keranjang[kode]), harga = (katalog && katalog.styroHarga) || 100000;
+  var pil = pilihanKemasan(kode), h = hitungStyro(kgP(p) * keranjang[kode]);
   return '<div class="kemasan" data-kemasan="' + esc(kode) + '"><b>Pilih kemasan</b>' +
     '<label><input type="radio" name="km-' + esc(kode) + '" value="karung"' + (pil === 'karung' ? ' checked' : '') + '><span>Karung (gratis)<small>Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</small></span></label>' +
-    '<label><input type="radio" name="km-' + esc(kode) + '" value="styrofoam"' + (pil === 'styrofoam' ? ' checked' : '') + '><span>Styrofoam (+' + rp(harga) + ' per ' + ((katalog && katalog.styroPerKg) || 50) + ' kg)<small class="ketStyro">' + n + ' styrofoam = ' + rp(n * harga) + '. Lebih aman untuk perjalanan jauh.</small></span></label>' +
+    '<label><input type="radio" name="km-' + esc(kode) + '" value="styrofoam"' + (pil === 'styrofoam' ? ' checked' : '') + '><span>Styrofoam (' + infoStyro() + ')<small class="ketStyro">Untuk pesanan ini +' + rp(h.biaya) + '. Lebih aman untuk perjalanan jauh.</small></span></label>' +
     '<small style="margin-top:6px">Bingung memilih? <a href="https://wa.me/' + esc((katalog && katalog.adminWa) || ADMIN_WA) + '?text=' + encodeURIComponent('Halo admin, saya mau konsultasi kemasan karung atau styrofoam untuk pesanan saya.') + '" target="_blank" rel="noopener">Tanya admin</a></small></div>';
 }
 function segarkanTotalKeranjang() {
@@ -401,8 +408,8 @@ function segarkanTotalKeranjang() {
   $('totalKeranjang').textContent = rp(subtotal() + b);
   document.querySelectorAll('.kemasan[data-kemasan]').forEach(function (k) {
     var kode = k.getAttribute('data-kemasan'), p = produkDi(kode); if (!p) return;
-    var n = jumlahStyro(p, keranjang[kode]), harga = (katalog && katalog.styroHarga) || 100000;
-    k.querySelector('.ketStyro').textContent = n + ' styrofoam = ' + rp(n * harga) + '. Lebih aman untuk perjalanan jauh.';
+    var h = hitungStyro(kgP(p) * keranjang[kode]);
+    k.querySelector('.ketStyro').textContent = 'Untuk pesanan ini +' + rp(h.biaya) + '. Lebih aman untuk perjalanan jauh.';
   });
 }
 function halamanKeranjang() {

@@ -928,11 +928,11 @@ var LABEL_TOKO = {
 // Harga 0 = belum diatur: produk tampil "segera" dan belum bisa dipesan. Owner mengisinya dari halaman admin.
 var PRODUK_AWAL = [
   ['FRESH-ECER', 'Oyster Fresh', 'Oyster Fresh (Mentah)', 'Oyster mentah segar untuk dimakan di rumah, dikemas dingin.', 0, 'pcs', '', 'oyster-fresh-box.jpg', 'ya', 1],
-  ['FRESH-10', 'Distributor', 'Paket 10 kg · Reseller', 'Sekitar 50 biji (±5 biji per kg). Dikirim dalam kotak berisi jerami kering agar tetap hidup dan dingin.', 0, 'paket 10 kg', '', 'oyster-fresh-box.jpg', 'ya', 11],
-  ['FRESH-50', 'Distributor', 'Paket 50 kg · Resto', 'Sekitar 250 biji, untuk restoran dan usaha kuliner. Dikemas dalam styrofoam dingin.', 0, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 12],
-  ['FRESH-100', 'Distributor', 'Paket 100 kg · Industri', 'Sekitar 500 biji, untuk industri dan pasokan besar. Dikemas dalam beberapa styrofoam dingin.', 0, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 13],
+  ['FRESH-10', 'Distributor', 'Kategori 1 · 10 kg', 'Rp 18.500 per kg, minimal order 10 kg. Estimasi 50–70 biji (ukuran besar, 5–7 biji per kg). Untuk reseller dan usaha kecil.', 185000, 'paket 10 kg', '', 'oyster-fresh-box.jpg', 'ya', 11],
+  ['FRESH-50', 'Distributor', 'Kategori 2 · 50 kg', 'Rp 18.500 per kg. Estimasi 250–350 biji (5–7 biji per kg). Untuk restoran dan usaha kuliner.', 925000, 'paket 50 kg', '', 'oyster-fresh-box.jpg', 'ya', 12],
+  ['FRESH-100', 'Distributor', 'Kategori 3 · 100 kg atau lebih', 'Rp 18.500 per kg. Estimasi 500–700 biji (5–7 biji per kg). Untuk industri dan pasokan besar; butuh lebih dari 100 kg? Hubungi admin.', 1850000, 'paket 100 kg', '', 'oyster-fresh-box.jpg', 'ya', 13],
 ];
-var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info', 'styrofoam_harga', 'styrofoam_per_kg'];
+var KUNCI_ATUR_TOKO = ['toko_buka', 'toko_pesan_tutup', 'rekening_bank', 'rekening_no', 'rekening_nama', 'admin_wa', 'po_hari', 'ongkir_info', 'styrofoam_harga', 'styrofoam_harga_10kg', 'styrofoam_per_kg'];
 
 function folderToko_() {
   var id = prop_('FOLDER_TOKO');
@@ -964,6 +964,7 @@ function setelanToko_() {
     ongkirInfo: atur_('ongkir_info') || 'Pengiriman memakai kurir instan (Grab / Gojek). Ongkir mengikuti tarif kurir dan dikonfirmasi admin lewat WhatsApp.',
     // Kemasan paket distributor: karung (gratis, berisiko untuk perjalanan jauh / siang hari) atau styrofoam (berbayar per 50 kg).
     styroHarga: Number(atur_('styrofoam_harga')) || 100000,
+    styroHarga10: Number(atur_('styrofoam_harga_10kg')) || 35000,
     styroPerKg: Number(atur_('styrofoam_per_kg')) || 50,
   };
 }
@@ -995,7 +996,7 @@ function tokoPublik() {
       stok: p.stok, habis: p.stok !== null && p.stok <= 0, segera: p.harga <= 0 };
   });
   return { buka: s.buka, pesanTutup: s.pesanTutup, produk: produk, bank: s.bank, rekening: s.rekening, atasNama: s.atasNama,
-    adminWa: s.adminWa, poHari: s.poHari, ongkirInfo: s.ongkirInfo, styroHarga: s.styroHarga, styroPerKg: s.styroPerKg };
+    adminWa: s.adminWa, poHari: s.poHari, ongkirInfo: s.ongkirInfo, styroHarga: s.styroHarga, styroHarga10: s.styroHarga10, styroPerKg: s.styroPerKg };
 }
 
 // Pembatas pesanan beruntun (anti-spam): 5 per nomor HP dan 200 seluruhnya per jam.
@@ -1057,12 +1058,19 @@ function cariPesanan_(semua, f) {
 // Berat paket (kg) dari satuan / nama produk, mis. "paket 50 kg" -> 50. 0 kalau tidak ada.
 function kgProduk_(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
 function paketDistributor_(p) { return /distributor/i.test(String(p.kategori)) && kgProduk_(p) > 0; }
-// Biaya styrofoam: satu styrofoam per 50 kg (dibulatkan ke atas) untuk total berat item itu.
+// Biaya styrofoam menurut total berat: tiap 50 kg Rp100.000; sisanya per 10 kg Rp35.000 (maksimal Rp100.000).
+// 10 kg = 35rb, 50 kg = 100rb, 100 kg = 200rb, 60 kg = 135rb.
+function biayaStyro_(kg, s) {
+  var penuh = Math.floor(kg / s.styroPerKg), sisa = kg - penuh * s.styroPerKg;
+  var n = penuh + (sisa > 0 ? 1 : 0);
+  var biaya = penuh * s.styroHarga + (sisa > 0 ? Math.min(Math.ceil(sisa / 10) * s.styroHarga10, s.styroHarga) : 0);
+  return { styro: n, biaya: biaya };
+}
 function hitungKemasan_(p, qty, pilih, s) {
   if (!paketDistributor_(p)) return { kemasan: '', styro: 0, biaya: 0 };
   if (String(pilih) !== 'styrofoam') return { kemasan: 'karung', styro: 0, biaya: 0 };
-  var n = Math.ceil((kgProduk_(p) * qty) / s.styroPerKg);
-  return { kemasan: 'styrofoam', styro: n, biaya: n * s.styroHarga };
+  var b = biayaStyro_(kgProduk_(p) * qty, s);
+  return { kemasan: 'styrofoam', styro: b.styro, biaya: b.biaya };
 }
 
 function buatPesananToko(f) {

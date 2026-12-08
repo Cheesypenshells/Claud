@@ -7,7 +7,7 @@
 <meta name="description" content="Pasokan oyster fresh untuk resto, reseller, dan industri: paket 10 kg, 50 kg, 100 kg dengan harga distributor. Cheesy Pen Shells.">
 <meta name="theme-color" content="#22348C">
 <meta property="og:title" content="Distributor Oyster Fresh – Cheesy Pen Shells">
-<meta property="og:description" content="Harga distributor untuk resto, reseller, dan industri. Paket 10 kg, 50 kg, 100 kg.">
+<meta property="og:description" content="Harga distributor untuk resto, reseller, dan industri. Rp 18.500 per kg, minimal order 10 kg.">
 <meta property="og:image" content="../img/oyster-fresh-box.jpg">
 <link rel="icon" href="../img/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Caveat:wght@700&family=Nunito:wght@400;600;700;800&display=swap">
@@ -84,13 +84,13 @@ footer img{width:44px;margin:0 auto 6px}
   <div class="untuk"><div>🍽️<br>Restoran &amp; kafe</div><div>🤝<br>Reseller</div><div>🏭<br>Industri</div></div>
 
   <h2>Paket &amp; harga distributor</h2>
-  <p class="sub">Harga per paket, dengan perkiraan harga per kg supaya mudah dibandingkan.</p>
+  <p class="sub"><b>Rp 18.500 per kg · minimal order 10 kg.</b> Ukuran besar, 5–7 biji per kg (estimasi 50–70 biji per 10 kg). Pilih kategori sesuai kebutuhan, jumlahnya bisa dikali.</p>
   <div id="daftar"><p class="sub">Memuat paket…</p></div>
 
   <div class="catatan" id="infoKemasan"><b>Pilihan kemasan</b>
     <ul>
       <li><b>Karung: gratis.</b> Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</li>
-      <li><b>Styrofoam: <span id="hargaStyro">Rp 100.000</span> per <span id="perStyro">50</span> kg.</b> Lebih aman untuk perjalanan jauh.</li>
+      <li><b>Styrofoam: +<span id="hargaStyro10">Rp 35.000</span> untuk 10 kg, +<span id="hargaStyro">Rp 100.000</span> untuk <span id="perStyro">50</span> kg, +<span id="hargaStyro100">Rp 200.000</span> untuk 100 kg.</b> Berlaku kelipatan. Lebih aman untuk perjalanan jauh.</li>
       <li>Pilih kemasan di keranjang saat memesan, atau konsultasikan dulu dengan admin.</li>
     </ul>
   </div>
@@ -157,7 +157,7 @@ $('daftar').addEventListener('click', function (e) {
 fetch(API + '?p=toko').then(function (r) { return r.text(); }).then(function (t) {
   var j = JSON.parse(t); if (!j || !j.ok) throw new Error('x');
   katalog = j.data; if (katalog.adminWa) $('waAdmin').href = 'https://wa.me/' + katalog.adminWa + '?text=' + encodeURIComponent('Halo Cheesy Pen Shells, saya tertarik menjadi reseller / pembeli oyster fresh dalam jumlah besar.');
-  if (katalog.styroHarga) $('hargaStyro').textContent = rp(katalog.styroHarga); if (katalog.styroPerKg) $('perStyro').textContent = katalog.styroPerKg;
+  if (katalog.styroHarga) { $('hargaStyro').textContent = rp(katalog.styroHarga); $('hargaStyro100').textContent = rp(katalog.styroHarga * 2); } if (katalog.styroHarga10) $('hargaStyro10').textContent = rp(katalog.styroHarga10); if (katalog.styroPerKg) $('perStyro').textContent = katalog.styroPerKg;
   bersih(); gambar();
 }).catch(function () { gambar(); });
 })();

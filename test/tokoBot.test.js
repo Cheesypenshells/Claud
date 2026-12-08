@@ -1,3 +1,4 @@
+import { biayaStyro } from '../src/toko.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -168,7 +169,7 @@ test('chat: baca item "2 paket 50 kg", "150 kg" (dipecah), "50 kg 3 paket"; kema
 test('chat: "mau 2 paket 50 kg" -> bot tanya kemasan; balas 2 -> ringkasan + total + tautan keranjang terisi', async () => {
   const { teks } = await tokoDistributor();
   const tanya = await teks('Halo, mau 2 paket 50 kg');
-  assert.match(tanya, /2 paket 50 kg \(Rp 4\.000\.000\).*Karung.*gratis.*risiko.*Styrofoam.*Rp 100\.000 per 50 kg.*2 styrofoam = Rp 200\.000/s);
+  assert.match(tanya, /2 paket 50 kg \(Rp 4\.000\.000\).*Karung.*gratis.*risiko.*Styrofoam.*\+Rp 35\.000 untuk 10 kg.*\+Rp 100\.000 untuk 50 kg.*\+Rp 200\.000 untuk 100 kg.*pesanan ini \+Rp 200\.000/s);
   const hasil = await teks('2');
   assert.match(hasil, /Ringkasan pesanan.*2× Paket 50 kg = Rp 4\.000\.000 \(2 styrofoam\).*Kemasan: \*styrofoam\* \(\+Rp 200\.000\).*Perkiraan total: \*Rp 4\.200\.000\*.*#\/keranjang\?i=FRESH-50:2:s/s);
 });
@@ -185,9 +186,15 @@ test('chat: sekali jalan "pakai karung", ganti pikiran, 150 kg dipecah, harga be
   assert.equal(r[1].nomor, OWNER);
 });
 
+test('styrofoam: tiap 50 kg Rp100.000, sisa per 10 kg Rp35.000 (maks. Rp100.000), berlaku kelipatan', () => {
+  const a = { styroPerKg: 50, styroHarga: 100000, styroHarga10: 35000 };
+  const hit = (kg) => biayaStyro(kg, a).biaya;
+  assert.deepEqual([10, 20, 30, 40, 50, 60, 100, 150, 110].map(hit), [35000, 70000, 100000, 100000, 100000, 135000, 200000, 300000, 235000]);
+});
+
 test('chat: tanya soal kemasan menjelaskan karung vs styrofoam; "ongkir gratis?" tidak dianggap memilih kemasan', async () => {
   const { teks } = await tokoDistributor();
-  assert.match(await teks('bedanya karung sama styrofoam apa?'), /Pilihan kemasan.*Karung.*gratis.*Styrofoam.*Rp 100\.000 per 50 kg/s);
+  assert.match(await teks('bedanya karung sama styrofoam apa?'), /Pilihan kemasan.*Karung.*gratis.*Styrofoam.*Rp 35\.000 untuk 10 kg.*Rp 100\.000 untuk 50 kg/s);
   await teks('mau 1 paket 50 kg');
   assert.match(await teks('ongkirnya gratis ga?'), /Pengiriman & PO/);
 });
@@ -197,7 +204,7 @@ test('obrolan bebas: dijawab Claude kalau ctx.llm terpasang; [[ADMIN]] -> bot di
   const panggilan = [];
   ctx.llm = async ({ sistem, riwayat }) => { panggilan.push({ sistem, riwayat }); return riwayat.at(-1).content.includes('nego') ? 'Untuk harga khusus saya teruskan ke admin ya kak.\n[[ADMIN]]' : 'Boleh kak, oyster kami dikirim dalam box dingin 🦪'; };
   assert.match(await teks('oyster nya dikirim pakai apa ya biar tetap dingin gitu'), /box dingin/);
-  assert.match(panggilan[0].sistem, /FAKTA TOKO.*Paket 50 kg.*Rp 2\.000\.000.*karung gratis.*styrofoam Rp 100\.000 per 50 kg.*\[\[ADMIN\]\]/s);
+  assert.match(panggilan[0].sistem, /FAKTA TOKO.*Paket 50 kg.*Rp 2\.000\.000.*karung gratis.*styrofoam .*Rp 100\.000 untuk 50 kg.*Rp 18\.500 per kg.*\[\[ADMIN\]\]/s);
   await teks('terus kalau jauh gimana kirimnya begitu ya');
   assert.equal(panggilan[1].riwayat.length, 3);                                   // riwayat ikut: user, assistant, user
   const r = await t('boleh nego harga ga kalau ambil banyak banget');

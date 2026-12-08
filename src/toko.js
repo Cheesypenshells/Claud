@@ -25,8 +25,13 @@ export async function aturToko(ctx) {
     bank: a.rekening_bank || 'BCA', rekening: a.rekening_no || '1270236941', atasNama: a.rekening_nama || 'George Vallentino',
     poHari: a.po_hari || '2-3 hari', adminWa: a.admin_wa || '6287766444003',
     notifPelanggan: String(a.notif_pelanggan ?? '1') !== '0',
-    styroHarga: Number(a.styrofoam_harga) || 100000, styroPerKg: Number(a.styrofoam_per_kg) || 50,
+    styroHarga: Number(a.styrofoam_harga) || 100000, styroHarga10: Number(a.styrofoam_harga_10kg) || 35000, styroPerKg: Number(a.styrofoam_per_kg) || 50,
   };
+}
+// Biaya styrofoam menurut total berat (kg): tiap 50 kg Rp100.000, sisanya per 10 kg Rp35.000 (maks. Rp100.000).
+export function biayaStyro(kg, a) {
+  const penuh = Math.floor(kg / a.styroPerKg), sisa = kg - penuh * a.styroPerKg;
+  return { styro: penuh + (sisa > 0 ? 1 : 0), biaya: penuh * a.styroHarga + (sisa > 0 ? Math.min(Math.ceil(sisa / 10) * a.styroHarga10, a.styroHarga) : 0) };
 }
 export const linkPesanan = (a, p) => `${a.urlToko}#/pesanan/${p.token}`;
 export const linkAdmin = (a) => `${a.urlToko}admin.html`;
@@ -167,10 +172,11 @@ export async function buatPesananDariChat(ctx, { nama, hp, alamat, patokan, cata
     const stok = String(p.stok ?? '').trim() === '' ? null : Number(p.stok);
     if (stok !== null && stok < qty) throw new Error(`Stok ${p.nama} tinggal ${stok}.`);
     const dist = /distributor/i.test(p.kategori) && kgProduk(p) > 0;
-    const styro = dist && x.kemasan === 'styrofoam' ? Math.ceil((kgProduk(p) * qty) / a.styroPerKg) : 0;
+    const sb = dist && x.kemasan === 'styrofoam' ? biayaStyro(kgProduk(p) * qty, a) : { styro: 0, biaya: 0 };
+    const styro = sb.styro;
     const kemasan = dist ? (styro ? 'styrofoam' : 'karung') : '';
-    item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty, harga, kemasan, styro, biayaKemasan: styro * a.styroHarga, _stok: stok });
-    subtotal += harga * qty; biayaKemasan += styro * a.styroHarga;
+    item.push({ kode: p.kode, nama: p.nama, satuan: p.satuan, qty, harga, kemasan, styro, biayaKemasan: sb.biaya, _stok: stok });
+    subtotal += harga * qty; biayaKemasan += sb.biaya;
   }
   if (!item.length) throw new Error('Pesanan masih kosong.');
   const semua = await baca(ctx, 'Pesanan Online');

@@ -41,16 +41,19 @@ const buka = (c, harga = { 'FRESH-10': 450000, 'FRESH-50': 2000000, 'FRESH-100':
   for (const [kode, h] of Object.entries(harga)) c.adminToko({ pin: '9999', op: 'produk', kode, harga: h });
 };
 
-test('toko: katalog awal = 1 produk eceran + 3 paket Distributor (10/50/100 kg), harga 0 = "segera" dan belum bisa dipesan', () => {
+test('toko: katalog awal = 1 produk eceran (harga belum diatur = "segera") + 3 kategori Distributor Rp 18.500/kg (10/50/100 kg)', () => {
   const { c } = buatToko();
   const t = JSON.parse(JSON.stringify(c.tokoPublik()));
   assert.deepEqual(t.produk.map((p) => p.kode), ['FRESH-ECER', 'FRESH-10', 'FRESH-50', 'FRESH-100']);
   assert.deepEqual(t.produk.map((p) => p.kategori), ['Oyster Fresh', 'Distributor', 'Distributor', 'Distributor']);
-  assert.ok(t.produk.every((p) => p.segera));
+  assert.deepEqual(t.produk.map((p) => p.harga), [0, 185000, 925000, 1850000]);
+  assert.deepEqual(t.produk.map((p) => p.segera), [true, false, false, false]);
+  assert.match(t.produk[1].nama, /Kategori 1/); assert.match(t.produk[3].nama, /100 kg atau lebih/);
+  assert.equal(t.styroHarga10, 35000);
   assert.equal(t.rekening, '1270236941');
   assert.equal(t.atasNama, 'George Vallentino');
   assert.equal(t.adminWa, '6287766444003');
-  assert.throws(() => c.buatPesananToko({ ...alamatBagus, items: [{ kode: 'FRESH-10', qty: 1 }] }), /belum dibuka untuk dipesan/);
+  assert.throws(() => c.buatPesananToko({ ...alamatBagus, items: [{ kode: 'FRESH-ECER', qty: 1 }] }), /belum dibuka untuk dipesan/);
 });
 
 test('toko: pesanan dihitung ulang di server, kode unik 3 digit terakhir acak & tidak sama antar pesanan', () => {

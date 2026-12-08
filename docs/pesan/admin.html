@@ -179,7 +179,7 @@ function tampilProduk() {
         '<div class="aksi"><button class="utama" data-simpan="produk">Simpan</button></div></div>';
     }).join('') + '</div>';
 }
-var LABEL_ATUR = [['toko_buka', 'Toko buka? (1 = buka, 0 = tutup)'], ['toko_pesan_tutup', 'Pesan saat toko ditutup'], ['po_hari', 'Lama PO (teks)'], ['rekening_bank', 'Bank'], ['rekening_no', 'Nomor rekening'], ['rekening_nama', 'Atas nama'], ['admin_wa', 'WhatsApp admin (62…)'], ['ongkir_info', 'Keterangan ongkir'], ['styrofoam_harga', 'Harga 1 styrofoam (Rp)'], ['styrofoam_per_kg', 'Berat per styrofoam (kg)']];
+var LABEL_ATUR = [['toko_buka', 'Toko buka? (1 = buka, 0 = tutup)'], ['toko_pesan_tutup', 'Pesan saat toko ditutup'], ['po_hari', 'Lama PO (teks)'], ['rekening_bank', 'Bank'], ['rekening_no', 'Nomor rekening'], ['rekening_nama', 'Atas nama'], ['admin_wa', 'WhatsApp admin (62…)'], ['ongkir_info', 'Keterangan ongkir'], ['styrofoam_harga', 'Styrofoam per 50 kg (Rp)'], ['styrofoam_harga_10kg', 'Styrofoam per 10 kg (Rp)'], ['styrofoam_per_kg', 'Berat per styrofoam (kg)']];
 function tampilAtur() {
   var s = data.setelan;
   var nilai = { toko_buka: s.buka ? '1' : '0', toko_pesan_tutup: s.pesanTutup, po_hari: s.poHari, rekening_bank: s.bank, rekening_no: s.rekening, rekening_nama: s.atasNama, admin_wa: s.adminWa, ongkir_info: s.ongkirInfo, styrofoam_harga: s.styroHarga, styrofoam_per_kg: s.styroPerKg };

@@ -4,7 +4,7 @@
 // setelah pelanggan meminta admin, bot diam 12 jam di chat itu dan owner diberi tahu.
 // Pemesanan lewat chat: kalimat seperti "mau 2 paket 50 kg pakai styrofoam" dipahami; bot menanyakan kemasan (karung gratis / styrofoam berbayar),
 // memberi ringkasan + total, dan tautan keranjang yang sudah terisi. Obrolan bebas dijawab Claude kalau ctx.llm terpasang (ANTHROPIC_API_KEY).
-import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan, kgProduk, buatPesananDariChat, tandaiBuktiChat } from './toko.js';
+import { aturToko, ST, POLA_KODE, rp, nomor62, linkPesanan, kgProduk, buatPesananDariChat, tandaiBuktiChat, biayaStyro } from './toko.js';
 import { serahKeAdmin, BISU_JAM } from './csAdmin.js';
 import { tanggalLokal } from './util.js';
 
@@ -113,14 +113,17 @@ async function paketDistributor(ctx) {
   return (await baca(ctx, 'Produk')).filter((p) => /distributor/i.test(p.kategori) && String(p.aktif || '').toLowerCase() !== 'tidak' && kgProduk(p) > 0);
 }
 
+const infoHargaStyro = (a) => `+${rp(a.styroHarga10)} untuk 10 kg, +${rp(a.styroHarga)} untuk ${a.styroPerKg} kg, +${rp(a.styroHarga * 2)} untuk 100 kg (berlaku kelipatan)`;
+
 function hitungPesanChat(draft, paket, a) {
   const baris = [];
   let subtotal = 0, biaya = 0, tanpaHarga = false;
   for (const it of draft.items) {
     const p = paket.find((x) => kgProduk(x) === it.kg);
     if (!p || !(Number(p.harga) > 0)) { tanpaHarga = true; baris.push({ ...it, p, harga: 0 }); continue; }
-    const styro = draft.kemasan === 's' ? Math.ceil((it.kg * it.qty) / a.styroPerKg) : 0;
-    subtotal += Number(p.harga) * it.qty; biaya += styro * a.styroHarga;
+    const sb = draft.kemasan === 's' ? biayaStyro(it.kg * it.qty, a) : { styro: 0, biaya: 0 };
+    const styro = sb.styro;
+    subtotal += Number(p.harga) * it.qty; biaya += sb.biaya;
     baris.push({ ...it, p, harga: Number(p.harga) * it.qty, styro });
   }
   return { baris, subtotal, biaya, tanpaHarga };
@@ -130,7 +133,7 @@ const teksTanyaKemasan = (draft, hit, a) => [
   `Siap kak 🙏 Ringkasannya: ${hit.baris.map((b) => `${b.qty} paket ${b.kg} kg${b.harga ? ` (${rp(b.harga)})` : ''}`).join(' + ')}.`, '',
   'Mau dikemas pakai apa?',
   '1️⃣ *Karung*: gratis, tapi ada risiko oyster rusak kalau perjalanan jauh dan siang hari.',
-  `2️⃣ *Styrofoam*: +${rp(a.styroHarga)} per ${a.styroPerKg} kg (untuk pesanan ini ${hit.baris.reduce((n, b) => n + Math.ceil((b.kg * b.qty) / a.styroPerKg), 0)} styrofoam = ${rp(hit.baris.reduce((n, b) => n + Math.ceil((b.kg * b.qty) / a.styroPerKg), 0) * a.styroHarga)}), lebih aman untuk perjalanan jauh.`, '',
+  `2️⃣ *Styrofoam*: ${infoHargaStyro(a)} (untuk pesanan ini +${rp(hit.baris.reduce((n, b) => n + biayaStyro(b.kg * b.qty, a).biaya, 0))}), lebih aman untuk perjalanan jauh.`, '',
   'Balas *1* atau *2* (atau tulis karung / styrofoam). Kalau tujuannya jauh atau dikirim siang hari, saya sarankan *styrofoam*. Ragu? Tulis *admin*.'].join('\n');
 
 function teksRingkasChat(draft, hit, a) {
@@ -148,7 +151,7 @@ function teksRingkasChat(draft, hit, a) {
 
 const teksTentangKemasan = (a) => ['📦 *Pilihan kemasan paket distributor*',
   '• *Karung*: gratis. Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.',
-  `• *Styrofoam*: ${rp(a.styroHarga)} per ${a.styroPerKg} kg (1 styrofoam tiap ${a.styroPerKg} kg), lebih aman untuk perjalanan jauh.`, '',
+  `• *Styrofoam*: ${infoHargaStyro(a)}, lebih aman untuk perjalanan jauh.`, '',
   'Saran: tujuan dekat dan dikirim pagi → karung cukup. Tujuan jauh / siang hari → styrofoam. Mau langsung pesan? Tulis contoh: *mau 2 paket 50 kg pakai styrofoam*.'].join('\n');
 
 // ---------- obrolan bebas (Claude), hanya kalau ctx.llm terpasang ----------
@@ -160,7 +163,8 @@ async function promptAsisten(ctx, a, nomor) {
     'Kamu adalah asisten admin WhatsApp Cheesy Pen Shells (oyster bakar keliling bazaar + oyster fresh yang dikirim). Jawab dalam bahasa Indonesia yang ramah, santai tapi sopan, panggil pelanggan "kak". Singkat (maksimal 5 kalimat), boleh pakai emoji secukupnya.',
     'FAKTA TOKO (jangan mengarang di luar ini):',
     baris || '(katalog sedang disiapkan)',
-    `- Kemasan paket distributor 10/50/100 kg: karung gratis (risiko oyster rusak kalau perjalanan jauh dan siang hari) atau styrofoam ${rp(a.styroHarga)} per ${a.styroPerKg} kg (lebih aman).`,
+    `- Kemasan paket distributor 10/50/100 kg: karung gratis (risiko oyster rusak kalau perjalanan jauh dan siang hari) atau styrofoam ${infoHargaStyro(a)} (lebih aman).`,
+    '- Harga oyster distributor Rp 18.500 per kg, minimal order 10 kg. Estimasi 50–70 biji per 10 kg (ukuran besar, 5–7 biji per kg). Kategori 1 = 10 kg, kategori 2 = 50 kg, kategori 3 = 100 kg atau lebih.',
     `- Pemesanan dikumpulkan PO ${a.poHari}, dikirim lewat kurir instan (Grab/Gojek) dengan link pantau; ongkir mengikuti tarif kurir dan dikonfirmasi admin.`,
     `- Pembayaran transfer ke ${a.bank} ${a.rekening} a.n. ${a.atasNama}; total ada kode unik 3 digit terakhir; kirim foto bukti transfer langsung di chat ini atau unggah di halaman pesanan.`,
     `- Pembeli biasa pesan di ${a.urlUtama}. Resto/reseller/industri di ${a.urlDistributor}.`,
