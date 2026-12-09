@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balap Guguk</title>
+<meta name="claude:search" content="Game arcade balap anjing untuk mesin tombol besar: masukkan koin token, pasang pada anjing jagoan, tekan Mulai, dan lihat lima anjing kartun berlomba di lintasan rumput. Tampil seperti kabinet arcade dengan layar, papan peluang, tombol bulat besar dan baki pengeluar koin. Mirip game medal atau pacuan di game center.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: riang, ramai, seperti mesin game center di mall
+   IDEA: kabinet arcade sungguhan — marquee, layar, papan peluang, panel tombol, baki koin
+   PICTURE: lintasan rumput dengan lima anjing kartun yang berlari di kanvas
+   COLOUR and TYPE: kuning kabinet #ffc928, rumput #3fa34d, aksen merah #e8392f; Baloo 2
+   LAYOUT: kabinet terpusat max 920px, layar 16:9, papan 5 kolom, panel tombol bulat; bantuan di bawah */
+:root{color-scheme:light dark;--bg:light-dark(#fff4cf,#1a1408);--ink:light-dark(#2a1d05,#fff3d6);--cab:#ffc928;--cab2:#e9a400;--red:#e8392f;--grass:#3fa34d;--panel:light-dark(#fffaf0,#2a2010);--mut:light-dark(#6b5420,#d8c08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+.cab{max-width:920px;margin:16px auto 0;padding:14px;background:linear-gradient(180deg,var(--cab),var(--cab2));border-radius:28px 28px 12px 12px;box-shadow:0 10px 0 #b07c00,0 18px 40px #0004}
+.marquee{background:linear-gradient(90deg,#e8392f,#ff7a2f);color:#fff;border-radius:18px;padding:10px 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;box-shadow:inset 0 -5px 0 #0002}
+.marquee h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800;text-shadow:0 3px 0 #9a1d14}
+.marquee p{margin:0;font-size:16px;font-weight:500}
+.screen{position:relative;margin-top:12px;background:#111;border-radius:16px;padding:8px;box-shadow:inset 0 0 0 4px #000}
+.fig{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:center;color:#fff;padding:8px 6px 2px;font-size:17px}
+.hud b{font-size:24px;color:#ffd84d}
+#msg{flex:1 1 220px;text-align:center;font-weight:700;color:#9ff59f}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.dog{background:var(--panel);border-radius:14px;padding:8px 6px;text-align:center;border:4px solid transparent;cursor:pointer;font:inherit;color:inherit}
+.dog.sel{border-color:var(--red);transform:translateY(-3px)}
+.dog .sw{width:28px;height:28px;border-radius:50%;margin:0 auto;border:3px solid #0003}
+.dog .nm{font-weight:700;font-size:17px;line-height:1.2}
+.dog .od{font-size:22px;font-weight:800;color:var(--red);line-height:1.1}
+.dog .bt{font-size:14px;color:var(--mut)}
+.panel{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px;background:#1f3b8f;border-radius:18px;padding:14px 10px}
+.btn{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#fff;font-family:inherit;font-weight:600;font-size:14px;line-height:1.2;cursor:pointer;padding:0}
+.btn i{display:grid;place-items:center;width:min(72px,13vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8 0 12%,transparent 40%),var(--c);box-shadow:0 6px 0 #0006,inset 0 -6px 0 #0003;font-weight:800;font-size:22px;line-height:1;font-style:normal;transition:transform .06s}
+.btn:active i,.btn.on i{transform:translateY(4px);box-shadow:0 2px 0 #0006,inset 0 -3px 0 #0003}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:12px}
+.btn small{font-size:13px;opacity:.85}
+.tray{position:relative;height:74px;margin-top:12px;background:linear-gradient(#333,#111);border-radius:12px 12px 30px 30px;overflow:hidden;box-shadow:inset 0 6px 10px #000a}
+.tray span.l{position:absolute;left:12px;top:6px;color:#bbb;font-size:13px}
+.coin{position:absolute;top:-30px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#f0b400 60%,#a87600);border:2px solid #7a5600;animation:drop .6s cubic-bezier(.5,0,.8,1) forwards}
+@keyframes drop{to{top:var(--y)}}
+.hist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;color:#3a2800;font-size:14px}
+.hist em{font-style:normal;padding:2px 10px;border-radius:99px;color:#fff;font-weight:700}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:920px;margin:0 auto}
+.band h2{font-size:32px;line-height:1.05;margin:0 0 12px}
+.band h3{font-size:20px;margin:22px 0 6px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #0002}
+kbd{background:var(--panel);border:1px solid #0003;border-bottom-width:3px;border-radius:6px;padding:0 6px;font:600 14px/1.6 ui-monospace,monospace;white-space:nowrap}
+.note{color:var(--mut);font-size:14px}
+@media(max-width:600px){.cab{margin:0;border-radius:0 0 12px 12px;padding:10px}.board{gap:5px}.dog .nm{font-size:14px}.dog .od{font-size:18px}.panel{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.btn i{width:64px}}
+@media(prefers-reduced-motion:reduce){.coin{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="cab">
+  <header class="marquee"><h1>Balap Guguk</h1><p>Pilih jagoan, pasang koin, tekan Mulai!</p></header>
+  <div class="screen">
+    <div class="fig"><canvas id="cv"></canvas></div>
+    <div class="hud"><span>Kredit <b id="cr">0</b></span><span id="msg">Masukkan koin untuk mulai</span><span>Taruhan <b id="tb">0</b></span></div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="panel">
+    <button class="btn" data-a="left" style="--c:#2e7dd7"><i>◀</i>Pilih<small>A / ←</small></button>
+    <button class="btn" data-a="right" style="--c:#2e7dd7"><i>▶</i>Pilih<small>D / →</small></button>
+    <button class="btn" data-a="bet" style="--c:#f2b705"><i>+1</i>Pasang<small>Spasi</small></button>
+    <button class="btn" data-a="start" style="--c:#2fae4a"><i>GO</i>Mulai<small>Enter</small></button>
+    <button class="btn" data-a="coin" style="--c:#8a5cd6"><i>¢</i>Koin masuk<small>5</small></button>
+    <button class="btn" data-a="pay" style="--c:#e8392f"><i>⇩</i>Koin keluar<small>P</small></button>
+  </div>
+  <div class="tray" id="tray"><span class="l">Baki koin</span></div>
+  <div class="hist" id="hist"><span>Pemenang terakhir:</span></div>
+</div>
+
+<section class="band">
+  <h2>Cara main dan pasang di mesin</h2>
+  <p>Masukkan koin, pilih anjing dengan tombol kiri/kanan, tekan <b>Pasang</b> untuk menaruh 1 koin (boleh di beberapa anjing), lalu <b>Mulai</b>. Kalau jagoanmu menang, kredit bertambah sebesar taruhan × angka peluangnya. Tekan <b>Koin keluar</b> untuk mengeluarkan semua kredit ke baki.</p>
+  <h3>Tombol keyboard (untuk USB encoder)</h3>
+  <table class="stack"><thead><tr><th>Tombol di mesin</th><th>Tombol keyboard</th></tr></thead><tbody>
+    <tr><td>Pilih kiri / kanan</td><td><kbd>A</kbd> <kbd>←</kbd> / <kbd>D</kbd> <kbd>→</kbd></td></tr>
+    <tr><td>Pasang +1</td><td><kbd>Spasi</kbd> atau <kbd>J</kbd></td></tr>
+    <tr><td>Mulai</td><td><kbd>Enter</kbd> atau <kbd>K</kbd></td></tr>
+    <tr><td>Koin masuk (coin acceptor)</td><td><kbd>5</kbd></td></tr>
+    <tr><td>Koin keluar</td><td><kbd>P</kbd></td></tr>
+  </tbody></table>
+  <p class="note">Kit tombol arcade USB biasanya bisa diatur mengirim huruf tertentu; atur supaya cocok dengan tabel ini. Coin acceptor bisa disambungkan ke encoder agar setiap koin terbaca sebagai tombol 5. Pengeluar koin (hopper) sungguhan perlu modul tambahan seperti Arduino; di sini masih berupa animasi.</p>
+  <p class="note">Versi contoh untuk hiburan pribadi dengan koin token mainan. Kredit tersimpan di browser ini saja.</p>
+</section>
+
+<script>
+{
+const D=[
+  {n:'Bolu',c:'#d9a066',e:'#8a5a2b',o:2},
+  {n:'Kopi',c:'#6b4226',e:'#3a220f',o:3},
+  {n:'Mochi',c:'#f4efe6',e:'#2b2b2b',o:5,spot:1},
+  {n:'Tempe',c:'#c9b27c',e:'#7d6a3a',o:8},
+  {n:'Boba',c:'#333',e:'#111',o:15}
+];
+const LANE=['#e8392f','#2e7dd7','#2fae4a','#f2b705','#8a5cd6'];
+const K='balapGuguk.v1';
+let S={cr:0,inn:0,out:0,hist:[]};
+try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let bets=[0,0,0,0,0],sel=0,phase='bet',race=null,pos=[0,0,0,0,0];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+
+let ac=null;
+const tone=(f,d=.08,t='square',v=.05)=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+
+function board(){
+  $('board').innerHTML=D.map((d,i)=>`<button class="dog${i===sel?' sel':''}" data-i="${i}" style="background:linear-gradient(180deg,${LANE[i]}22,transparent 60%),var(--panel)"><div class="sw" style="background:${d.c}"></div><div class="nm">${i+1}. ${d.n}</div><div class="od">×${d.o}</div><div class="bt">Taruhan: ${bets[i]}</div></button>`).join('');
+  $('cr').textContent=S.cr;$('tb').textContent=bets.reduce((a,b)=>a+b,0);
+  $('hist').innerHTML='<span>Pemenang terakhir:</span>'+(S.hist.length?S.hist.map(i=>`<em style="background:${LANE[i]}">${D[i].n}</em>`).join(''):'<span>belum ada</span>');
+}
+const msg=t=>$('msg').textContent=t;
+
+function pickWinner(){
+  const w=D.map(d=>1/d.o),s=w.reduce((a,b)=>a+b,0);let r=Math.random()*s;
+  for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i}return 0;
+}
+function act(a){
+  if(a==='coin'){S.cr++;S.inn++;save();tone(1200,.12);tone(1600,.12);if(phase==='bet')msg('Pilih anjing lalu tekan Pasang');board();return}
+  if(a==='pay'){
+    if(phase==='race')return;
+    if(!S.cr){msg('Tidak ada kredit untuk dikeluarkan');return}
+    dropCoins(S.cr);S.out+=S.cr;msg(`${S.cr} koin keluar ke baki`);S.cr=0;save();board();return;
+  }
+  if(phase==='result'){phase='bet';bets=[0,0,0,0,0];pos=[0,0,0,0,0];msg(S.cr?'Pasang taruhan baru':'Masukkan koin untuk main lagi');board();return}
+  if(phase!=='bet')return;
+  if(a==='left'){sel=(sel+4)%5;tone(500);board()}
+  else if(a==='right'){sel=(sel+1)%5;tone(500);board()}
+  else if(a==='bet'){
+    if(!S.cr){msg('Kredit habis, masukkan koin');tone(180,.2);return}
+    if(bets[sel]>=9){msg('Maksimal 9 koin per anjing');return}
+    S.cr--;bets[sel]++;save();tone(880);msg(`${bets[sel]} koin di ${D[sel].n}`);board();
+  }
+  else if(a==='start'){
+    if(!bets.some(b=>b)){msg('Pasang minimal 1 koin dulu');tone(180,.2);return}
+    const w=pickWinner(),T=D.map((_,i)=>i===w?6:6.4+Math.random()*1.4);
+    race={t0:performance.now(),T,w,ph:D.map(()=>Math.random()*6),done:false};
+    phase='race';msg('Dan... mereka berlari!');tone(660,.15);setTimeout(()=>tone(990,.3),180);
+  }
+}
+function finish(){
+  const w=race.w,win=bets[w]*D[w].o;
+  S.cr+=win;S.hist=[w,...S.hist].slice(0,8);save();phase='result';
+  msg(win?`${D[w].n} menang! Kamu dapat ${win} koin`:`${D[w].n} menang. Coba lagi!`);
+  if(win){[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,.15),i*120))}else tone(220,.3,'sawtooth');
+  board();
+}
+function dropCoins(n){
+  const tr=$('tray'),W=tr.clientWidth;
+  [...tr.querySelectorAll('.coin')].forEach(c=>c.remove());
+  const k=Math.min(n,40);
+  for(let i=0;i<k;i++)setTimeout(()=>{const c=document.createElement('div');c.className='coin';c.style.left=(20+Math.random()*(W-60))+'px';c.style.setProperty('--y',(34+Math.random()*12)+'px');tr.appendChild(c);tone(1800+Math.random()*400,.05,'triangle',.03)},i*90);
+}
+
+function size(){const r=cv.getBoundingClientRect(),p=devicePixelRatio||1;cv.width=r.width*p;cv.height=r.height*p;cx.setTransform(p,0,0,p,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);
+
+function dog(x,y,s,ph,d,i,run){
+  cx.save();cx.translate(x,y);cx.scale(s,s);
+  const sw=run?Math.sin(ph)*0.6:0;
+  cx.fillStyle='#0003';cx.beginPath();cx.ellipse(0,16,26,5,0,0,7);cx.fill();
+  cx.strokeStyle=d.e;cx.lineWidth=5;cx.lineCap='round';
+  [[-14,sw],[-8,-sw],[12,-sw],[18,sw]].forEach(([lx,a])=>{cx.beginPath();cx.moveTo(lx,4);cx.lineTo(lx+Math.sin(a)*10,15);cx.stroke()});
+  cx.lineWidth=4;cx.beginPath();cx.moveTo(-22,-4);cx.quadraticCurveTo(-34,-14+sw*6,-30,-22);cx.stroke();
+  cx.fillStyle=d.c;cx.beginPath();cx.ellipse(0,0,24,11,0,0,7);cx.fill();
+  if(d.spot){cx.fillStyle='#2b2b2b';[[-8,-3,5],[6,2,4],[-14,4,3]].forEach(([a,b,r])=>{cx.beginPath();cx.arc(a,b,r,0,7);cx.fill()})}
+  cx.fillStyle=LANE[i];cx.fillRect(-7,-10,14,14);cx.fillStyle='#fff';cx.font='800 11px "Baloo 2",sans-serif';cx.textAlign='center';cx.fillText(i+1,0,1);
+  cx.fillStyle=d.c;cx.beginPath();cx.arc(25,-10+(run?Math.cos(ph)*1.5:0),11,0,7);cx.fill();
+  cx.beginPath();cx.ellipse(35,-7,8,5,0,0,7);cx.fill();
+  cx.fillStyle='#111';cx.beginPath();cx.arc(42,-8,2.6,0,7);cx.fill();cx.beginPath();cx.arc(28,-13,1.9,0,7);cx.fill();
+  cx.fillStyle=d.e;cx.beginPath();cx.ellipse(19,-14,5,9,-0.5+(run?Math.sin(ph*2)*.25:0),0,7);cx.fill();
+  cx.restore();
+}
+function draw(now){
+  const W=cv.clientWidth,H=cv.clientHeight;
+  if(W){
+    const sky=cx.createLinearGradient(0,0,0,H*.3);sky.addColorStop(0,'#7cc8ff');sky.addColorStop(1,'#c9ecff');
+    cx.fillStyle=sky;cx.fillRect(0,0,W,H*.3);
+    cx.fillStyle='#2f8a3c';cx.fillRect(0,H*.22,W,H*.08);
+    cx.fillStyle='#fff';for(let x=(-(now/30)%40)*(phase==='race'?1:0);x<W;x+=40){cx.fillRect(x,H*.2,4,H*.1)}cx.fillRect(0,H*.22,W,3);
+    const top=H*.3,lh=(H-top)/5,sx=W*.08,fx=W*.86;
+    for(let i=0;i<5;i++){cx.fillStyle=i%2?'#3fa34d':'#4bb45a';cx.fillRect(0,top+i*lh,W,lh);cx.fillStyle=LANE[i];cx.fillRect(0,top+i*lh,8,lh)}
+    const q=lh/4;for(let y=top;y<H;y+=q){for(let k=0;k<2;k++){cx.fillStyle=((y-top)/q+k)%2<1?'#fff':'#111';cx.fillRect(fx+k*q/1.5,y,q/1.5,q)}}
+    cx.fillStyle='#fff';cx.fillRect(sx,top,3,H-top);
+    let leader=-1,best=-1;
+    if(phase==='race'){
+      const t=(now-race.t0)/1000;
+      for(let i=0;i<5;i++){const u=Math.min(1,t/race.T[i]);pos[i]=Math.min(1,u+0.035*Math.sin(t*2.3+race.ph[i])*u*(1-u)*4)}
+      if(t>=race.T[race.w]+0.6&&!race.done){race.done=true;finish()}
+    }
+    for(let i=0;i<5;i++){if(pos[i]>best){best=pos[i];leader=i}}
+    const s=Math.min(lh/38,W/700);
+    for(let i=0;i<5;i++){
+      const x=sx-40*s+pos[i]*(fx-sx),y=top+i*lh+lh*.55;
+      dog(x,y,s,(now/60)+(race?race.ph[i]:0),D[i],i,phase==='race'&&pos[i]<1);
+    }
+    if(phase==='result'){
+      const w=race.w;cx.fillStyle='#000a';cx.fillRect(W*.2,H*.06,W*.6,H*.18);
+      cx.fillStyle='#ffd84d';cx.font=`800 ${Math.max(16,H*.08)}px "Baloo 2",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+      cx.fillText(`Juara: ${w+1}. ${D[w].n}!`,W/2,H*.15);cx.textBaseline='alphabetic';
+    } else if(phase==='race'&&leader>=0&&best>.05){
+      cx.fillStyle='#000a';cx.fillRect(W*.3,H*.04,W*.4,H*.12);cx.fillStyle='#fff';cx.font=`700 ${Math.max(13,H*.055)}px "Baloo 2",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+      cx.fillText(`Terdepan: ${D[leader].n}`,W/2,H*.1);cx.textBaseline='alphabetic';
+    }
+  }
+  requestAnimationFrame(draw);
+}
+
+document.querySelectorAll('.btn').forEach(b=>b.addEventListener('click',()=>act(b.dataset.a)));
+$('board').addEventListener('click',e=>{const b=e.target.closest('.dog');if(!b||phase!=='bet')return;sel=+b.dataset.i;board()});
+const KEYS={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',' ':'bet',j:'bet',J:'bet',Enter:'start',k:'start',K:'start','5':'coin',p:'pay',P:'pay'};
+addEventListener('keydown',e=>{const a=KEYS[e.key];if(!a||e.repeat)return;e.preventDefault();act(a);const b=document.querySelector(`.btn[data-a="${a}"]`);if(b){b.classList.add('on');setTimeout(()=>b.classList.remove('on'),120)}});
+
+board();size();if(S.cr)msg('Pilih anjing lalu tekan Pasang');requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
