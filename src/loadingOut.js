@@ -12,7 +12,7 @@
 import { STATUS } from './schema.js';
 import { tanggalLokal, waktuLokal, tambahHari } from './util.js';
 import { anggotaKerja } from './jobdesk.js';
-import { saatClosing } from './absensi.js';
+import { zonaKota } from './absensi.js';
 import { tanggalClosing } from './stokHarian.js';
 
 const balas = (text) => [{ text }];
@@ -20,6 +20,7 @@ const sama = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').
 const nomor62 = (n) => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const tgl = (t) => `${Number(String(t).slice(8, 10))} ${BULAN[Number(String(t).slice(5, 7)) - 1]}`;
+export const JAM_UMUM_OUT = '21:45';
 export const TAHAP_OUT = 'Loading out';
 export const TAHAP_OUT_BANTU = 'Loading out (bantu)';
 
@@ -251,10 +252,11 @@ async function ringkasanOwner(ctx, event, peta, lap) {
 export async function tugasLoadingOut(ctx, sekarang = new Date()) {
   const keluar = [];
   if (!ctx.sesi) return keluar;
-  const [events, grup, karyawan, sesiKasir] = await Promise.all(['Event', 'Grup', 'Karyawan', 'Sesi Kasir'].map((t) => baca(ctx, t)));
+  const [events, grup, karyawan] = await Promise.all(['Event', 'Grup', 'Karyawan'].map((t) => baca(ctx, t)));
   const hari = tanggalClosing(sekarang);
   for (const e of events.filter((x) => x.selesai && x.status !== 'BATAL' && hari >= x.selesai && hari <= tambahHari(x.selesai, 2))) {
-    if (sekarang < saatClosing(e, e.selesai, sesiKasir).saat) continue;
+    // Pengumuman otomatis di hari terakhir event pada jam tetap (bawaan 21.45 waktu kota event).
+    if (sekarang < new Date(`${e.selesai}T${JAM_UMUM_OUT}:00${zonaKota(e.kota).jam < 10 ? '+0' + zonaKota(e.kota).jam : '+' + zonaKota(e.kota).jam}:00`)) continue;
     const grupTim = grup.filter((g) => g.kode_event === e.kode && g.jenis === 'event').map((g) => g.group_id);
     const kunciUmum = `loadingout-umum:${e.kode}`;
     let umum = ctx.sesi.get(kunciUmum);

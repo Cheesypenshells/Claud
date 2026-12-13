@@ -52,8 +52,9 @@ test('loading out: pembagian otomatis setelah closing, koli vs kiriman awal, ala
   await store.append('Pengiriman', { kode_event: 'SMR26-11', tanggal: '2026-11-12', koli_kering: 23, koli_baku: 4, status: 'OK' });
   await store.append('Event', { kode: 'JKT26-12', kota: 'Jakarta', mulai: '2026-12-05', selesai: '2026-12-10', status: 'AKTIF' });
 
-  // belum closing: tidak ada pengumuman
+  // sebelum 21.45 di hari terakhir: belum ada pengumuman; tepat 21.45 otomatis terkirim (tanpa menunggu kasir ditutup)
   assert.equal((await tugasLoadingOut(ctx, pada('22', '21:30'))).length, 0);
+  assert.equal((await tugasLoadingOut(ctx, pada('22', '21:44'))).length, 0);
   // kasir ditutup 22.10 -> pengumuman grup tim + chat pribadi tiap PJ
   await store.append('Sesi Kasir', { id: 'S22', kode_event: 'SMR26-11', tanggal: '2026-11-22', status: 'TUTUP', dibuka: '2026-11-22 10:00:00', ditutup: '2026-11-22 22:10:00' });
   const umum = await tugasLoadingOut(ctx, pada('22', '22:15'));
