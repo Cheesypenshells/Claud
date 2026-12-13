@@ -1002,6 +1002,7 @@ async function handlePribadi(ctx, pesan) {
   const teks = String(pesan.text || '').trim();
   const cmd = parsePerintah(teks);
   const isOwner = ctx.ownerIds.has(pesan.senderId);
+  if (cmd && ['bantuan', 'help', 'menu'].includes(cmd.perintah)) return balas([BANTUAN.umum, isOwner ? BANTUAN.owner : ''].filter(Boolean).join('\n\n'));
   if (cmd?.perintah === 'gantirugi') return (await jawabRusak(ctx, pesan, { isOwner })) || [];
   if (!cmd && /Tindakan komplain/i.test(pesan.kutipan?.teks || '')) { const tk = await jawabTindak(ctx, pesan); if (tk) return tk; }
   if (!cmd && /Cek jobdesk/i.test(pesan.kutipan?.teks || '')) { const nj = await jawabNilaiJobdesk(ctx, pesan); if (nj) return nj; }
