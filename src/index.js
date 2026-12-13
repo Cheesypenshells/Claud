@@ -37,6 +37,12 @@ import { buatFilePribadi } from './pribadi.js';
 import { KOLOM_PRIBADI } from './schema.js';
 import { pasangRedamanDekripsi } from './redamLog.js';
 
+// Galat jaringan/server WhatsApp (mis. permintaan ulang pesan gagal dibaca)
+// tidak boleh mematikan bot: cukup dicatat, bot tetap jalan.
+process.on('unhandledRejection', (err) => {
+  console.warn('[Bot] Galat tak tertangani diabaikan:', err?.message || err);
+});
+
 async function main() {
   pasangRedamanDekripsi();
   let store;
