@@ -100,12 +100,23 @@ export function bacaIsiStok(teks, hargaBahan) {
 }
 
 const baris = (b) => `${b.bahan} = ... ${b.satuan || ''}`.trim();
-export function teksFormatStok(event, daftar, tanggal, { getok = [], plating = [] } = {}) {
+// Hari terakhir event: stok closing = STOK AKHIR. Begitu dikirim, jumlahnya otomatis jadi sisa bahan (Kembali) event ini.
+export const teksLoadingOutForm = (event) => [
+  '🚚 *Data loading out (kirim di grup ini, ganti titik-titik)*',
+  '• Koli: kirim foto label dengan caption `#koli kering ... dingin ...`',
+  '• Alat: kirim foto dengan caption `#alat`, lalu satu alat per baris, contoh `Kompor = 4 baik, 1 rusak`',
+  '• Muat: kirim foto muatan dengan caption `#muat sopir ..., kendaraan ..., berangkat ..., tujuan ...`',
+  `_Pembagian tugas loading out ${event.kode} sudah dikirim terpisah._`,
+].join('\n');
+
+export function teksFormatStok(event, daftar, tanggal, { getok = [], plating = [], terakhir = false } = {}) {
   const oyster = daftar.filter((b) => tugasOyster(b.bahan));
   const lain = daftar.filter((b) => !tugasOyster(b.bahan));
   return [
-    `📦 *Stok closing ${event.kode}* – ${tglPendek(tanggal)}`,
-    'Hitung sisa bahan baku, *foto stoknya*, lalu kirim foto dengan caption pesan di bawah (ganti titik-titik dengan jumlahnya).',
+    terakhir ? `📦 *STOK AKHIR ${event.kode}* – ${tglPendek(tanggal)} (hari terakhir)` : `📦 *Stok closing ${event.kode}* – ${tglPendek(tanggal)}`,
+    terakhir
+      ? 'Hitung *semua sisa bahan baku*, foto stoknya, lalu kirim foto dengan caption pesan di bawah (ganti titik-titik dengan jumlahnya, tulis 0 kalau habis). *Sekali kirim, sisa ini otomatis tercatat sebagai sisa bahan event, tidak perlu lapor lagi.*'
+      : 'Hitung sisa bahan baku, *foto stoknya*, lalu kirim foto dengan caption pesan di bawah (ganti titik-titik dengan jumlahnya).',
     '_Penanggung jawab bahan hari ini menanggung kalau ada bahan rusak / hilang._',
     '',
     `🦪 *Tim getok${getok.length ? ` (${getok.join(', ')})` : ''}* – oyster sisa:`,
@@ -114,6 +125,7 @@ export function teksFormatStok(event, daftar, tanggal, { getok = [], plating = [
     `🍽️ *Plating & kasir${plating.length ? ` (${plating.join(', ')})` : ''}* – bahan baku di gudang & booth:`,
     '#stok', '[Gudang]', ...lain.map(baris), '[Booth]', ...lain.map(baris),
     `(nampan di freezer, minimal ${MIN_NAMPAN})`, ...NAMPAN.map((n) => `${n.bahan} = ... nampan`),
+    ...(terakhir ? ['', teksLoadingOutForm(event)] : []),
   ].join('\n');
 }
 
@@ -143,6 +155,31 @@ export function hitungStok({ kode, mulai }, tanggal, item, stokRows, bahanRows) 
   return { ...item, total, sebelumnya, restock, terpakai, dariKemarin: kemarin !== null };
 }
 
+// Hari terakhir: total stok per bahan jadi baris "Kembali" di Bahan Event (sisa bahan event, dinilai dari Harga Bahan).
+// Kirim ulang = menggantikan catatan stok akhir sebelumnya. Kalau bahan itu sudah dicatat manual (#kembali), tidak ditimpa.
+const PENANDA_AKHIR = '(stok akhir)';
+async function catatSisaDariStokAkhir(ctx, event, tanggal, hasil, pelaporNama, pesan) {
+  const bahanRows = await ctx.store.all('Bahan Event');
+  const ada = (r, b) => r.kode_event === event.kode && r.bahan === b && r.gerak === 'Kembali' && aktif(r);
+  const tercatat = [];
+  const dilewati = [];
+  for (const h of hasil) {
+    if (bahanRows.some((r) => ada(r, h.bahan) && !String(r.pengirim || '').includes(PENANDA_AKHIR))) { dilewati.push(h.bahan); continue; }
+    for (let i = 0; i < 10; i++) {
+      if (!(await ctx.store.updateWhere('Bahan Event', (r) => ada(r, h.bahan) && String(r.pengirim || '').includes(PENANDA_AKHIR), { status: STATUS.BATAL }))) break;
+    }
+    await ctx.store.append('Bahan Event', {
+      tanggal, kode_event: event.kode, bahan: h.bahan, gerak: 'Kembali', jumlah: h.total, satuan: h.satuan || '',
+      pengirim: `${pelaporNama || pesan.senderName || 'tim'} ${PENANDA_AKHIR}`, status: STATUS.OK, dicatat: waktuLokal(pesan.waktu), harga_satuan: '',
+    });
+    tercatat.push(`${h.bahan} ${fmt(h.total)} ${h.satuan || ''}`.trim());
+  }
+  return [
+    tercatat.length ? `✅ *Sisa bahan event otomatis tercatat:* ${tercatat.join(', ')}.` : '',
+    dilewati.length ? `ℹ️ ${dilewati.join(', ')} sudah dicatat manual sebelumnya, tidak ditimpa.` : '',
+  ].filter(Boolean);
+}
+
 export async function perintahStok(ctx, pesan, event, cmd) {
   if (!event) return balas('⚠️ Ketik *#stok* di grup tim event.');
   const hargaBahan = await ctx.store.all('Harga Bahan');
@@ -154,7 +191,8 @@ export async function perintahStok(ctx, pesan, event, cmd) {
   const nama = (bg) => [...new Set(tugasHari.filter((t) => bg.includes(t.bagian)).map((t) => t.nama))];
   const teks = [cmd.sisaBaris, cmd.badan].filter(Boolean).join('\n');
   const items = bacaIsiStok(teks, hargaBahan);
-  if (!items.length) return balas(teksFormatStok(event, daftar, tanggal, { getok: nama(['Getok']), plating: nama(['Plating', 'Kasir']) }));
+  const terakhir = !!event.selesai && tanggal >= event.selesai;
+  if (!items.length) return balas(teksFormatStok(event, daftar, tanggal, { getok: nama(['Getok']), plating: nama(['Plating', 'Kasir']), terakhir }));
   if (!pesan.adaFoto) return balas('📷 *Laporan stok wajib pakai foto bukti.* Foto stoknya (cooler / gudang / booth), lalu kirim foto itu dengan caption *#stok ...* yang sama.');
 
   let stokRows = [];
@@ -200,13 +238,13 @@ export async function perintahStok(ctx, pesan, event, cmd) {
   const totalNampan = stokRows.filter((r) => r.kode_event === event.kode && String(r.tanggal) === tanggal && aktif(r) && adalahNampan(r.bahan)).reduce((t, r) => t + num(r.jumlah), 0);
   let minimal = MIN_NAMPAN;
   try { minimal = Number((await ctx.store.all('Pengaturan')).find((x) => x.kunci === 'min_nampan')?.nilai) || MIN_NAMPAN; } catch { /* bawaan */ }
-  const terakhir = event.selesai && tanggal >= event.selesai;
+  const catatSisa = terakhir ? await catatSisaDariStokAkhir(ctx, event, tanggal, hasil.filter((h) => !h.nampan), pelaporNama, pesan) : [];
   return balas([
     `📦 *Stok closing ${event.kode}* – ${tglPendek(tanggal)} tercatat (oleh ${pesan.senderName || 'tim'}, 📷 foto bukti ✅)`,
     ...baris,
     ...(barisNampan.length ? ['', '🧊 *Nampan siap bakar di freezer*', ...barisNampan, teksTotalNampan(totalNampan, minimal)] : []),
-    masihBelum.length ? `\n_Belum diisi: ${masihBelum.join(', ')}. Kirim lagi dengan foto + *#stok* (boleh sebagian)._` : '',
-    terakhir ? '\n_Hari terakhir event: sisa bahan ini juga dicatat owner/PIC sebagai *#sisa* di grup pengeluaran._' : '',
+    masihBelum.length ? `\n_Belum diisi: ${masihBelum.join(', ')}. ${terakhir ? 'Hari terakhir: lengkapi semua bahan (tulis 0 kalau habis)' : 'Kirim lagi'} dengan foto + *#stok* (boleh sebagian)._` : '',
+    ...(terakhir ? ['', ...catatSisa] : []),
   ].filter(Boolean).join('\n'));
 }
 
@@ -251,7 +289,7 @@ export async function tugasStokHarian(ctx, sekarang = new Date()) {
     let tugasHari = [];
     try { tugasHari = (await ctx.store.all('Tugas Harian')).filter((r) => r.kode_event === e.kode && String(r.tanggal) === tanggal && aktif(r)); } catch { tugasHari = []; }
     const nama = (bg) => [...new Set(tugasHari.filter((t) => bg.includes(t.bagian)).map((t) => t.nama))];
-    const teks = teksFormatStok(e, bahanEvent(e.kode, bahanRows, hargaBahan), tanggal, { getok: nama(['Getok']), plating: nama(['Plating', 'Kasir']) });
+    const teks = teksFormatStok(e, bahanEvent(e.kode, bahanRows, hargaBahan), tanggal, { getok: nama(['Getok']), plating: nama(['Plating', 'Kasir']), terakhir: !!e.selesai && tanggal >= e.selesai });
     for (const g of grup.filter((x) => x.kode_event === e.kode && x.jenis === 'event')) keluar.push({ groupId: g.group_id, text: `${pembuka}\n\n${teks}` });
   }
   return keluar;

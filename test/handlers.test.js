@@ -1344,6 +1344,31 @@ test('gaji khusus: nominal berbeda per orang ("veri, tiara, bima 2 juta masing m
   assert.match(await kirim(G_KELUAR, OWNER, 'gaji tiara, veri, bima masing masing 2 juta ya jadi buat 3 orang ini 6 jt'), /Total: \*Rp 6.000.000\*/);
 });
 
+test('stok akhir hari terakhir: format STOK AKHIR + loading out, kirim sekali langsung jadi sisa bahan (Kembali), kirim ulang menggantikan', async () => {
+  const { store, kirim } = setup();
+  const { isiHargaAwal } = await import('../src/main.js');
+  await isiHargaAwal(store);
+  await kirim(G_KELUAR, OWNER, BLOK_EVENT);
+  await kirim(G_TIM, OWNER, '#daftar event JMB26-11');
+  const w = (tgl, jam) => ({ waktu: new Date(`2026-11-${tgl}T${jam}:00+07:00`) });
+  await kirim(G_TIM, KARYAWAN, '#keluar\nmozzarella 20 pack\nbumbu garlic 10 pack', w('02', '08:00'));
+  // hari biasa: tidak ada sisa bahan, tidak ada form loading out
+  const biasa = await kirim(G_TIM, KARYAWAN, '#stok', w('05', '22:00'));
+  assert.doesNotMatch(biasa, /STOK AKHIR|#koli/);
+  await kirim(G_TIM, KARYAWAN, '#stok\nmozzarella 12 pack', { ...w('05', '22:05'), adaFoto: true });
+  assert.equal((await store.all('Bahan Event')).filter((r) => r.gerak === 'Kembali').length, 0);
+  // hari terakhir (8 Nov)
+  const format = await kirim(G_TIM, KARYAWAN, '#stok', w('08', '22:00'));
+  assert.match(format, /STOK AKHIR JMB26-11.*otomatis tercatat sebagai sisa bahan.*#koli kering.*#alat.*#muat/s);
+  const r1 = await kirim(G_TIM, KARYAWAN, '#stok\nmozzarella 8 pack\nbumbu garlic 3 pack', { ...w('08', '22:10'), adaFoto: true });
+  assert.match(r1, /Sisa bahan event otomatis tercatat:\* Mozzarella 8 pack, Bumbu Garlic 3 pack/);
+  const kembali = () => store.all('Bahan Event').then((rows) => rows.filter((r) => r.gerak === 'Kembali' && r.status !== 'BATAL'));
+  assert.deepEqual((await kembali()).map((r) => [r.bahan, r.jumlah]), [['Mozzarella', 8], ['Bumbu Garlic', 3]]);
+  // koreksi hari yang sama: menggantikan, tidak dobel
+  await kirim(G_TIM, KARYAWAN, '#stok\nmozzarella 9 pack', { ...w('08', '22:20'), adaFoto: true });
+  assert.deepEqual((await kembali()).map((r) => [r.bahan, r.jumlah]).sort(), [['Bumbu Garlic', 3], ['Mozzarella', 9]]);
+});
+
 test('stok closing harian: format dari bot, berkurang dihitung dari stok awal/kemarin + restock, koreksi di hari yang sama', async () => {
   const { store, kirim, ctx } = setup();
   const { isiHargaAwal } = await import('../src/main.js');

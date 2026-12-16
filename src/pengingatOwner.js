@@ -52,7 +52,7 @@ async function barisPenilaian(ctx, e, hariIni) {
 
 export function teksPagi(e, baris) {
   return [`🌅 *Selamat pagi!* Hari terakhir ${e.kode} (${e.kota}). Yang masih menunggu Anda:`, '', ...baris, '',
-    '3️⃣ *Nanti malam setelah closing*: sisa bahan (#sisa), laporan loading out, omzet IO. Saya ingatkan lagi jam 22.30.'].join('\n');
+    '3️⃣ *Nanti malam setelah closing*: sisa bahan (otomatis dari stok akhir tim), laporan loading out, omzet IO. Saya ingatkan lagi jam 22.30.'].join('\n');
 }
 
 async function barisMalam(ctx, e, hariIni) {
