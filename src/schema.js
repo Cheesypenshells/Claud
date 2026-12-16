@@ -108,6 +108,20 @@ export const KOLOM = {
       k('dicatat', 'Waktu Dicatat', 140),
     ],
   },
+  // Rekap omzet dari penyelenggara (IO / mesin POS), dibandingkan dengan omzet kasir bot supaya selisihnya kelihatan.
+  'Rekap IO': {
+    warna: '#00897B',
+    kolom: [
+      k('kode_event', 'Kode Event', 110),
+      k('tanggal', 'Tanggal', 105, { catatan: 'Tanggal jualan, atau TOTAL untuk baris jumlah' }),
+      k('cash_io', 'Cash (IO)', 120, { format: 'rupiah' }),
+      k('qris_io', 'QRIS (IO)', 120, { format: 'rupiah' }),
+      k('total_io', 'Total Omzet (IO)', 130, { format: 'rupiah', catatan: 'Omzet harian menurut rekap penyelenggara / mesin POS' }),
+      k('omzet_kasir', 'Omzet Kasir Bot', 130, { format: 'rupiah', catatan: 'Total dari struk kasir sebelum dikoreksi' }),
+      k('selisih', 'Selisih (IO - Kasir)', 130, { format: 'rupiah', catatan: 'Positif = rekap IO lebih besar dari catatan kasir' }),
+      k('catatan', 'Catatan', 320),
+    ],
+  },
   // Pengiriman & stok awal event (loading in).
   Pengiriman: {
     warna: '#6D4C41',
