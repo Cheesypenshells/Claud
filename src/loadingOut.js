@@ -231,7 +231,7 @@ async function ringkasanOwner(ctx, event, peta, lap) {
   const kk = kol ? bacaKoli(kol.isi) : { kering: null, dingin: null };
   const alat = (await baca(ctx, 'Alat Event')).filter((r) => r.kode_event === event.kode && r.status !== STATUS.BATAL);
   const rusak = alat.filter((a) => Number(a.rusak) || Number(a.hilang));
-  const sisa = (await baca(ctx, 'Bahan Event')).filter((b) => b.kode_event === event.kode && b.status !== STATUS.BATAL && b.gerak === 'Sisa');
+  const sisa = (await baca(ctx, 'Bahan Event')).filter((b) => b.kode_event === event.kode && b.status !== STATUS.BATAL && b.gerak === 'Kembali');
   const muat = lap.filter((r) => r.tag === 'muat').pop();
   const cocok = (a, b) => (a === null || b === undefined ? '' : a === b ? ' ✅' : ` ⚠️ (kiriman awal ${b})`);
   return [
@@ -239,12 +239,35 @@ async function ringkasanOwner(ctx, event, peta, lap) {
     '',
     `📦 Koli kembali: kering ${kk.kering ?? '?'}${k ? cocok(kk.kering, k.kering) : ''} · dingin ${kk.dingin ?? '?'}${k ? cocok(kk.dingin, k.dingin) : ''}`,
     `🧰 Alat: ${alat.length} jenis tercatat${rusak.length ? `, bermasalah: ${rusak.map((a) => `${a.alat} (rusak ${a.rusak || 0}, hilang ${a.hilang || 0})`).join('; ')}` : ', semua baik ✅'}`,
-    `🦪 Sisa bahan baku tercatat: ${sisa.length ? sisa.map((b) => `${b.bahan} ${b.jumlah}`).join(', ') : '⚠️ belum ada (*#sisa ...*), biaya bahan di rekap belum benar'}`,
+    `🦪 Sisa bahan baku tercatat: ${sisa.length ? sisa.map((b) => `${b.bahan} ${b.jumlah}`).join(', ') : '⚠️ belum ada (kirim *#stok* + foto di grup tim), biaya bahan di rekap belum benar'}`,
     `🚚 Muat: ${muat ? `${muat.nama} ${muat.jam}${muat.isi ? ` – ${muat.isi}` : ''}` : '–'}`,
     '',
     `Penanggung jawab: ${TUGAS_LOADING_OUT.filter((t) => peta[t.tag]).map((t) => `#${t.tag} ${peta[t.tag][0]}`).join(' · ')}`,
     'Selisih / rusak / hilang: putuskan denda dengan *#denda Nama 100rb alasan*. Rekap & rapor KPI menyusul.',
   ].join('\n');
+}
+
+// Bagian yang fotonya sudah masuk tapi ISI datanya masih kosong (jumlah koli, daftar alat, sopir/tujuan muat, sisa bahan).
+export async function dataKurang(ctx, event, lap, peta) {
+  const kurang = [];
+  const pj = (tag) => (peta[tag] || [])[0] || 'tim';
+  const adaFoto = (tag) => lap.some((r) => r.tag === tag);
+  const koli = lap.filter((r) => r.tag === 'koli').pop();
+  if (koli) {
+    const k = bacaKoli(koli.isi);
+    if (k.kering === null || k.dingin === null) kurang.push({ tag: 'koli', nama: pj('koli'), apa: 'jumlah koli, kirim `#koli kering ... dingin ...`' });
+  }
+  if (adaFoto('alat')) {
+    const alat = (await baca(ctx, 'Alat Event')).filter((r) => r.kode_event === event.kode && r.status !== STATUS.BATAL);
+    if (!alat.length) kurang.push({ tag: 'alat', nama: pj('alat'), apa: 'daftar alat, kirim `#alat` lalu satu alat per baris (contoh `Kompor = 4 baik, 1 rusak`)' });
+  }
+  const muat = lap.filter((r) => r.tag === 'muat').pop();
+  if (muat && !String(muat.isi || '').trim()) kurang.push({ tag: 'muat', nama: pj('muat'), apa: 'sopir, kendaraan, jam berangkat, tujuan, kirim `#muat sopir ..., kendaraan ..., berangkat ..., tujuan ...`' });
+  if (adaFoto('stokakhir') || adaFoto('stok')) {
+    const sisa = (await baca(ctx, 'Bahan Event')).filter((b) => b.kode_event === event.kode && b.status !== STATUS.BATAL && b.gerak === 'Kembali');
+    if (!sisa.length) kurang.push({ tag: 'stokakhir', nama: pj('stokakhir'), apa: 'jumlah sisa bahan, kirim foto + `#stok` lalu bahan per baris (contoh `mozzarella 8 pack`)' });
+  }
+  return kurang;
 }
 
 // Dipanggil tiap menit. Setelah closing hari terakhir: umumkan pembagian (grup tim + chat pribadi PJ), ingatkan tiap 2 jam
@@ -282,25 +305,25 @@ export async function tugasLoadingOut(ctx, sekarang = new Date()) {
     const sudah = new Set(lap.map((r) => r.tag));
     const belum = TUGAS_LOADING_OUT.filter((t) => peta[t.tag]?.length && !sudah.has(t.tag));
     const kunciSelesai = `loadingout-selesai:${e.kode}`;
-    if (!belum.length && Object.keys(peta).length) {
-      if (!ctx.sesi.get(kunciSelesai)) {
-        ctx.sesi.set(kunciSelesai, { kirim: true });
-        const teks = await ringkasanOwner(ctx, e, peta, lap);
-        for (const o of ctx.ownerIds || []) keluar.push({ nomor: o, text: teks });
-        for (const g of grup.filter((x) => x.kode_event === e.kode && x.jenis === 'pengeluaran')) keluar.push({ groupId: g.group_id, text: teks });
-      }
-      continue;
+    if (!belum.length && Object.keys(peta).length && !ctx.sesi.get(kunciSelesai)) {
+      ctx.sesi.set(kunciSelesai, { kirim: true });
+      const teks = await ringkasanOwner(ctx, e, peta, lap);
+      for (const o of ctx.ownerIds || []) keluar.push({ nomor: o, text: teks });
+      for (const g of grup.filter((x) => x.kode_event === e.kode && x.jenis === 'pengeluaran')) keluar.push({ groupId: g.group_id, text: teks });
     }
+    const kurang = await dataKurang(ctx, e, lap, peta);
+    if (!belum.length && !kurang.length) continue;
     const ke = Math.floor((sekarang.getTime() - umum.waktu) / JEDA_INGAT_MS);
     if (ke < 1 || ke > MAKS_INGAT) continue;
     const kunci = `ingatout:${e.kode}:${ke}`;
     if (ctx.sesi.get(kunci)) continue;
     ctx.sesi.set(kunci, { kirim: true });
     const teks = [
-      `⏰ *Update loading out ${e.kode}* – ${belum.length} bagian belum lapor:`,
-      ...belum.map((t) => `• ${t.ikon} *${peta[t.tag][0]}* – ${t.label.split(':')[0]} → foto *#${t.tag}*`),
+      `⏰ *Update loading out ${e.kode}*`,
+      ...(belum.length ? [`${belum.length} bagian belum lapor:`, ...belum.map((t) => `• ${t.ikon} *${peta[t.tag][0]}* – ${t.label.split(':')[0]} → foto *#${t.tag}*`)] : []),
+      ...(kurang.length ? ['', '📝 *Foto sudah masuk, tapi datanya belum diisi:*', ...kurang.map((d) => `• *${d.nama}* – ${d.apa}`)] : []),
       '',
-      `_Sudah lapor: ${TUGAS_LOADING_OUT.filter((t) => sudah.has(t.tag)).map((t) => `#${t.tag}`).join(', ') || '-'}. Selesai lebih cepat? Bantu bagian lain yang belum._`,
+      `_Sudah lapor: ${TUGAS_LOADING_OUT.filter((t) => sudah.has(t.tag)).map((t) => `#${t.tag}`).join(', ') || '-'}. Data yang kosong membuat rekap, denda, dan KPI tidak bisa dihitung._`,
     ].join('\n');
     for (const g of grupTim) keluar.push({ groupId: g, text: teks });
   }

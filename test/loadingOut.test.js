@@ -102,7 +102,25 @@ test('loading out: pembagian otomatis setelah closing, koli vs kiriman awal, ala
   const ringkas = sisa.find((x) => x.nomor === OWNER);
   assert.match(ringkas.text, /Loading out SMR26-11 selesai.*Koli kembali: kering 22 ⚠️ \(kiriman awal 23\).*dingin 4 ✅.*Alat: 3 jenis.*rusak.*Sisa bahan baku.*belum ada.*Muat: Imam.*Penanggung jawab/s);
   assert.ok(sisa.some((x) => x.groupId === G_KELUAR));
+  // semua foto masuk tapi sisa bahan belum diisi -> grup tim ditagih datanya (bukan hanya foto)
+  assert.match(sisa.find((x) => x.groupId === G_TIM).text, /Foto sudah masuk, tapi datanya belum diisi.*Imam.*#stok/s);
   assert.equal((await tugasLoadingOut(ctx, pada('23', '04:00'))).length, 0);
+});
+
+test('dataKurang: foto masuk tapi koli tanpa jumlah, alat tanpa daftar, muat kosong, sisa bahan kosong', async () => {
+  const { dataKurang } = await import('../src/loadingOut.js');
+  const store = new MemoryStore();
+  const ctx = { store };
+  const e = { kode: 'PLM26-12' };
+  const lap = [{ tag: 'koli', isi: '1. Lampu\n2. Etalase' }, { tag: 'alat', isi: '' }, { tag: 'muat', isi: '' }, { tag: 'stokakhir', isi: '' }];
+  const peta = { koli: ['Bima'], alat: ['Adit'], muat: ['Bima'], stokakhir: ['Veri'] };
+  const k = await dataKurang(ctx, e, lap, peta);
+  assert.deepEqual(k.map((d) => [d.tag, d.nama]), [['koli', 'Bima'], ['alat', 'Adit'], ['muat', 'Bima'], ['stokakhir', 'Veri']]);
+  // setelah data diisi, tidak ada yang kurang
+  await store.append('Alat Event', { kode_event: 'PLM26-12', alat: 'Kompor', baik: 4, status: 'OK' });
+  await store.append('Bahan Event', { kode_event: 'PLM26-12', bahan: 'Mozzarella', gerak: 'Kembali', jumlah: 8, status: 'OK' });
+  const lengkap = [{ tag: 'koli', isi: '#koli kering 29 dingin 4' }, { tag: 'alat', isi: '' }, { tag: 'muat', isi: 'sopir Pak Eko' }, { tag: 'stokakhir', isi: '' }];
+  assert.deepEqual(await dataKurang(ctx, e, lengkap, peta), []);
 });
 
 test('pengingat loading out tetap terkirim walau bot sempat mati lebih dari 18 jam (sampai 48 jam)', async () => {
