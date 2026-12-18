@@ -55,8 +55,9 @@ export function bagiJobdesk(orang, tugas = TUGAS_LOADING_IN) {
 export async function anggotaKerja(ctx, event) {
   const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI');
   const kerja = tim.filter((o) => ['Tetap', 'DW', 'Kasir'].includes(o.peran));
-  // Senior dulu (pegang pekerjaan utama), lalu DW/kasir.
-  kerja.sort((a, b) => (a.peran === 'Tetap' ? 0 : 1) - (b.peran === 'Tetap' ? 0 : 1));
+  // Pemanggang tetap event (#pemanggang) paling depan = pegang tim booth; lalu senior (pegang pekerjaan utama), lalu DW/kasir.
+  const urut = (o) => (event.pemanggang && String(o.nama).toLowerCase() === String(event.pemanggang).toLowerCase() ? -1 : o.peran === 'Tetap' ? 0 : 1);
+  kerja.sort((a, b) => urut(a) - urut(b));
   return (kerja.length ? kerja : tim.filter((o) => o.peran === 'PIC')).map((o) => o.nama);
 }
 
