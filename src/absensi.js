@@ -321,7 +321,7 @@ export async function tanganiAbsen(ctx, pesan, event, { isOwner = false } = {}) 
     dicatat: waktuLokal(pesan.waktu),
   });
   let telat = menit && !pribadi.bebas ? `⏰ Telat *${menit} menit* → denda *${rupiah(denda)}*` : '✅ Tepat waktu';
-  if (pribadi.bebas) telat = '✅ Izin owner, tanpa denda';
+  if (pribadi.bebas) telat = pribadi.izin?.alasan ? `✅ Hari ini ada dispensasi (${pribadi.izin.alasan}), tanpa denda` : '✅ Izin owner, tanpa denda';
   else if (pribadi.izin) telat += ` _(${ketIzin})_`;
   // Hasil deteksi wajah TIDAK diumumkan di grup (supaya cara kerjanya tidak dimanfaatkan); hanya di kolom Catatan tab Absensi.
   return `📸 Absen *${orang.nama}* jam ${jam} ${zona.nama} tercatat. ${telat}\n_Gaya hari ini: ${gaya}. Owner/PIC bisa reply foto ini dengan *tolak* kalau gayanya salah._`;
