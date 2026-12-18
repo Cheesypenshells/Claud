@@ -11,7 +11,7 @@ import { rekapEvent, formatRekapEvent, rekapBulan, formatRekapBulan, jatuhTempo 
 import { rupiah, persen, tanggalLokal, jamLokal, waktuLokal, tambahHari, parseMoney, findMoney, parseRentangTanggal, BULAN, bersihkan as bersihkanTeks } from './util.js';
 import { mulaiSapaan, mulaiEventBaru, prosesJawaban, blokUbah } from './wizard.js';
 import { tentukanUangSiapa, perintahUang, perintahGanti, perintahPenggantian } from './uangSiapa.js';
-import { perluTanyaHarga, tanyaHarga, tanyaBahan, tanyaKategori, tanyaKeterangan, jawabLengkapi } from './lengkapi.js';
+import { perluTanyaHarga, tanyaHarga, tanyaBahan, tanyaKategori, tanyaKeterangan, jawabLengkapi, PILIHAN_KATEGORI } from './lengkapi.js';
 import { KATEGORI, ambilTanggal, ambilUangSiapa, tebakKategori, uangMasukKembali } from './parsers.js';
 import { idDariTeks, bacaKoreksi, pilihCatatan, BATAS_LANJUTAN_MS } from './koreksi.js';
 import { bacaGambar, bacaBukti, nominalUtama, tanggalBukti, daftarPesanan } from './bukti.js';
@@ -1345,6 +1345,12 @@ export async function handlePesan(ctx, pesan) {
   if (!cmd && pesan.kutipan) {
     const ids = idDariTeks(pesan.kutipan.teks);
     if (ids.length) {
+      // Reply angka ke pesan catatan ("9") = pilihan nomor kategori dari daftar yang ditampilkan bot.
+      const nomorKat = teks.trim().match(/^(?:no\.?|nomor)?\s*(\d{1,2})$/i);
+      if (nomorKat && ids.length === 1 && PILIHAN_KATEGORI[Number(nomorKat[1]) - 1]) {
+        const hasilKat = await perintahKategori(ctx, { argumen: [ids[0], PILIHAN_KATEGORI[Number(nomorKat[1]) - 1]] });
+        return balas(hasilKat[0].text);
+      }
       const hasil = await koreksiCatatan(ctx, pesan, event, ids, isOwner);
       if (hasil) return hasil;
       // Reply koreksi dengan beberapa angka ("bukan 500k, total trf 2620k termasuk deposit 500k"): jangan dicatat baru.

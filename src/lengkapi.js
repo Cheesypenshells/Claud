@@ -47,7 +47,7 @@ export function tanyaKeterangan(ctx, pesan, nominal) {
   return `💬 Pengeluaran *Rp ${nominal.toLocaleString('id-ID')}* ini untuk apa?\nBalas keterangannya, contoh: *lalamove ke venue*\n_(balas *batal* kalau bukan pengeluaran)_`;
 }
 
-const PILIHAN_KATEGORI = DAFTAR_KATEGORI.filter((k) => k !== KATEGORI.LAIN && k !== KATEGORI.RUKO);
+export const PILIHAN_KATEGORI = DAFTAR_KATEGORI.filter((k) => k !== KATEGORI.LAIN && k !== KATEGORI.RUKO);
 
 // Nama kategori yang bisa ditulis dengan kata-kata, contoh "masuk non konsumtif".
 export const SEBUTAN_KATEGORI = [

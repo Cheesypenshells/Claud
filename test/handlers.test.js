@@ -1344,6 +1344,20 @@ test('gaji khusus: nominal berbeda per orang ("veri, tiara, bima 2 juta masing m
   assert.match(await kirim(G_KELUAR, OWNER, 'gaji tiara, veri, bima masing masing 2 juta ya jadi buat 3 orang ini 6 jt'), /Total: \*Rp 6.000.000\*/);
 });
 
+test('reply angka ke pesan catatan = pilihan nomor kategori (tidak dijawab "belum saya pahami")', async () => {
+  const { store, kirim } = setup();
+  await kirim(G_KELUAR, OWNER, BLOK_EVENT);
+  await kirim(G_TIM, OWNER, '#daftar event JMB26-11');
+  const r = await kirim(G_KELUAR, OWNER, 'biaya peralatan kering 119600 uang george');
+  assert.match(r, /tercatat/);
+  const id = r.match(/T\d{4}/)[0];
+  await kirim(G_KELUAR, OWNER, 'batal'); // tutup sesi pengiriman otomatis agar angka tidak ditangkapnya
+  const balas9 = await kirim(G_KELUAR, OWNER, '9', { kutipan: { teks: r, id: 'g1' } });
+  assert.doesNotMatch(balas9, /belum saya pahami/);
+  const baris = (await store.all('Transaksi')).find((x) => x.id === id);
+  assert.equal(baris.kategori, 'Barang Kering Non-Konsumtif');
+});
+
 test('stok akhir hari terakhir: format STOK AKHIR + loading out, kirim sekali langsung jadi sisa bahan (Kembali), kirim ulang menggantikan', async () => {
   const { store, kirim } = setup();
   const { isiHargaAwal } = await import('../src/main.js');

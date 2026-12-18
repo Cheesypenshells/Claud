@@ -140,7 +140,13 @@ export async function jawabPengiriman(ctx, pesan, { namaPengirim, grupPengeluara
       return lanjut(ctx, pesan, sesi, info);
     }
   }
-  if (!aktif) return null;
+  if (!aktif) {
+    // Jawaban untuk pertanyaan pengiriman yang sesinya sudah habis: beri tahu, jangan diam.
+    if (pesan.kutipan?.teks && /jumlah koli|koli bahan|penanggung jawab pengiriman|isi bahan|Data pengiriman/i.test(pesan.kutipan.teks) && !parseMoney(t)) {
+      return balas('⌛ Sesi pengisian data pengiriman sudah berakhir (lebih dari 3 jam tanpa jawaban). Ketik *#kirim* untuk mulai lagi, nanti saya tanya dari awal.');
+    }
+    return null;
+  }
   // Pesan pengeluaran ("lalamove 150k") atau kalimat panjang bukan jawaban: biarkan diproses biasa.
   const bebas = sesi.langkah === L.rincian || sesi.langkah === L.isi_kering; // jawaban berupa daftar
   if (parseMoney(t) || (!bebas && t.split(/\s+/).length > 6)) return null;
