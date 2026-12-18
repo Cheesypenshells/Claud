@@ -37,8 +37,9 @@ export function buatPenjadwal({ store, jam, sesi = null }) {
     ].filter(([nama, j]) => j && jamIni >= j && !sudahJalan.has(`${nama}:${hariIni}`));
     if (!tugas.length) return keluar;
 
-    const [events, grupRows, omzet, transaksi] = await Promise.all([
+    const [events, grupRows, omzet, transaksi, bahan, hargaBahan, tim] = await Promise.all([
       store.all('Event'), store.all('Grup'), store.all('Omzet'), store.all('Transaksi'),
+      store.all('Bahan Event'), store.all('Harga Bahan'), store.all('Tim Event'),
     ]);
     const aktif = events.filter((e) => eventAktif(e, hariIni));
 
@@ -58,14 +59,14 @@ export function buatPenjadwal({ store, jam, sesi = null }) {
         }
 
         if (nama === 'rekap') {
-          const r = rekapEvent(event, { omzet, transaksi }, hariIni);
+          const r = rekapEvent(event, { omzet, transaksi, bahan, hargaBahan, tim }, hariIni);
           for (const groupId of grupUntuk(grupRows, event.kode, 'pengeluaran')) {
             keluar.push({ groupId, text: `🌙 ${formatRekapEvent(r, hariIni)}` });
           }
         }
 
         if (nama === 'transfer') {
-          const r = rekapEvent(event, { omzet, transaksi }, hariIni);
+          const r = rekapEvent(event, { omzet, transaksi, bahan, hargaBahan, tim }, hariIni);
           if (r.telat <= 0) continue;
           for (const groupId of grupUntuk(grupRows, event.kode, 'pengeluaran')) {
             keluar.push({
