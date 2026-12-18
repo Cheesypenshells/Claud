@@ -193,6 +193,18 @@ export async function jawabNilaiHarian(ctx, pesan) {
   const s = ctx.sesi.get(k);
   const teks = String(pesan.text || '').trim();
   if (!teks || teks.startsWith('#')) return null;
+  // Reply ke konfirmasi "Veri: 75 → Baik sekali / Tercatat di tabel KPI": angka = ganti nilai orang itu, teks saja = tambah catatannya.
+  const konf = String(pesan.kutipan?.teks || '').replace(/[*_]/g, '').match(/([^\n:]+?):\s*(\d{1,3})\s*→[^\n]*[\s\S]*Tercatat di tabel KPI/);
+  if (konf && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
+    const nama = konf[1].replace(/^[^\p{L}]+/u, '').trim();
+    const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL).pop();
+    if (baris) {
+      if (/^\d/.test(teks)) return nilaiDariKutipan(ctx, pesan, { kode: s.kode, tanggal: s.tanggal, nama: baris.nama }, teks);
+      const catatan = [baris.catatan, teks].filter(Boolean).join('; ');
+      await ctx.store.updateWhere('Nilai Harian', (r) => r === baris || (r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL), { catatan });
+      return balas(`📝 Catatan untuk *${baris.nama}* ditambahkan (tidak dikirim ke karyawan): ${teks}\n\n_Pertanyaan penilaian berikutnya tetap menunggu jawaban Anda._`);
+    }
+  }
   const kutip = bacaKutipanNilai(pesan.kutipan?.teks, pesan.waktu);
   if (kutip && !/^(batal|lewati)$/i.test(teks)) {
     const sesiIni = s && !s.tahap && s.kode === kutip.kode && s.tanggal === kutip.tanggal && sama(s.daftar?.[s.i]?.nama, kutip.nama);

@@ -1697,6 +1697,23 @@ test('catatan harian: #kejadian #beli #pr, kejadian/PR dari PIC di akhir penilai
   assert.doesNotMatch((await kirim(G_TIM, KARYAWAN, '#tugas', w('04', '10:01'))), /gas kaleng 10/);
 });
 
+test('penilaian harian di grup: reply ke konfirmasi "Nama: 75 → ..." menambah catatan orang itu (tidak diam)', async () => {
+  const { store, kirim, ctx } = setup();
+  const { mulaiNilaiHarian } = await import('../src/nilaiHarian.js');
+  await kirim(G_KELUAR, OWNER, `${BLOK_EVENT}\nSenior: Tiara, Bima`);
+  await kirim(G_TIM, OWNER, '#daftar event JMB26-11');
+  await kirim(G_KELUAR, OWNER, 'batal'); // tutup sesi pengiriman otomatis
+  const ev = (await store.all('Event'))[0];
+  const w = { waktu: new Date('2026-11-03T22:05:00+07:00') };
+  const tanya = (await mulaiNilaiHarian(ctx, ev, '2026-11-03', { groupId: G_KELUAR }))[0].text;
+  const konf = await kirim(G_KELUAR, OWNER, '75', { ...w, kutipan: { teks: tanya } });
+  assert.match(konf, /Tercatat di tabel KPI/);
+  const nama = (await store.all('Nilai Harian'))[0].nama;
+  const r = await kirim(G_KELUAR, OWNER, 'masih kinerja baik', { ...w, kutipan: { teks: konf } });
+  assert.match(r, /Catatan untuk \*.*\* ditambahkan/);
+  assert.match((await store.all('Nilai Harian')).find((x) => x.nama === nama).catatan, /masih kinerja baik/);
+});
+
 test('bot baru dinyalakan siang: pengingat pagi tidak dikirim sekaligus; hari bebas_laporan tidak memotong KPI laporan', async () => {
   const { store, kirim, ctx } = setup();
   await kirim(G_KELUAR, OWNER, `${BLOK_EVENT}\nJam buka: 10.00\nSenior: Tiara, Bima`);
