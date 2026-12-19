@@ -214,7 +214,13 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Balasan (reply) untuk pertanyaan bot yang lain (mis. "Cek jobdesk ...") bukan jawaban penilaian harian.
   if (pesan.kutipan?.teks && /Cek jobdesk|Cek stok|Bahan rusak|Sidak|Tindakan komplain/i.test(pesan.kutipan.teks) && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan.teks)) return null;
   // Di grup (pengeluaran) hanya balasan yang me-reply pesan penilaian, supaya catatan pengeluaran tidak tertukar.
-  if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan?.teks || '')) return null;
+  if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan?.teks || '')) {
+    // Angka saja tanpa reply (mis. "80") sementara penilaian menunggu: beri petunjuk, jangan diam.
+    if (!pesan.kutipan && /^\d{1,3}$/.test(teks) && !s.tahap && s.daftar?.[s.i]) {
+      return balas(`ℹ️ Penilaian *${s.daftar[s.i].nama}* (${tglPendek(s.tanggal)}) masih menunggu. Di grup, *reply* (geser/tekan lama) pesan pertanyaan "Penilaian harian ${s.kode} … ${s.daftar[s.i].nama}", lalu ketik nilai + catatan, contoh: *${teks} rapi*. Atau jawab lewat chat pribadi ke bot tanpa perlu reply.`);
+    }
+    return null;
+  }
   if (/^batal$/i.test(teks)) { ctx.sesi.hapus(k); return balas('👌 Penilaian harian dihentikan. Yang sudah dijawab tetap tersimpan.'); }
   // Langkah terakhir: kejadian / PR hari ini (dibagikan ke tim di pesan tugas besok pagi).
   if (s.tahap === 'kejadian') {
