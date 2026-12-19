@@ -1,0 +1,53 @@
+<header>
+<img src="__ASET__logo-putih.png" alt="Cheesy Pen Shells">
+<div class="merek">
+<b>CHEESY PEN SHELLS</b>
+<small>suara tim</small>
+</div>
+</header>
+<main style="max-width:560px">
+<div class="kartu" id="form">
+<h2 class="judul">
+<span>Lapor masalah / temuan</span>
+</h2>
+<p>Tulis jujur dan spesifik supaya cepat dibereskan. Foto boleh dilampirkan, informasi lokasi foto otomatis dihapus.</p>
+<label>Kirim sebagai</label>
+<div class="pilihan" id="mode">
+<label><input type="radio" name="mode" value="anon" checked onchange="ubahMode()"> 🙈 Tanpa nama (anonim): PIC dan owner tidak tahu siapa pelapornya</label>
+<label><input type="radio" name="mode" value="nama" onchange="ubahMode()"> 🙋 Pakai nama saya: PIC dan owner tahu siapa yang melapor</label>
+</div>
+<div id="kotakNama" style="display:none">
+<label>Nama kamu</label>
+<input id="nama" list="daftarNama" autocomplete="off" placeholder="Pilih atau ketik namamu">
+<datalist id="daftarNama">
+</datalist>
+</div>
+<label>Bagian yang terkait</label>
+<div class="pilihan" id="bag">
+</div>
+<label>Jenis masalah</label>
+<div class="pilihan" id="kat">
+</div>
+<label>Ceritakan</label>
+<textarea id="detail" rows="4" placeholder="Contoh: dua kantong oyster pecah di cooler box, cangkangnya retak sejak dari gudang">
+</textarea>
+<label>Foto (opsional)</label>
+<label class="tombol" style="text-align:center">📷 Ambil / pilih foto<input id="foto" type="file" accept="image/*" style="display:none" onchange="pilihFoto(this)"></label>
+<img id="pratinjau" class="foto" alt="" style="display:none;margin-top:10px">
+<br>
+<button class="kuning" id="kirimTombol" onclick="kirim()">Kirim laporan anonim</button>
+<p id="pesan" style="color:var(--merah)">
+</p>
+</div>
+</main>
+<script>
+var KODE="__KODE__",KAT=__KATEGORI__,BAG=__BAGIAN__,NAMA=__NAMA__,FOTO="";
+function el(i){return document.getElementById(i)}
+el("daftarNama").innerHTML=NAMA.map(function(n){return "<option value=\""+n+"\">"}).join("");
+function ubahMode(){var n=document.querySelector("input[name=mode]:checked").value==="nama";el("kotakNama").style.display=n?"block":"none";el("kirimTombol").textContent=n?"Kirim laporan dengan nama":"Kirim laporan anonim"}
+el("bag").innerHTML=BAG.map(function(k,i){return "<label><input type=radio name=bag value=\""+k+"\""+(i===BAG.length-1?" checked":"")+"> "+k+"</label>"}).join("");
+el("kat").innerHTML=KAT.map(function(k,i){return "<label><input type=radio name=kat value=\""+k+"\""+(i===0?" checked":"")+"> "+k+"</label>"}).join("");
+function kecilkan(file,cb){var r=new FileReader();r.onload=function(){var g=new Image();g.onload=function(){var m=1280,s=Math.min(1,m/Math.max(g.width,g.height));var c=document.createElement("canvas");c.width=g.width*s;c.height=g.height*s;c.getContext("2d").drawImage(g,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",0.72))};g.src=r.result};r.readAsDataURL(file)}
+function pilihFoto(i){var f=i.files&&i.files[0];if(!f)return;kecilkan(f,function(d){FOTO=d;el("pratinjau").src=d;el("pratinjau").style.display="block"})}
+function kirim(){var b=document.querySelector("input[name=bag]:checked").value,k=document.querySelector("input[name=kat]:checked").value,dn=document.querySelector("input[name=mode]:checked").value==="nama";el("pesan").textContent="Mengirim...";el("kirimTombol").disabled=true;google.script.run.withSuccessHandler(function(){el("form").innerHTML="<h2 class=judul><span>Terima kasih 🙏</span></h2><p>Laporanmu sudah diterima dan diteruskan ke PIC dan owner ("+(dn?"dengan namamu":"<b>tanpa nama pelapor</b>")+"). Terima kasih sudah berani bersuara.</p>"}).withFailureHandler(function(e){el("kirimTombol").disabled=false;el("pesan").textContent=e.message}).kirimLaporanTim({kode:KODE,bagian:b,kategori:k,detail:el("detail").value,foto:FOTO,denganNama:dn,nama:dn?el("nama").value:""})}
+</script>
