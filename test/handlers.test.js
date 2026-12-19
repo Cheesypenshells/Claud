@@ -1709,9 +1709,14 @@ test('penilaian harian di grup: reply ke konfirmasi "Nama: 75 → ..." menambah 
   const konf = await kirim(G_KELUAR, OWNER, '75', { ...w, kutipan: { teks: tanya } });
   assert.match(konf, /Tercatat di tabel KPI/);
   const nama = (await store.all('Nilai Harian'))[0].nama;
-  const r = await kirim(G_KELUAR, OWNER, 'masih kinerja baik', { ...w, kutipan: { teks: konf } });
+  const r = await kirim(G_KELUAR, OWNER, 'masih kinerja baik', { ...w, kutipan: { teks: konf.split('\n\n')[0] } }); // konfirmasi tanpa pertanyaan berikutnya
   assert.match(r, /Catatan untuk \*.*\* ditambahkan/);
   assert.match((await store.all('Nilai Harian')).find((x) => x.nama === nama).catatan, /masih kinerja baik/);
+  // reply ke pesan gabungan (konfirmasi + pertanyaan berikutnya) = jawaban untuk orang yang ditanyakan
+  const lain = await kirim(G_KELUAR, OWNER, '60 sering main hp', { ...w, kutipan: { teks: konf } });
+  assert.doesNotMatch(lain, new RegExp(`${nama}\\*?: 60`));
+  assert.equal((await store.all('Nilai Harian')).filter((x) => x.nama === nama && x.status !== 'BATAL').length, 1);
+  assert.equal((await store.all('Nilai Harian')).find((x) => x.nama !== nama).poin, 60);
 });
 
 test('bot baru dinyalakan siang: pengingat pagi tidak dikirim sekaligus; hari bebas_laporan tidak memotong KPI laporan', async () => {

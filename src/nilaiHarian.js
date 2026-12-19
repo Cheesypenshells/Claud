@@ -195,7 +195,9 @@ export async function jawabNilaiHarian(ctx, pesan) {
   if (!teks || teks.startsWith('#')) return null;
   // Reply ke konfirmasi "Veri: 75 → Baik sekali / Tercatat di tabel KPI": angka = ganti nilai orang itu, teks saja = tambah catatannya.
   const konf = String(pesan.kutipan?.teks || '').replace(/[*_]/g, '').match(/([^\n:]+?):\s*(\d{1,3})\s*→[^\n]*[\s\S]*Tercatat di tabel KPI/);
-  if (konf && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
+  // Pesan konfirmasi yang memuat pertanyaan berikutnya: reply = jawaban untuk orang yang ditanyakan (bukan yang baru dikonfirmasi).
+  const adaTanya = /Penilaian harian\s+[A-Z]{3}\d{2}-\d{2}[^\n]*\(\d+\/\d+\)/.test(String(pesan.kutipan?.teks || '').replace(/[*_]/g, ''));
+  if (konf && !adaTanya && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
     const nama = konf[1].replace(/^[^\p{L}]+/u, '').trim();
     const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL).pop();
     if (baris) {
