@@ -218,8 +218,8 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Di grup (pengeluaran) hanya balasan yang me-reply pesan penilaian, supaya catatan pengeluaran tidak tertukar.
   if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan?.teks || '')) {
     // Angka saja tanpa reply (mis. "80") sementara penilaian menunggu: beri petunjuk, jangan diam.
-    if (!pesan.kutipan && /^\d{1,3}$/.test(teks) && !s.tahap && s.daftar?.[s.i]) {
-      return balas(`ℹ️ Penilaian *${s.daftar[s.i].nama}* (${tglPendek(s.tanggal)}) masih menunggu. Di grup, *reply* (geser/tekan lama) pesan pertanyaan "Penilaian harian ${s.kode} … ${s.daftar[s.i].nama}", lalu ketik nilai + catatan, contoh: *${teks} rapi*. Atau jawab lewat chat pribadi ke bot tanpa perlu reply.`);
+    if (!pesan.kutipan && /^(\d{1,3}|lewati)$/i.test(teks) && !s.tahap && s.daftar?.[s.i]) {
+      return balas(`ℹ️ Penilaian *${s.daftar[s.i].nama}* (${tglPendek(s.tanggal)}) masih menunggu. Di grup, *reply* (geser/tekan lama) pesan pertanyaan "Penilaian harian ${s.kode} … ${s.daftar[s.i].nama}", lalu ketik nilai + catatan, contoh: *${/^\d/.test(teks) ? teks : '80'} rapi* (atau *lewati*). Atau jawab lewat chat pribadi ke bot tanpa perlu reply.`);
     }
     return null;
   }
