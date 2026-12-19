@@ -202,6 +202,15 @@ export async function jawabNilaiHarian(ctx, pesan) {
     const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL).pop();
     if (baris) {
       if (/^\d/.test(teks)) return nilaiDariKutipan(ctx, pesan, { kode: s.kode, tanggal: s.tanggal, nama: baris.nama }, teks);
+      // "semua: ..." / "tim: ..." / "untuk semua ..." = catatan untuk seluruh tim yang sudah dinilai hari itu.
+      const semua = teks.match(/^(?:untuk\s+)?(?:semua|tim|seluruh tim)\s*[:,\-]\s*([\s\S]+)$/i);
+      if (semua) {
+        const rows = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && r.status !== STATUS.BATAL);
+        for (const r of rows) {
+          await ctx.store.updateWhere('Nilai Harian', (x) => x.kode_event === s.kode && String(x.tanggal) === s.tanggal && sama(x.nama, r.nama) && x.status !== STATUS.BATAL, { catatan: [r.catatan, semua[1].trim()].filter(Boolean).join('; ') });
+        }
+        return balas(`📝 Catatan untuk *seluruh tim* (${[...new Set(rows.map((r) => r.nama))].join(', ')}) ditambahkan (tidak dikirim ke karyawan): ${semua[1].trim()}\n\n_Pertanyaan penilaian berikutnya tetap menunggu jawaban Anda._`);
+      }
       const catatan = [baris.catatan, teks].filter(Boolean).join('; ');
       await ctx.store.updateWhere('Nilai Harian', (r) => r === baris || (r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL), { catatan });
       return balas(`📝 Catatan untuk *${baris.nama}* ditambahkan (tidak dikirim ke karyawan): ${teks}\n\n_Pertanyaan penilaian berikutnya tetap menunggu jawaban Anda._`);
