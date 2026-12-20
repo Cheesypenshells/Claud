@@ -66,7 +66,8 @@ export function bacaJawaban(teks) {
 
 async function tujuanPic(ctx, event) {
   const [tim, karyawan, grup] = await Promise.all(['Tim Event', 'Karyawan', 'Grup'].map((t) => ctx.store.all(t)));
-  const pic = tim.find((o) => o.kode_event === event.kode && o.peran === 'PIC')?.nama || event.pic;
+  const picTim = tim.filter((o) => o.kode_event === event.kode && o.peran === 'PIC' && o.status !== STATUS.BATAL);
+  const pic = (picTim.find((o) => sama(o.nama, event.pic)) || picTim[0])?.nama || event.pic; // PIC yang tertulis di Event diutamakan
   const k = karyawan.find((x) => sama(x.nama, pic) && x.nomor_wa);
   if (k) return { nomor: nomor62(k.nomor_wa), pic };
   const g = grup.find((x) => x.kode_event === event.kode && x.jenis === 'pengeluaran');

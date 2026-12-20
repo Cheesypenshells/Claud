@@ -15,7 +15,8 @@ const kunciAntre = (tujuan) => `nilaijob:${tujuan}`;
 
 // Ke mana pertanyaan dikirim: chat pribadi PIC event, atau grup pengeluaran kalau nomornya belum dikenal.
 async function tujuanPic(ctx, event) {
-  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.peran === 'PIC' && o.status !== STATUS.BATAL);
+  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.peran === 'PIC' && o.status !== STATUS.BATAL)
+    .sort((a, b) => Number(sama(b.nama, event.pic)) - Number(sama(a.nama, event.pic))); // PIC yang tertulis di Event lebih dulu
   const karyawan = await ctx.store.all('Karyawan');
   for (const o of tim) {
     const k = karyawan.find((x) => sama(x.nama, o.nama) && x.nomor_wa);
