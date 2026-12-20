@@ -1226,7 +1226,7 @@ export async function handlePesan(ctx, pesan) {
     if (jawabNilai) return jawabNilai;
   }
   // Reply ke foto dengan angka kecil tanpa satuan ("makan mama 38") = ribuan (38rb).
-  if (!cmd && pesan.kutipan?.foto && !parseMoney(teks) && /(^|\s)\d{1,3}(\s|$)/.test(teks)) {
+  if (!cmd && pesan.kutipan?.foto && !parseMoney(teks) && /(^|\s)\d{1,3}(\s|$)/.test(teks) && !/\b(tgl|tanggal|tg|hari|jam|pukul|bulan)\s*\d/i.test(teks)) { // angka tanggal ("tgl 20 dan 21") bukan ribuan
     pesan = { ...pesan, text: teks.replace(/(^|\s)(\d{1,3})(?=\s|$)/, '$1$2rb') };
     teks = pesan.text;
   }
