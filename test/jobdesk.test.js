@@ -12,3 +12,11 @@ test('anggotaKerja: pemanggang tetap event paling depan, jadi memegang tim booth
   assert.deepEqual(bagi.booth, ['ELGAN']);
   assert.deepEqual(bagi.gudang, ['Veri']);
 });
+
+test('waktuTutup: tutup_khusus per tanggal menggantikan jam tutup biasa (Natal/tahun baru 01.00 dini hari)', async () => {
+  const { waktuTutup } = await import('../src/absensi.js');
+  const e = { kota: 'SUMARECON BANDUNG', jam_tutup: '', tutup_khusus: '2026-12-25=01:00; 2026-12-31=01.00' };
+  assert.equal(waktuTutup(e, '2026-12-24').toISOString(), '2026-12-24T15:00:00.000Z'); // 22.00 WIB
+  assert.equal(waktuTutup(e, '2026-12-25').toISOString(), '2026-12-25T18:00:00.000Z'); // 01.00 WIB tanggal 26
+  assert.equal(waktuTutup(e, '2026-12-31').toISOString(), '2026-12-31T18:00:00.000Z');
+});

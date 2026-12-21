@@ -34,6 +34,7 @@ export const KOLOM = {
       k('kasir_antrian', 'Kasir Antrian', 120, { catatan: 'Nama orang yang memegang halaman kasir antrian (boleh lebih dari satu, pisahkan koma). Tidak mengubah peran/gaji. Diisi lewat #kasirnya Tiara' }),
       k('loading_in', 'Loading In (waktu)', 140, { catatan: 'YYYY-MM-DD HH:MM. Ditanyakan bot di grup tim, atau #loading 13 nov 22.00' }),
       k('lokasi_loading', 'Lokasi / Pintu Loading In', 220),
+      k('tutup_khusus', 'Jam Tutup Khusus', 220, { catatan: 'Tanggal tertentu yang tutupnya beda dari Jam Tutup. Format: 2026-12-25=01:00; 2026-12-31=01:00' }),
     ],
   },
   Transaksi: {

@@ -92,7 +92,9 @@ const jamKe = (tanggal, menit, zona) => {
 export const JAM_TUTUP_BAWAAN = '22:00';
 export function waktuTutup(event, tanggal) {
   const zona = zonaKota(event.kota);
-  const menit = bacaJam(event.jam_tutup) ?? bacaJam(JAM_TUTUP_BAWAAN);
+  // Tutup khusus per tanggal ("2026-12-25=01:00; 2026-12-31=01:00") menggantikan Jam Tutup event pada hari itu.
+  const khusus = String(event.tutup_khusus || '').split(/[;,\n]/).map((x) => x.trim().match(/^(\d{4}-\d{2}-\d{2})\s*=\s*(\d{1,2}[.:]\d{2})$/)).filter(Boolean).find((m) => m[1] === tanggal);
+  const menit = (khusus ? bacaJam(khusus[2]) : null) ?? bacaJam(event.jam_tutup) ?? bacaJam(JAM_TUTUP_BAWAAN);
   return new Date(jamKe(tanggal, menit, zona).getTime() + (menit < 5 * 60 ? 24 * 3600e3 : 0));
 }
 
