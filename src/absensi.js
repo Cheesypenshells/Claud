@@ -181,8 +181,11 @@ export function teksPengumuman(event, tanggal, aturan = []) {
 // PIC tidak perlu absen (datang & pulang): tidak diingatkan, tidak didenda, tidak dihitung belum absen.
 export const wajibAbsen = (o) => o.peran !== 'PIC';
 
-export async function timEvent(ctx, kode) {
-  return (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI');
+// Anggota tim yang belum selesai bertugas pada tanggal itu (kolom Selesai di Tim Event; kosong = sampai event selesai).
+// Tanggal Mulai sengaja tidak dipakai: loading-in sebelum hari pertama event tetap melibatkan tim.
+export const aktifPada = (o, tanggal) => !tanggal || !o.selesai || tanggal <= String(o.selesai);
+export async function timEvent(ctx, kode, tanggal = null) {
+  return (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI' && aktifPada(o, tanggal));
 }
 
 const nomor62 = (n) => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
@@ -222,7 +225,7 @@ export async function tugasAbsensi(ctx, sekarang = new Date()) {
     if (!st.batas && sekarang >= j.batas && sekarang < j.buka) {
       st.batas = true;
       const sudah = await absenHari(ctx, ev.kode, tanggal);
-      const belum = (await timEvent(ctx, ev.kode)).filter(wajibAbsen).filter((o) => !sudah.some((a) => sama(a.nama, o.nama)))
+      const belum = (await timEvent(ctx, ev.kode, tanggal)).filter(wajibAbsen).filter((o) => !sudah.some((a) => sama(a.nama, o.nama)))
         .filter((o) => { const b = batasOrang(j, aturan, o.nama, tanggal); return !b.bebas && b.batas <= sekarang; });
       if (belum.length) {
         for (const g of grupTim) {

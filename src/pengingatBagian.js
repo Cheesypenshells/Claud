@@ -10,7 +10,7 @@
 //   pulang  1 jam setelah closing (paling cepat 23.30)         yang belum #pulang
 
 import { STATUS } from './schema.js';
-import { jadwalHari, aturanHari, wajibAbsen, saatClosing, waktuTutup, tanggalSesiKasir, zonaKota, lokal } from './absensi.js';
+import { jadwalHari, aturanHari, wajibAbsen, aktifPada, saatClosing, waktuTutup, tanggalSesiKasir, zonaKota, lokal } from './absensi.js';
 import { tanggalClosing } from './stokHarian.js';
 import { tugasHariIni, BAGIAN } from './tugasHarian.js';
 
@@ -99,7 +99,7 @@ export async function tugasPengingatBagian(ctx, sekarang = new Date()) {
     }
     // 6) tagih #pulang: 1 jam setelah closing (paling cepat 23.30)
     if (slot('pulang', new Date(Math.max(closing.saat.getTime() + 60 * 60000, waktuWIB(tanggal, '23:30').getTime())))) {
-      const wajib = tim.filter((o) => o.kode_event === e.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI' && wajibAbsen(o)).map((o) => o.nama);
+      const wajib = tim.filter((o) => o.kode_event === e.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI' && aktifPada(o, tanggal) && wajibAbsen(o)).map((o) => o.nama);
       const hadir = [...new Set(tugas.map((t) => t.nama))].filter((n) => wajib.some((w) => sama(w, n)));
       const belum = hadir.filter((n) => !sudah('pulang', n));
       belum.forEach((n) => pribadi(n, `🏠 *${n}*, jangan lupa ketik *#pulang* di grup tim sebelum pulang ya.`));

@@ -10,6 +10,7 @@
 
 import { STATUS } from './schema.js';
 import { tanggalLokal, waktuLokal } from './util.js';
+import { aktifPada } from './absensi.js';
 import { teksCatatanPagi } from './catatanHarian.js';
 
 const balas = (text) => [{ text }];
@@ -63,8 +64,8 @@ export function bagiTugas(anggota, { kasir, pemanggang, hariKe = 0 } = {}) {
   return hasil;
 }
 
-export async function dataTim(ctx, event) {
-  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI');
+export async function dataTim(ctx, event, tanggal = null) {
+  const tim = (await ctx.store.all('Tim Event')).filter((o) => o.kode_event === event.kode && o.status !== STATUS.BATAL && o.status !== 'BERHENTI' && aktifPada(o, tanggal));
   return tim.filter((o) => o.peran !== 'PIC').map((o) => o.nama);
 }
 export const kasirEvent = (event) => String(event.kasir_antrian || '').split(',').map((x) => x.replace(/\s*\(\d+\)\s*$/, '').trim()).filter(Boolean).pop() || '';
@@ -142,7 +143,7 @@ export function lanjutkanTugas(sebelumnya, anggota, { kasir, pemanggang }) {
 }
 
 export async function buatTugas(ctx, event, tanggal, oleh = 'bot') {
-  const anggota = await dataTim(ctx, event);
+  const anggota = await dataTim(ctx, event, tanggal);
   const opsi = { kasir: kasirEvent(event), pemanggang: event.pemanggang };
   let daftar = null;
   let rows = [];

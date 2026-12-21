@@ -20,3 +20,12 @@ test('waktuTutup: tutup_khusus per tanggal menggantikan jam tutup biasa (Natal/t
   assert.equal(waktuTutup(e, '2026-12-25').toISOString(), '2026-12-25T18:00:00.000Z'); // 01.00 WIB tanggal 26
   assert.equal(waktuTutup(e, '2026-12-31').toISOString(), '2026-12-31T18:00:00.000Z');
 });
+
+test('aktifPada: anggota yang sudah selesai (Tim Event.selesai) tidak ikut hari sesudahnya', async () => {
+  const { aktifPada } = await import('../src/absensi.js');
+  const alam = { nama: 'Alam', mulai: '2026-12-18', selesai: '2026-12-19' };
+  assert.equal(aktifPada(alam, '2026-12-19'), true);
+  assert.equal(aktifPada(alam, '2026-12-20'), false);
+  assert.equal(aktifPada({ nama: 'Imam', mulai: '2026-12-18', selesai: '' }, '2027-01-02'), true);
+  assert.equal(aktifPada({ nama: 'Veri', mulai: '2026-12-21', selesai: '' }, '2026-12-20'), true); // loading-in sebelum mulai tetap ikut
+});
