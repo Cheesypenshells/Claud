@@ -1735,7 +1735,8 @@ test('penilaian harian di grup: reply pesan penutup "veri diganti 80" mengganti 
   const ganti = await kirim(G_KELUAR, OWNER, `${pertama.toLowerCase()} diganti 80`, { ...w, kutipan: { teks: akhir } });
   assert.match(ganti, /80/);
   assert.equal((await store.all('Nilai Harian')).filter((x) => x.nama === pertama && x.status !== 'BATAL')[0].poin, 80);
-  const tdk = await kirim(G_KELUAR, OWNER, 'tidak', { ...w, kutipan: { teks: akhir } });
+  // kutipan WhatsApp terpotong (tanpa kalimat kejadian/PR) tetap menutup sesi
+  const tdk = await kirim(G_KELUAR, OWNER, 'tidak', { ...w, kutipan: { teks: akhir.split('\n')[0].slice(0, 60) } });
   assert.match(tdk, /tidak ada kejadian/i);
   assert.match(tdk, /Lanjut penilaian 3 Nov/);
 });

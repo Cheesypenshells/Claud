@@ -204,7 +204,9 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Pesan konfirmasi yang memuat pertanyaan berikutnya: reply = jawaban untuk orang yang ditanyakan (bukan yang baru dikonfirmasi).
   const adaTanya = /Penilaian harian\s+[A-Z]{3}\d{2}-\d{2}[^\n]*\(\d+\/\d+\)|kejadian atau PR/.test(String(pesan.kutipan?.teks || '').replace(/[*_]/g, ''));
   const hanyaKejadian = /kejadian atau PR/.test(String(pesan.kutipan?.teks || '')) && !/\(\d+\/\d+\)/.test(String(pesan.kutipan?.teks || ''));
-  if (konf && (!adaTanya || (hanyaKejadian && /^\d/.test(teks))) && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
+  // Sesi sudah di pertanyaan terakhir (kejadian/PR): "tidak" / "aman" dst. menutupnya, reply ke pesan bot mana pun (kutipan WhatsApp sering terpotong).
+  const tutupKejadian = s?.tahap === 'kejadian' && /^(tidak|tdk|gak|ga|nggak|tidak ada|aman|nihil|-)[.!]*$/i.test(teks) && (pesan.pribadi || Boolean(pesan.kutipan));
+  if (konf && !tutupKejadian && (!adaTanya || (hanyaKejadian && /^\d/.test(teks))) && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
     const nama = konf[1].replace(/^[^\p{L}]+/u, '').trim();
     const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL).pop();
     if (baris) {
@@ -238,7 +240,7 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Balasan (reply) untuk pertanyaan bot yang lain (mis. "Cek jobdesk ...") bukan jawaban penilaian harian.
   if (pesan.kutipan?.teks && /Cek jobdesk|Cek stok|Bahan rusak|Sidak|Tindakan komplain/i.test(pesan.kutipan.teks) && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan.teks)) return null;
   // Di grup (pengeluaran) hanya balasan yang me-reply pesan penilaian, supaya catatan pengeluaran tidak tertukar.
-  if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk|penilaian berikutnya tetap menunggu|Tercatat di tabel KPI/i.test(pesan.kutipan?.teks || '')) {
+  if (!pesan.pribadi && !tutupKejadian && !/Penilaian harian|kejadian atau PR|Pesan untuk|penilaian berikutnya tetap menunggu|Tercatat di tabel KPI/i.test(pesan.kutipan?.teks || '')) {
     // Angka saja tanpa reply (mis. "80") sementara penilaian menunggu: beri petunjuk, jangan diam.
     if (!pesan.kutipan && /^(\d{1,3}|lewati)$/i.test(teks) && !s.tahap && s.daftar?.[s.i]) {
       return balas(`ℹ️ Penilaian *${s.daftar[s.i].nama}* (${tglPendek(s.tanggal)}) masih menunggu. Di grup, *reply* (geser/tekan lama) pesan pertanyaan "Penilaian harian ${s.kode} … ${s.daftar[s.i].nama}", lalu ketik nilai + catatan, contoh: *${/^\d/.test(teks) ? teks : '80'} rapi* (atau *lewati*). Atau jawab lewat chat pribadi ke bot tanpa perlu reply.`);
