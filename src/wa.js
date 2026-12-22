@@ -191,7 +191,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
           id: m.key.id,
           groupId,
           groupName: pribadi ? 'chat pribadi' : namaGrup.get(groupId),
-          senderId: pribadi ? angkaId(m.key.senderPn || m.key.remoteJidAlt || groupId) : angkaId(m.key.participantPn || m.key.participant),
+          senderId: pribadi ? angkaId(m.key.senderPn || m.key.remoteJidAlt || (String(groupId).endsWith('@lid') ? await sock.signalRepository?.lidMapping?.getPNForLID?.(groupId).catch(() => null) : null) || groupId) : angkaId(m.key.participantPn || m.key.participant),
           pribadi,
           senderName: m.pushName || '',
           text: teks,
@@ -204,6 +204,7 @@ export async function mulaiWhatsApp({ folderLogin, folderData = folderLogin, nom
           ambilFoto: adaFoto ? () => downloadMediaMessage(m, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage }) : null,
         };
         pencatat.tandai(m.key.id);
+        if (pribadi) console.log(`[WA] chat pribadi dari ${pesan.senderId} (${m.pushName || '-'}): ${String(teks).slice(0, 60)}`);
         await onPesan(pesan, (text) => kirim(groupId, text, m));
       }
     });
