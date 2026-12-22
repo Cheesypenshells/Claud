@@ -122,6 +122,11 @@ export async function tugasNilaiHarian(ctx, sekarang = new Date()) {
     for (const t of daftarTgl) ctx.sesi.set(`nilaiharian-kirim:${e.kode}:${t}`, { kirim: true });
     daftarTgl.push(tanggal);
     keluar.push(...(await mulaiNilaiHarian(ctx, e, daftarTgl, tujuan)));
+    // Dikirim ke chat pribadi PIC: kabari juga di grup pengeluaran supaya kelihatan kalau pesan pribadinya tidak sampai.
+    if (tujuan.nomor) {
+      const g = (await baca('Grup')).find((x) => x.kode_event === e.kode && x.jenis === 'pengeluaran');
+      if (g) keluar.push({ groupId: g.group_id, text: `📝 Penilaian harian ${e.kode} ${tanggal} sudah dikirim ke chat pribadi ${tujuan.pic || 'PIC'} (rahasia).\nBelum masuk? Buka chat pribadi ke bot, ketik *#nilaiharian* (atau *#nilaiharian semua* untuk hari yang terlewat).` });
+    }
   }
   return keluar;
 }
