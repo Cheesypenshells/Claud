@@ -999,6 +999,9 @@ async function jawabPanduJobdesk(ctx, pesan, isOwner) {
 
 // Chat pribadi dengan bot: hanya penilaian KPI (PIC/owner) dan perintah KPI owner; selain itu diabaikan.
 async function handlePribadi(ctx, pesan) {
+  // "#nilaihariansemua" / "#nilaiharian-semua" (tanpa spasi) = "#nilaiharian semua".
+  const rapi = (t) => String(t || '').replace(/^#nilaiharian[-_]?(semua|kemarin|susulan|lengkap)\b/i, '#nilaiharian $1');
+  pesan = { ...pesan, text: rapi(pesan.text) };
   const teks = String(pesan.text || '').trim();
   const cmd = parsePerintah(teks);
   const isOwner = ctx.ownerIds.has(pesan.senderId);
@@ -1080,7 +1083,8 @@ async function handlePribadi(ctx, pesan) {
 export async function handlePesan(ctx, pesan) {
   if (pesan.pribadi) return handlePribadi(ctx, pesan);
   ingatNama(ctx, pesan);
-  let teks = String(pesan.text || '').trim();
+  let teks = String(pesan.text || '').replace(/^\s*#nilaiharian[-_]?(semua|kemarin|susulan|lengkap)\b/i, '#nilaiharian $1').trim();
+  pesan = { ...pesan, text: teks };
   // "rekap" / "rekapnya" / "lihat rekap" saja (tanpa #) = #rekap.
   if (/^(lihat\s+|cek\s+|minta\s+)?(rekap|rekapan|rekapnya|rekap dong|rekap ya)[.!?]*$/i.test(teks)) {
     teks = '#rekap';

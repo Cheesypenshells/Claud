@@ -1767,3 +1767,9 @@ test('bot aktif menyuruh & menagih bagian: es batu getok, 1 jam sebelum buka, ta
   assert.equal((await pada('23:30')).length, 0); // #pulang ditagih 1 jam setelah kasir tutup
   assert.match((await pada('23:50')).find((x) => x.groupId).text, /Belum \*#pulang\*: Veri, Bima/);
 });
+
+test('#nilaihariansemua tanpa spasi dikenali sebagai #nilaiharian semua', async () => {
+  const { parsePerintah } = await import('../src/parsers.js');
+  const teks = '#nilaihariansemua'.replace(/^#nilaiharian[-_]?(semua|kemarin|susulan|lengkap)\b/i, '#nilaiharian $1');
+  assert.deepEqual(parsePerintah(teks).argumen, ['semua']);
+});
