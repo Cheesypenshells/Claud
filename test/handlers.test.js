@@ -1719,6 +1719,27 @@ test('penilaian harian di grup: reply ke konfirmasi "Nama: 75 → ..." menambah 
   assert.equal((await store.all('Nilai Harian')).find((x) => x.nama !== nama).poin, 60);
 });
 
+test('penilaian harian di grup: reply pesan penutup "veri diganti 80" mengganti nilai, lalu "tidak" menutup kejadian/PR dan lanjut hari berikutnya', async () => {
+  const { store, kirim, ctx } = setup();
+  const { mulaiNilaiHarian } = await import('../src/nilaiHarian.js');
+  await kirim(G_KELUAR, OWNER, `${BLOK_EVENT}\nSenior: Tiara, Bima`);
+  await kirim(G_TIM, OWNER, '#daftar event JMB26-11');
+  await kirim(G_KELUAR, OWNER, 'batal');
+  const ev = (await store.all('Event'))[0];
+  const w = { waktu: new Date('2026-11-03T22:05:00+07:00') };
+  const tanya = (await mulaiNilaiHarian(ctx, ev, ['2026-11-02', '2026-11-03'], { groupId: G_KELUAR }))[0].text;
+  const k1 = await kirim(G_KELUAR, OWNER, '75', { ...w, kutipan: { teks: tanya } });
+  const akhir = await kirim(G_KELUAR, OWNER, '60', { ...w, kutipan: { teks: k1 } });
+  assert.match(akhir, /ada kejadian atau PR/);
+  const pertama = (await store.all('Nilai Harian')).find((x) => x.poin === 75).nama;
+  const ganti = await kirim(G_KELUAR, OWNER, `${pertama.toLowerCase()} diganti 80`, { ...w, kutipan: { teks: akhir } });
+  assert.match(ganti, /80/);
+  assert.equal((await store.all('Nilai Harian')).filter((x) => x.nama === pertama && x.status !== 'BATAL')[0].poin, 80);
+  const tdk = await kirim(G_KELUAR, OWNER, 'tidak', { ...w, kutipan: { teks: akhir } });
+  assert.match(tdk, /tidak ada kejadian/i);
+  assert.match(tdk, /Lanjut penilaian 3 Nov/);
+});
+
 test('bot baru dinyalakan siang: pengingat pagi tidak dikirim sekaligus; hari bebas_laporan tidak memotong KPI laporan', async () => {
   const { store, kirim, ctx } = setup();
   await kirim(G_KELUAR, OWNER, `${BLOK_EVENT}\nJam buka: 10.00\nSenior: Tiara, Bima`);

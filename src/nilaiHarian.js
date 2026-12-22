@@ -202,8 +202,9 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Reply ke konfirmasi "Veri: 75 → Baik sekali / Tercatat di tabel KPI": angka = ganti nilai orang itu, teks saja = tambah catatannya.
   const konf = String(pesan.kutipan?.teks || '').replace(/[*_]/g, '').match(/([^\n:]+?):\s*(\d{1,3})\s*→[^\n]*[\s\S]*Tercatat di tabel KPI/);
   // Pesan konfirmasi yang memuat pertanyaan berikutnya: reply = jawaban untuk orang yang ditanyakan (bukan yang baru dikonfirmasi).
-  const adaTanya = /Penilaian harian\s+[A-Z]{3}\d{2}-\d{2}[^\n]*\(\d+\/\d+\)/.test(String(pesan.kutipan?.teks || '').replace(/[*_]/g, ''));
-  if (konf && !adaTanya && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
+  const adaTanya = /Penilaian harian\s+[A-Z]{3}\d{2}-\d{2}[^\n]*\(\d+\/\d+\)|kejadian atau PR/.test(String(pesan.kutipan?.teks || '').replace(/[*_]/g, ''));
+  const hanyaKejadian = /kejadian atau PR/.test(String(pesan.kutipan?.teks || '')) && !/\(\d+\/\d+\)/.test(String(pesan.kutipan?.teks || ''));
+  if (konf && (!adaTanya || (hanyaKejadian && /^\d/.test(teks))) && !/^(batal|lewati)$/i.test(teks) && s?.kode) {
     const nama = konf[1].replace(/^[^\p{L}]+/u, '').trim();
     const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && sama(r.nama, nama) && r.status !== STATUS.BATAL).pop();
     if (baris) {
@@ -222,6 +223,12 @@ export async function jawabNilaiHarian(ctx, pesan) {
       return balas(`📝 Catatan untuk *${baris.nama}* ditambahkan (tidak dikirim ke karyawan): ${teks}\n\n_Pertanyaan penilaian berikutnya tetap menunggu jawaban Anda._`);
     }
   }
+  // "veri diganti 80" / "ganti veri 80" / "veri jadi 80 alasan": ganti nilai orang yang sudah dinilai pada hari yang sedang berjalan.
+  const ganti = s?.kode && !/^(batal|lewati)$/i.test(teks) && (teks.match(/^(?:ganti\s+)?(\p{L}+)\s+(?:diganti|ganti|jadi|menjadi|=|:)?\s*(\d{1,3})\b\s*(.*)$/isu));
+  if (ganti && (pesan.pribadi || /Penilaian harian|Tercatat di tabel KPI|ditambahkan|kejadian atau PR/i.test(pesan.kutipan?.teks || ''))) {
+    const baris = (await ctx.store.all('Nilai Harian')).filter((r) => r.kode_event === s.kode && String(r.tanggal) === s.tanggal && r.status !== STATUS.BATAL && sama(String(r.nama).split(' ')[0], ganti[1])).pop();
+    if (baris) return nilaiDariKutipan(ctx, pesan, { kode: s.kode, tanggal: s.tanggal, nama: baris.nama }, `${ganti[2]} ${ganti[3] || baris.catatan || ''}`.trim());
+  }
   const kutip = bacaKutipanNilai(pesan.kutipan?.teks, pesan.waktu);
   if (kutip && !/^(batal|lewati)$/i.test(teks)) {
     const sesiIni = s && !s.tahap && s.kode === kutip.kode && s.tanggal === kutip.tanggal && sama(s.daftar?.[s.i]?.nama, kutip.nama);
@@ -231,7 +238,7 @@ export async function jawabNilaiHarian(ctx, pesan) {
   // Balasan (reply) untuk pertanyaan bot yang lain (mis. "Cek jobdesk ...") bukan jawaban penilaian harian.
   if (pesan.kutipan?.teks && /Cek jobdesk|Cek stok|Bahan rusak|Sidak|Tindakan komplain/i.test(pesan.kutipan.teks) && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan.teks)) return null;
   // Di grup (pengeluaran) hanya balasan yang me-reply pesan penilaian, supaya catatan pengeluaran tidak tertukar.
-  if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk/i.test(pesan.kutipan?.teks || '')) {
+  if (!pesan.pribadi && !/Penilaian harian|kejadian atau PR|Pesan untuk|penilaian berikutnya tetap menunggu|Tercatat di tabel KPI/i.test(pesan.kutipan?.teks || '')) {
     // Angka saja tanpa reply (mis. "80") sementara penilaian menunggu: beri petunjuk, jangan diam.
     if (!pesan.kutipan && /^(\d{1,3}|lewati)$/i.test(teks) && !s.tahap && s.daftar?.[s.i]) {
       return balas(`ℹ️ Penilaian *${s.daftar[s.i].nama}* (${tglPendek(s.tanggal)}) masih menunggu. Di grup, *reply* (geser/tekan lama) pesan pertanyaan "Penilaian harian ${s.kode} … ${s.daftar[s.i].nama}", lalu ketik nilai + catatan, contoh: *${/^\d/.test(teks) ? teks : '80'} rapi* (atau *lewati*). Atau jawab lewat chat pribadi ke bot tanpa perlu reply.`);
