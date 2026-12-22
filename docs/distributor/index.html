@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Distributor Oyster Fresh – Cheesy Pen Shells</title>
+<meta name="description" content="Pasokan oyster fresh untuk resto, reseller, dan industri: paket 10 kg, 50 kg, 100 kg dengan harga distributor. Cheesy Pen Shells.">
+<meta name="theme-color" content="#22348C">
+<meta property="og:title" content="Distributor Oyster Fresh – Cheesy Pen Shells">
+<meta property="og:description" content="Harga distributor untuk resto, reseller, dan industri. Rp 22.500 per kg, minimal order 10 kg.">
+<meta property="og:image" content="../img/oyster-fresh-box.jpg">
+<link rel="icon" href="../img/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Caveat:wght@700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{--navy:#22348C;--navy-tua:#16226A;--kuning:#F6B800;--kuning-muda:#FFF4CC;--kertas:#FAF8F3;--putih:#fff;--teks:#1A2050;--redup:#5F6690;--garis:#E4E3EC;--hijau:#0B8043;--merah:#C5221F;
+--judul:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--isi:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--skrip:"Caveat","Comic Sans MS",cursive;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--kertas);color:var(--teks);font-family:var(--isi);font-size:16px;line-height:1.55;padding-bottom:110px}
+img{max-width:100%;display:block}
+a{color:var(--navy);font-weight:700}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--kuning);outline-offset:3px;border-radius:8px}
+.bungkus{max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+.kepala{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
+.kepala .bungkus{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:12px}
+.kepala img{width:44px;height:44px}
+.kepala .merek{flex:1;line-height:1.05;min-width:0}
+.kepala b{display:block;font:800 22px var(--judul);letter-spacing:.04em}
+.kepala small{font:700 18px var(--skrip);color:var(--kuning)}
+.kepala a.kembali{color:#fff;background:rgba(255,255,255,.14);text-decoration:none;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px}
+.hero{margin:18px 0 0;background:var(--navy);color:#fff;border-radius:24px;overflow:hidden}
+.hero img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.hero div{padding:18px 18px 20px}
+.hero .atas{font:800 12px var(--isi);letter-spacing:.14em;text-transform:uppercase;color:var(--kuning)}
+.hero h1{font:800 40px/1 var(--judul);letter-spacing:.02em;margin:6px 0 8px;text-transform:uppercase}
+.hero p{margin:0;opacity:.94}
+h2{font:800 28px/1.05 var(--judul);color:var(--navy);margin:26px 0 6px;text-transform:uppercase}
+.sub{color:var(--redup);margin:0 0 12px}
+.untuk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.untuk div{background:var(--kuning-muda);border-radius:14px;padding:10px 8px;text-align:center;font-weight:800;font-size:14px;line-height:1.2}
+.kartu{background:#fff;border:2px solid transparent;border-radius:22px;box-shadow:0 6px 20px rgba(34,52,140,.1);overflow:hidden;margin-top:14px}
+.kartu.sudah{border-color:var(--kuning)}
+.wildtag{position:absolute;top:10px;left:10px;background:#22348c;color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.kartu .foto{position:relative;aspect-ratio:16/9;background:var(--kuning-muda);overflow:hidden}
+.kartu .foto img{width:100%;height:100%;object-fit:cover}
+.kartu .isi{padding:14px 16px 16px}
+.tag{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;padding:2px 12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.kartu h3{font:800 24px/1.1 var(--judul);color:var(--navy);margin:8px 0 4px;text-transform:uppercase}
+.kartu p{margin:0;color:var(--redup);font-size:14.5px}
+.hrg{font:800 34px/1 var(--judul);color:var(--navy);margin-top:12px}
+.hrg small{font:700 13px var(--isi);color:var(--redup)}
+.perkg{display:inline-block;margin-top:4px;background:var(--kuning-muda);border-radius:10px;padding:2px 10px;font-weight:800;font-size:13px;color:#7a5600}
+.stok{font-size:13px;font-weight:800;margin-top:4px}.stok.sedikit{color:var(--merah)}.stok.ok{color:var(--hijau)}
+.beli{display:flex;gap:10px;align-items:center;margin-top:12px}
+.lg{display:flex;align-items:center;border:2px solid var(--garis);border-radius:14px;overflow:hidden;background:#fff}
+.lg button{width:44px;height:46px;border:0;background:#fff;font-size:22px;font-weight:800;color:var(--navy)}
+.lg output{min-width:34px;text-align:center;font-weight:800}
+.masuk{flex:1;min-height:48px;border:0;border-radius:14px;background:var(--navy);color:#fff;font-weight:800;font-size:15px}
+.masuk:hover{background:var(--navy-tua)}.masuk[disabled]{background:var(--garis);color:var(--redup);cursor:not-allowed}
+.hubungi{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;min-height:46px;border-radius:14px;border:2px solid var(--navy);background:#fff;color:var(--navy);text-decoration:none;font-weight:800}
+.catatan{background:var(--kuning-muda);border-radius:16px;padding:14px 16px;margin-top:16px;font-size:15px}
+.catatan ul{margin:6px 0 0;padding-left:20px}
+.galat{background:#FDECEA;color:var(--merah);border-radius:14px;padding:12px 14px;margin-top:14px;font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--garis);box-shadow:0 -6px 20px rgba(22,34,106,.12);z-index:25;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bar[hidden]{display:none}
+.bar .bungkus{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}
+.bar .info{flex:1;line-height:1.15}.bar small{color:var(--redup);font-weight:700}.bar b{display:block;font:800 24px var(--judul);color:var(--navy)}
+.bar a{background:var(--kuning);color:var(--navy-tua);text-decoration:none;font-weight:800;border-radius:14px;padding:13px 16px;white-space:nowrap}
+footer{margin-top:30px;text-align:center;color:var(--redup);font-size:14px}
+footer img{width:44px;margin:0 auto 6px}
+</style>
+</head>
+<body>
+<header class="kepala"><div class="bungkus"><img src="../img/logo-putih.png" alt="" onerror="this.src='../img/logo.png'"><div class="merek"><b>CHEESY PEN SHELLS</b><small>Distributor oyster fresh</small></div><a class="kembali" href="../">← Menu biasa</a></div></header>
+
+<main class="bungkus">
+  <section class="hero">
+    <img src="../img/oyster-fresh-box.jpg" alt="Oyster fresh dalam box styrofoam Wild Oyster">
+    <div>
+      <span class="atas">Untuk resto · reseller · industri</span>
+      <h1>Pasokan Oyster Fresh Skala Besar</h1>
+      <p>Oyster mentah segar dari laut, dikemas dingin dalam box. Harga khusus distributor, tinggal pilih paket dan pesan online.</p>
+    </div>
+  </section>
+  <div class="untuk"><div>🍽️<br>Restoran &amp; kafe</div><div>🤝<br>Reseller</div><div>🏭<br>Industri</div></div>
+
+  <div class="catatan"><b>🦪 Oyster Wild</b><br>Oyster yang dicari langsung oleh nelayan kami di perairan <b>Brebes</b> yang jernih dan dipenuhi hutan mangrove. Cheesy Pen Shells punya tambak sendiri di sana, jadi asal-usul oyster jelas.</div>
+  <div class="catatan"><b>🌱 Oyster Farm (segera hadir)</b><br>Berasal dari <b>bibit pilihan</b> yang dikembangkan dan dibudidayakan dengan sistem <b>flip cage</b>, salah satu metode budidaya oyster paling modern saat ini. Hasilnya bentuk sama dan seragam, cangkang lebih kuat dan lebih bersih. Harga lebih mahal dari oyster wild. Belum rilis; kabari admin kalau berminat.</div>
+
+  <h2>Paket &amp; harga distributor</h2>
+  <p class="sub"><b>Mulai Rp 22.500 per kg · minimal order 10 kg.</b> Ukuran besar, 5–7 biji per kg (estimasi 50–70 biji per 10 kg). Pilih kategori sesuai kebutuhan, jumlahnya bisa dikali.</p>
+  <div id="daftar"><p class="sub">Memuat paket…</p></div>
+
+  <div class="catatan" id="infoKemasan"><b>Pilihan kemasan</b>
+    <ul>
+      <li><b>Karung: gratis, khusus pembelian minimal 50 kg</b> (di bawah 50 kg wajib styrofoam). Ada risiko oyster rusak kalau perjalanan jauh dan siang hari.</li>
+      <li><b>Styrofoam: +<span id="hargaStyro10">Rp 35.000</span> untuk 10 kg, +<span id="hargaStyro">Rp 100.000</span> untuk <span id="perStyro">50</span> kg, +<span id="hargaStyro100">Rp 200.000</span> untuk 100 kg.</b> Berlaku kelipatan. Lebih aman untuk perjalanan jauh.</li>
+      <li><b>Di atas 100 kg, atau beli bulanan / untuk stok:</b> harga bisa dinegosiasikan, silakan hubungi admin lewat WhatsApp (open for discussion).</li>
+      <li>Pilih kemasan di keranjang saat memesan, atau konsultasikan dulu dengan admin.</li>
+    </ul>
+  </div>
+  <div class="catatan"><b>Cara kerja</b>
+    <ul>
+      <li>Pilih paket dan jumlah, isi alamat pengiriman, lalu transfer (ada kode unik di 3 digit terakhir).</li>
+      <li>Unggah bukti transfer. Admin memverifikasi, pesanan masuk antrean <b>PO</b>, lalu dikirim dengan link pantau kurir.</li>
+      <li>Butuh jumlah lebih besar, kontrak rutin, atau harga khusus reseller? Hubungi admin lewat WhatsApp.</li>
+    </ul>
+  </div>
+  <a class="hubungi" id="waAdmin" href="https://wa.me/6287766444003?text=Halo%20Cheesy%20Pen%20Shells%2C%20saya%20tertarik%20menjadi%20reseller%20%2F%20pembeli%20oyster%20fresh%20dalam%20jumlah%20besar." target="_blank" rel="noopener">💬 Tanya admin / minta penawaran khusus</a>
+  <footer><img src="../img/logo.png" alt="">Cheesy Pen Shells · @cheesypenshells<br><a href="../">Menu untuk pembeli biasa</a> · <a href="../pesan/#/lacak">Lacak pesanan</a></footer>
+</main>
+
+<div class="bar" id="bar" hidden><div class="bungkus"><div class="info"><small id="barJumlah">0 paket</small><b id="barTotal">Rp 0</b></div><a href="../pesan/#/keranjang">Lanjut ke pemesanan →</a></div></div>
+
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/macros/s/AKfycbzShLEvpvRQ9sxlJXi9GhGgDbo3EkxVsLLRsU1YEPPBV6m44cL-nLLVDvp1wEYpekBDgA/exec';
+var $ = function (id) { return document.getElementById(id); };
+var katalog = null, keranjang = {};
+function baca(k, a) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? a : v; } catch (e) { return a; } }
+function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+keranjang = baca('cps_keranjang', {});
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function foto(f) { f = String(f || ''); return /^https?:\/\//i.test(f) ? f : '../img/' + (f || 'oyster-fresh-box.jpg').replace(/[^A-Za-z0-9._-]/g, ''); }
+function kg(p) { var m = String(p.satuan + ' ' + p.nama).match(/(\d+(?:[.,]\d+)?)\s*kg/i); return m ? Number(m[1].replace(',', '.')) : 0; }
+function distributor(p) { return /distributor/i.test(p.kategori); }
+function produk(kode) { return katalog && katalog.produk.filter(function (p) { return p.kode === kode; })[0]; }
+function jumlah() { return Object.keys(keranjang).reduce(function (a, k) { return a + keranjang[k]; }, 0); }
+function total() { return Object.keys(keranjang).reduce(function (a, k) { var p = produk(k); return a + (p ? p.harga * keranjang[k] : 0); }, 0); }
+function bersih() { Object.keys(keranjang).forEach(function (k) { var p = produk(k); if (!p || p.harga <= 0 || p.habis || keranjang[k] < 1) delete keranjang[k]; }); simpan('cps_keranjang', keranjang); }
+function segarkan() {
+  var n = jumlah(); $('bar').hidden = n === 0;
+  $('barJumlah').textContent = n + ' paket di keranjang'; $('barTotal').textContent = rp(total());
+  document.querySelectorAll('.kartu[data-kode]').forEach(function (k) { k.classList.toggle('sudah', !!keranjang[k.getAttribute('data-kode')]); });
+}
+function kartu(p) {
+  var stok = p.stok === null || p.stok === undefined ? '' : (p.habis ? '<div class="stok sedikit">Stok habis</div>' : (p.stok <= 3 ? '<div class="stok sedikit">Sisa ' + p.stok + ' paket</div>' : '<div class="stok ok">Stok tersedia</div>'));
+  var sedia = p.harga > 0 && !p.habis && katalog.buka, jml = keranjang[p.kode] || 0, berat = kg(p);
+  var perkg = p.harga > 0 && berat ? '<span class="perkg">≈ ' + rp(p.harga / berat) + ' / kg</span>' : '';
+  return '<article class="kartu' + (jml ? ' sudah' : '') + '" data-kode="' + esc(p.kode) + '"><div class="foto"><span class="wildtag">🦪 Oyster Wild</span><img src="' + esc(foto(p.foto)) + '" alt="' + esc(p.nama) + '" loading="lazy" onerror="this.onerror=null;this.src=\'../img/oyster-fresh-box.jpg\'"></div>' +
+    '<div class="isi"><span class="tag">Distributor</span><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p>' +
+    '<div class="hrg">' + (p.harga > 0 ? rp(p.harga) + ' <small>/ ' + esc(p.satuan || 'paket') + '</small>' : '<small>Harga distributor: tanya admin</small>') + '</div>' + perkg + stok +
+    (sedia ? '<div class="beli"><div class="lg"><button type="button" data-a="kurang" aria-label="Kurangi">−</button><output>' + (jml || 1) + '</output><button type="button" data-a="tambah" aria-label="Tambah">+</button></div><button type="button" class="masuk" data-a="beli">' + (jml ? 'Perbarui (' + jml + ')' : '+ Masukkan keranjang') + '</button></div>'
+      : '<div class="beli"><button type="button" class="masuk" disabled>' + (p.habis ? 'Stok habis' : (katalog.buka ? 'Harga segera dibuka' : 'Pemesanan ditutup')) + '</button></div>') + '</div></article>';
+}
+function gambar() {
+  var el = $('daftar');
+  var list = katalog ? katalog.produk.filter(distributor).sort(function (a, b) { return kg(a) - kg(b); }) : [];
+  el.innerHTML = list.length ? list.map(kartu).join('') : '<div class="galat">' + (katalog ? 'Paket distributor belum tersedia. Hubungi admin lewat WhatsApp.' : 'Katalog belum bisa dimuat. Coba lagi, atau hubungi admin lewat WhatsApp.') + '</div>';
+  segarkan();
+}
+$('daftar').addEventListener('click', function (e) {
+  var t = e.target.closest('button[data-a]'); if (!t) return;
+  var k = t.closest('.kartu'), kode = k.getAttribute('data-kode'), out = k.querySelector('output'), p = produk(kode);
+  var n = Number(out.textContent) || 1, maks = Math.min(20, p && p.stok !== null && p.stok !== undefined ? p.stok : 20);
+  if (t.dataset.a === 'kurang') out.textContent = Math.max(1, n - 1);
+  if (t.dataset.a === 'tambah') out.textContent = Math.min(maks, n + 1);
+  if (t.dataset.a === 'beli') { keranjang[kode] = n; simpan('cps_keranjang', keranjang); t.textContent = 'Perbarui (' + n + ')'; segarkan(); }
+});
+fetch(API + '?p=toko').then(function (r) { return r.text(); }).then(function (t) {
+  var j = JSON.parse(t); if (!j || !j.ok) throw new Error('x');
+  katalog = j.data; if (katalog.adminWa) $('waAdmin').href = 'https://wa.me/' + katalog.adminWa + '?text=' + encodeURIComponent('Halo Cheesy Pen Shells, saya tertarik menjadi reseller / pembeli oyster fresh dalam jumlah besar.');
+  if (katalog.styroHarga) { $('hargaStyro').textContent = rp(katalog.styroHarga); $('hargaStyro100').textContent = rp(katalog.styroHarga * 2); } if (katalog.styroHarga10) $('hargaStyro10').textContent = rp(katalog.styroHarga10); if (katalog.styroPerKg) $('perStyro').textContent = katalog.styroPerKg;
+  bersih(); gambar();
+}).catch(function () { gambar(); });
+})();
+</script>
+</body>
+</html>
