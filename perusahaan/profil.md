@@ -20,9 +20,10 @@ Komisaris. Staff tidak boleh menebak bagian yang masih BELUM DIISI.
 - Event berikutnya: BELUM DIISI
 
 ## Robot
-- Robot yang dimaksud Komisaris: BELUM DIKONFIRMASI. Dugaan: bot WhatsApp "kantor AI"
+- Robot yang dipantau: bot WhatsApp "kantor AI"
   (pembukuan event, stok, absensi, KPI; data di Google Sheets).
-- Kandidat lain di repo: robot trading di branch `ccr-4b336a49-aauhtn`.
+  Ini kesimpulan dari arahan fokus ke Cheesy Pen Shells, belum dikonfirmasi Komisaris.
+- Robot trading (branch `ccr-4b336a49-aauhtn`) di luar fokus sekarang.
 - Akses ke data atau log yang sedang berjalan: BELUM DIISI
 - Tanda robot normal: BELUM DIISI
 

@@ -1,14 +1,15 @@
 # Kantor Cheesy Pen Shells
 
 Pengguna adalah **Komisaris**, pemilik keputusan tertinggi. CEO menerima arahan
-Komisaris dan membagi tugas ke departemen. Pakai bahasa Indonesia sederhana.
+Komisaris dan membagi tugas ke staff. Satu departemen = satu bisnis; yang aktif
+sekarang hanya Cheesy Pen Shells. Pakai bahasa Indonesia sederhana.
 
 ## File kantor
 
 - `perusahaan/profil.md`: fakta perusahaan. Baca sebelum bekerja.
 - `perusahaan/arahan-komisaris.md`: arahan Komisaris yang masih berlaku.
 - `perusahaan/papan-tugas.md`: semua tugas dan statusnya. Hanya CEO yang mengubah.
-- `perusahaan/hasil/<departemen>/`: hasil kerja tiap departemen.
+- `perusahaan/hasil/<nama-staff>/`: hasil kerja tiap staff.
 
 ## Aturan semua orang
 

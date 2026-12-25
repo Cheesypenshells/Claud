@@ -16,4 +16,4 @@ cara kerja.
 
 Jangan mengorbankan mutu demi cepat. Nilai hanya dari bukti; kalau catatan waktu tidak
 ada, bilang tidak bisa dinilai. Jangan mengubah file. Lapor ke CEO: kondisi tiap
-departemen yang punya tugas, hambatan utama, dan saran.
+staff yang punya tugas, hambatan utama, dan saran.
