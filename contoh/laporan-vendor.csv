@@ -1,0 +1,4 @@
+Tanggal Transaksi,ID Transaksi,Nominal,Status
+25/12/2026 10:05,TRX001,"44.000",Berhasil
+25/12/2026 10:22,TRX002,"18.000",Berhasil
+25/12/2026 10:40,TRX003,"25.000",Gagal
