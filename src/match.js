@@ -1,3 +1,5 @@
+import { kitchenAlerts } from './kitchen.js';
+
 // Inti anti-fraud: mencocokkan pesanan dengan uang yang terbukti masuk.
 export const WINDOW = 15 * 60 * 1000;
 
@@ -51,8 +53,8 @@ const rp = (n) => 'Rp' + Math.abs(n).toLocaleString('id-ID');
 // Peringatan dihitung dari data setiap kali dibuka, jadi hilang sendiri saat uangnya ternyata ada.
 export function alerts(db, orgId, eventId) {
   const out = [];
-  const add = (level, type, key, r, amount, text) =>
-    out.push({ level, type, key, tenant: r.tenant, user: r.user ?? null, code: r.code ?? null, at: r.at, amount, text });
+  const add = (level, type, key, r, amount, text, unit = null) =>
+    out.push({ level, type, key, tenant: r.tenant, user: r.user ?? null, code: r.code ?? null, at: r.at, amount, unit, text });
 
   for (const r of db.all(
     `SELECT o.*, t.name tenant, u.name user, o.created_at at FROM orders o
@@ -96,6 +98,8 @@ export function alerts(db, orgId, eventId) {
     else add('sedang', 'Batal padahal dibayar', `batal:${r.id}`, r, r.total,
       `Pesanan dibatalkan tetapi uangnya sudah diterima. Alasan: ${r.void_reason ?? '-'}`);
   }
+
+  kitchenAlerts(db, orgId, eventId, add);
 
   const seen = new Map(db.all(
     `SELECT r.*, u.name by FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.org_id = ?`, orgId).map((r) => [r.key, r]));

@@ -54,3 +54,7 @@ th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertic
 .state.wait, .state.claim { background: var(--warn-bg); color: var(--warn); } .state.ok { background: var(--ok-bg); color: var(--ok); } .state.bad { background: var(--bad-bg); color: var(--bad); }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 8px; max-width: 92vw; } #toast:empty { display: none; }
 @media (max-width: 760px) { .pos { grid-template-columns: 1fr; } }
+.queue { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+.queue .card { display: flex; flex-direction: column; gap: 10px; } .queue .cooking { border-color: var(--brand); border-width: 2px; }
+.queue .head { display: flex; justify-content: space-between; align-items: baseline; } .queue .big { font-size: 2rem; line-height: 1; }
+.queue ul { margin: 0; padding-left: 18px; flex: 1; } code { overflow-wrap: anywhere; }

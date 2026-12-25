@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { sha256, token, hashPassword, checkPassword, encrypt, decrypt } from './security.js';
 import { parseCsv, guessColumns, readTransactions, parseTime } from './csv.js';
 import { rematch, alerts } from './match.js';
+import { stockPeriods } from './kitchen.js';
 import { midtrans, applyGateway } from './midtrans.js';
 
 const SESSION_MS = 14 * 24 * 3600 * 1000;
@@ -137,14 +138,22 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
   on('GET', '/api/audit', ['eo'], ({ u }) => db.all(
     'SELECT a.action, a.detail, a.at, u.name user FROM audit a LEFT JOIN users u ON u.id = a.user_id WHERE a.org_id = ? ORDER BY a.id DESC LIMIT 100', u.org_id));
 
+  const materialFor = (t, id) => {
+    const m = db.get('SELECT * FROM materials WHERE id = ? AND tenant_id = ?', Number(id) || 0, t.id);
+    if (!m) throw new Bad('Bahan tidak ditemukan', 404);
+    return m;
+  };
+
   // ---- menu ----
   on('GET', '/api/products', ['eo', 'tenant', 'kasir'], ({ u, q }) =>
-    db.all('SELECT id, name, price FROM products WHERE tenant_id = ? AND active = 1 ORDER BY name', tenantFor(u, q.get('tenant')).id));
+    db.all('SELECT id, name, price, pieces, (SELECT name FROM materials m WHERE m.id = material_id) material FROM products WHERE tenant_id = ? AND active = 1 ORDER BY name', tenantFor(u, q.get('tenant')).id));
   on('POST', '/api/products', ['eo', 'tenant'], ({ u, body }) => {
     const t = tenantFor(u, body.tenant_id);
     const name = str(body.name, 'Nama produk'), price = int(body.price, 'Harga', 1);
     audit(u, 'tambah produk', `${t.name}: ${name} Rp${price}`);
-    return { id: db.insert('INSERT INTO products (tenant_id, name, price) VALUES (?,?,?)', t.id, name, price) };
+    const m = body.material_id ? materialFor(t, body.material_id) : null;
+    return { id: db.insert('INSERT INTO products (tenant_id, name, price, material_id, pieces) VALUES (?,?,?,?,?)',
+      t.id, name, price, m?.id ?? null, m ? int(body.pieces, 'Isi per porsi', 1, 10000) : null) };
   });
   on('POST', '/api/products/:id/hapus', ['eo', 'tenant'], ({ u, p }) => {
     const x = db.get('SELECT * FROM products WHERE id = ?', p[0]);
@@ -181,7 +190,7 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
   on('GET', '/api/orders', ['eo', 'tenant', 'kasir'], ({ u, q }) => {
     const eo = u.role === 'eo';
     const rows = db.all(
-      `SELECT o.id, o.code, o.total, o.method, o.status, o.vendor_ref, o.created_at, o.void_reason, t.name tenant, u.name user,
+      `SELECT o.id, o.queue_no, o.code, o.total, o.method, o.status, o.vendor_ref, o.created_at, o.void_reason, t.name tenant, u.name user,
        (SELECT group_concat(i.qty || 'x ' || i.name, ', ') FROM order_items i WHERE i.order_id = o.id) items
        FROM orders o JOIN tenants t ON t.id = o.tenant_id JOIN users u ON u.id = o.user_id
        WHERE o.org_id = ? AND t.${eo ? 'event_id' : 'id'} = ? ORDER BY o.id DESC LIMIT 200`,
@@ -195,7 +204,7 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
     const items = body.items.map((i) => {
       const x = db.get('SELECT * FROM products WHERE id = ? AND tenant_id = ? AND active = 1', int(i.id, 'Produk', 1), t.id);
       if (!x) throw new Bad('Produk tidak ditemukan. Muat ulang halaman.');
-      return { name: x.name, price: x.price, qty: int(i.qty, 'Jumlah', 1, 999) };
+      return { name: x.name, price: x.price, material_id: x.material_id, pieces: x.pieces, qty: int(i.qty, 'Jumlah', 1, 999) };
     });
     const total = items.reduce((s, i) => s + i.price * i.qty, 0);
     const status = { qris: 'menunggu', vendor: 'diklaim', tunai: 'lunas' }[body.method];
@@ -206,10 +215,13 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
     const ref = body.vendor_ref ? str(body.vendor_ref, 'Nomor referensi') : null;
     const now = Date.now(), code = `P${now.toString(36)}${crypto.randomBytes(4).toString('hex')}`.toUpperCase();
     const id = db.tx(() => {
+      // Nomor antrian mulai lagi dari 1 setiap hari (jam lokal event).
+      const day = 86400000, dayStart = Math.floor((now + t.tz * 3600000) / day) * day - t.tz * 3600000;
+      const queueNo = db.get('SELECT COALESCE(MAX(queue_no), 0) + 1 n FROM orders WHERE tenant_id = ? AND created_at >= ?', t.id, dayStart).n;
       const oid = db.insert(
-        `INSERT INTO orders (org_id, tenant_id, user_id, shift_id, code, total, method, status, vendor_ref, created_at, paid_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        u.org_id, t.id, u.id, shift?.id ?? null, code, total, body.method, status, body.method === 'vendor' ? ref : null, now, status === 'lunas' ? now : null);
-      for (const i of items) db.run('INSERT INTO order_items VALUES (?,?,?,?)', oid, i.name, i.price, i.qty);
+        `INSERT INTO orders (org_id, tenant_id, user_id, shift_id, code, total, method, status, vendor_ref, created_at, paid_at, queue_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        u.org_id, t.id, u.id, shift?.id ?? null, code, total, body.method, status, body.method === 'vendor' ? ref : null, now, status === 'lunas' ? now : null, queueNo);
+      for (const i of items) db.run('INSERT INTO order_items (order_id, name, price, qty, material_id, pieces) VALUES (?,?,?,?,?,?)', oid, i.name, i.price, i.qty, i.material_id, i.pieces);
       if (body.method === 'vendor') rematch(db, t.id);
       return oid;
     });
@@ -231,7 +243,7 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
       if (gw) try { applyGateway(db, o, await gw.status(o.code)); } catch (e) { console.error('Cek status gagal:', e.message); }
       o = orderFor(u, p[0]);
     }
-    return { id: o.id, code: o.code, total: o.total, method: o.method, status: o.status, qr_url: o.qr_url };
+    return { id: o.id, queue_no: o.queue_no, code: o.code, total: o.total, method: o.method, status: o.status, qr_url: o.qr_url };
   });
   on('POST', '/api/orders/:id/batal', ['eo', 'tenant', 'kasir'], ({ u, p, body }) => {
     const reason = str(body.reason, 'Alasan', 200);
@@ -249,6 +261,89 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
     const o = orderFor(u, p[0]);
     if (o.method !== 'qris' || orgOf(u.org_id).gateway !== 'simulasi') throw new Bad('Bukan pesanan simulasi');
     applyGateway(db, o, { state: 'masuk', ref: 'SIM-' + o.code, amount: o.total, at: Date.now() });
+    return {};
+  });
+
+  // ---- bahan, antrian dapur, stok ----
+  const all3 = ['eo', 'tenant', 'kasir'];
+  // Hanya pesanan yang sudah dibayar (atau dicatat lewat QR vendor) yang masuk antrian dapur.
+  const QUEUE = `o.queue_no IS NOT NULL AND o.cook_end IS NULL AND o.status IN ('lunas','diklaim')`;
+  on('GET', '/api/materials', all3, ({ u, q }) => db.all('SELECT id, name FROM materials WHERE tenant_id = ? ORDER BY name', tenantFor(u, q.get('tenant')).id));
+  on('POST', '/api/materials', ['eo', 'tenant'], ({ u, body }) => {
+    const t = tenantFor(u, body.tenant_id), name = str(body.name, 'Nama bahan', 60);
+    if (db.get('SELECT 1 FROM materials WHERE tenant_id = ? AND lower(name) = lower(?)', t.id, name)) throw new Bad('Bahan itu sudah ada');
+    audit(u, 'tambah bahan', `${t.name}: ${name}`);
+    return { id: db.insert('INSERT INTO materials (tenant_id, name) VALUES (?,?)', t.id, name) };
+  });
+  on('GET', '/api/dapur', ['kasir'], ({ u }) => db.all(
+    `SELECT o.id, o.queue_no, o.created_at, o.cook_start, c.name cook FROM orders o LEFT JOIN users c ON c.id = o.cook_by
+     WHERE o.tenant_id = ? AND ${QUEUE} ORDER BY o.id`, u.tenant_id)
+    .map((o) => ({ ...o, items: db.all(`SELECT i.name, i.qty, i.pieces * i.qty pieces, m.name material FROM order_items i LEFT JOIN materials m ON m.id = i.material_id WHERE i.order_id = ?`, o.id) })));
+  on('POST', '/api/orders/:id/masak', ['kasir'], ({ u, p, body }) => {
+    const o = orderFor(u, p[0]), now = Date.now();
+    const r = body.aksi === 'mulai'
+      ? db.run(`UPDATE orders AS o SET cook_start = ?, cook_by = ? WHERE o.id = ? AND o.cook_start IS NULL AND ${QUEUE}`, now, u.id, o.id)
+      : db.run(`UPDATE orders AS o SET cook_end = ? WHERE o.id = ? AND o.cook_start IS NOT NULL AND ${QUEUE}`, now, o.id);
+    if (!r.changes) throw new Bad('Pesanan ini sudah berubah. Muat ulang antrian.', 409);
+    return {};
+  });
+  on('POST', '/api/dapur/ekstra', ['kasir'], ({ u, body }) => {
+    const m = materialFor(tenantFor(u, u.tenant_id), body.material_id);
+    db.run('INSERT INTO extras (tenant_id, material_id, user_id, pieces, reason, at) VALUES (?,?,?,?,?,?)',
+      u.tenant_id, m.id, u.id, int(body.pieces, 'Jumlah', 1, 100000), str(body.reason, 'Alasan', 200), Date.now());
+    return {};
+  });
+  on('POST', '/api/stok', ['kasir', 'tenant'], ({ u, body }) => {
+    const m = materialFor(tenantFor(u, u.tenant_id), body.material_id), pieces = int(body.pieces, 'Jumlah', body.kind === 'masuk' ? 1 : 0, 1e6);
+    if (!['hitung', 'masuk'].includes(body.kind)) throw new Bad('Jenis stok tidak dikenal');
+    return db.tx(() => {
+      // Hitungan di tengah masakan pasti selisih, jadi antrian bahan ini harus kosong dulu.
+      if (body.kind === 'hitung' && db.get(`SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.tenant_id = ? AND i.material_id = ? AND ${QUEUE}`, u.tenant_id, m.id))
+        throw new Bad(`Selesaikan dulu antrian ${m.name} sebelum menghitung stok`);
+      db.run('INSERT INTO stock (tenant_id, material_id, user_id, kind, pieces, at) VALUES (?,?,?,?,?,?)', u.tenant_id, m.id, u.id, body.kind, pieces, Date.now());
+      return {};
+    });
+  });
+  on('GET', '/api/dapur/riwayat', ['eo', 'tenant'], ({ u, q }) => {
+    const scope = u.role === 'eo' ? ['t.event_id', eventFor(u, q.get('event')).id] : ['t.id', u.tenant_id];
+    return {
+      cooked: db.all(`SELECT o.queue_no, o.code, o.cook_start, o.cook_end, c.name cook, t.name tenant,
+        (SELECT group_concat(i.qty || 'x ' || i.name || COALESCE(' (' || (i.qty * i.pieces) || ' ' || m.name || ')', ''), ', ') FROM order_items i LEFT JOIN materials m ON m.id = i.material_id WHERE i.order_id = o.id) items
+        FROM orders o JOIN tenants t ON t.id = o.tenant_id JOIN users c ON c.id = o.cook_by WHERE ${scope[0]} = ? ORDER BY o.cook_start DESC LIMIT 100`, scope[1]),
+      extras: db.all(`SELECT x.at, x.pieces, x.reason, m.name material, c.name user, t.name tenant FROM extras x JOIN materials m ON m.id = x.material_id
+        JOIN users c ON c.id = x.user_id JOIN tenants t ON t.id = x.tenant_id WHERE ${scope[0]} = ? ORDER BY x.id DESC LIMIT 100`, scope[1]),
+      stock: stockPeriods(db, ...scope).reverse().slice(0, 100),
+    };
+  });
+
+  // ---- kamera ----
+  on('GET', '/api/cameras', ['eo'], ({ u, q }) => db.all(
+    `SELECT c.id, c.name, c.last_seen, t.name tenant FROM cameras c JOIN tenants t ON t.id = c.tenant_id
+     WHERE t.event_id = ? AND c.token_hash IS NOT NULL ORDER BY c.id`, eventFor(u, q.get('event')).id));
+  on('POST', '/api/cameras', ['eo'], ({ u, body }) => {
+    const t = tenantFor(u, body.tenant_id), key = token(), name = str(body.name, 'Nama kamera');
+    db.run('INSERT INTO cameras (tenant_id, name, token_hash) VALUES (?,?,?)', t.id, name, sha256(key));
+    audit(u, 'tambah kamera', `${t.name}: ${name}`);
+    return { key };
+  });
+  on('POST', '/api/cameras/:id/hapus', ['eo'], ({ u, p }) => {
+    const c = db.get('SELECT * FROM cameras WHERE id = ? AND token_hash IS NOT NULL', p[0]);
+    if (!c) throw new Bad('Kamera tidak ditemukan', 404);
+    tenantFor(u, c.tenant_id);
+    db.run('UPDATE cameras SET token_hash = NULL WHERE id = ?', c.id); // hasil pengamatannya tetap disimpan
+    audit(u, 'hapus kamera', c.name);
+    return {};
+  });
+  // Dipanggil program penghitung di lokasi: berapa biji bahan yang terlihat sedang dimasak saat ini.
+  on('POST', '/api/kamera/hitung', null, ({ req, body }) => {
+    const key = (req.headers.authorization ?? '').match(/^Bearer ([\w-]+)$/)?.[1];
+    const c = key && db.get('SELECT * FROM cameras WHERE token_hash = ?', sha256(key));
+    if (!c) throw new Bad('Kunci kamera salah', 401);
+    const m = db.get('SELECT * FROM materials WHERE tenant_id = ? AND lower(name) = lower(?)', c.tenant_id, str(body.bahan, 'Bahan', 60));
+    if (!m) throw new Bad('Bahan tidak ditemukan', 404);
+    const now = Date.now();
+    db.run('INSERT INTO sightings (camera_id, material_id, pieces, at) VALUES (?,?,?,?)', c.id, m.id, int(body.jumlah, 'Jumlah', 0, 100000), now);
+    db.run('UPDATE cameras SET last_seen = ? WHERE id = ?', now, c.id);
     return {};
   });
 
@@ -311,7 +406,7 @@ export function createApp({ db, secret, demo = false, midtransUrl }) {
   });
   on('POST', '/api/alerts/tinjau', ['eo'], ({ u, body }) => {
     const key = str(body.key, 'Peringatan'), note = str(body.note, 'Catatan', 300);
-    if (!/^(hilang|nominal|yatim|kas|batal|refund):\d+$/.test(key)) throw new Bad('Peringatan tidak dikenal');
+    if (!/^(hilang|nominal|yatim|kas|batal|refund|stok|kamera):\d+$/.test(key)) throw new Bad('Peringatan tidak dikenal');
     db.run('INSERT INTO reviews VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET user_id = excluded.user_id, note = excluded.note, at = excluded.at', u.org_id, key, u.id, note, Date.now());
     audit(u, 'tinjau peringatan', `${key}: ${note}`);
     return {};

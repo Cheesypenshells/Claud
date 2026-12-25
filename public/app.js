@@ -62,9 +62,9 @@ function login() {
 }
 
 const TABS = {
-  eo: [['Ringkasan', ringkasan], ['Pesanan', pesanan], ['Impor laporan', impor], ['Tenant dan menu', tenant], ['Akun', akun], ['Pengaturan', pengaturan]],
-  tenant: [['Pesanan', pesanan], ['Menu', tenant], ['Akun kasir', akun]],
-  kasir: [['Kasir', kasir], ['Pesanan', pesanan], ['Shift', shift]],
+  eo: [['Ringkasan', ringkasan], ['Pesanan', pesanan], ['Impor laporan', impor], ['Dapur dan stok', riwayat], ['Tenant dan menu', tenant], ['Akun', akun], ['Kamera', kamera], ['Pengaturan', pengaturan]],
+  tenant: [['Pesanan', pesanan], ['Dapur dan stok', riwayat], ['Menu', tenant], ['Akun karyawan', akun]],
+  kasir: [['Kasir', kasir], ['Dapur', dapur], ['Stok', stok], ['Pesanan', pesanan], ['Shift', shift]],
 };
 async function start() {
   me = await api('me');
@@ -119,7 +119,7 @@ function alertRow(a) {
   return h(a.review ? 'div.alert.done' : 'div.alert', {},
     h('div', {}, tag(a.type, a.level === 'tinggi' ? 'bad' : 'warn'), ' ', h('b', {}, a.tenant),
       h('span.soft.small', {}, ` ${when(a.at)}${a.user ? ', ' + a.user : ''}${a.code ? ', ' + a.code : ''}`)),
-    h('div.num.amt', {}, rp(a.amount)), h('div', { style: 'grid-column:1/-1' }, a.text),
+    h('div.num.amt', {}, a.unit ? `${a.amount} ${a.unit}` : rp(a.amount)), h('div', { style: 'grid-column:1/-1' }, a.text),
     a.review ? h('div.small', {}, `Sudah dicek ${a.review.by}: ${a.review.note}`)
       : h('form.act', { onsubmit: act(async (ev) => { await api('alerts/tinjau', { key: a.key, ...vals(ev) }); await draw(); }) },
         h('input', { name: 'note', required: true, maxLength: 300, placeholder: 'Hasil pengecekan', 'aria-label': 'Hasil pengecekan' }), h('button', {}, 'Tandai sudah dicek')));
@@ -132,8 +132,8 @@ async function pesanan() {
     const reason = prompt(`Alasan membatalkan ${o.code}?`);
     if (reason) { await api(`orders/${o.id}/batal`, { reason }); await draw(); }
   });
-  return [card('200 pesanan terakhir', table(['Waktu', 'Kode', 'Tenant dan kasir', 'Isi', 'Bayar', 'Status', '#Total', ''], rows.map((o) => h('tr', {},
-    h('td', {}, when(o.created_at)), h('td.small', {}, o.code), h('td', {}, o.tenant, h('div.soft.small', {}, o.user)), h('td', {}, o.items),
+  return [card('200 pesanan terakhir', table(['Waktu', 'Antrian', 'Kode', 'Tenant dan kasir', 'Isi', 'Bayar', 'Status', '#Total', ''], rows.map((o) => h('tr', {},
+    h('td', {}, when(o.created_at)), h('td', {}, o.queue_no ?? '-'), h('td.small', {}, o.code), h('td', {}, o.tenant, h('div.soft.small', {}, o.user)), h('td', {}, o.items),
     h('td', {}, METHOD[o.method], o.vendor_ref && h('div.soft.small', {}, 'Ref ' + o.vendor_ref)),
     h('td', {}, tag(...STATUS[o.status]), o.void_reason && h('div.soft.small', {}, o.void_reason)), h('td.num', {}, rp(o.total)),
     h('td', {}, o.status !== 'batal' && !(o.status === 'lunas' && me.user.role === 'kasir') && h('button', { onclick: cancel(o) }, 'Batalkan')))), 'Belum ada pesanan.'))];
@@ -182,14 +182,19 @@ async function impor() {
 async function tenant() {
   const eo = me.user.role === 'eo', list = eo ? eventTenants() : me.tenants;
   const menus = await Promise.all(list.map((t) => api('products?tenant=' + t.id)));
+  const mats = await Promise.all(list.map((t) => api('materials?tenant=' + t.id)));
   return [
     eo && card('Tambah tenant', h('form.row', { onsubmit: act(async (ev) => { await api('tenants', { event_id: eventId, ...vals(ev) }); me = await api('me'); await draw(); }) },
       field('Nama tenant', { name: 'name' }), h('button.main', {}, 'Tambah tenant'))),
     ...list.map((t, i) => card(t.name,
-      table(['Produk', '#Harga', ''], menus[i].map((p) => h('tr', {}, h('td', {}, p.name), h('td.num', {}, rp(p.price)),
+      table(['Produk', 'Isi per porsi', '#Harga', ''], menus[i].map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, p.material ? `${p.pieces} ${p.material}` : '-'), h('td.num', {}, rp(p.price)),
         h('td.num', {}, h('button', { onclick: act(async () => { if (confirm(`Hapus ${p.name} dari menu?`)) { await api(`products/${p.id}/hapus`, {}); await draw(); } }) }, 'Hapus')))), 'Belum ada produk.'),
-      h('form.row', { onsubmit: act(async (ev) => { const v = vals(ev); await api('products', { tenant_id: t.id, name: v.name, price: digits(v.price) }); await draw(); }) },
-        field('Nama produk', { name: 'name' }), field('Harga (Rp)', { name: 'price', inputMode: 'numeric' }), h('button', {}, 'Tambah produk')))),
+      h('form.row', { onsubmit: act(async (ev) => { const v = vals(ev); await api('products', { tenant_id: t.id, name: v.name, price: digits(v.price), material_id: Number(v.material_id) || undefined, pieces: digits(v.pieces ?? '') }); await draw(); }) },
+        field('Nama produk', { name: 'name' }), field('Harga (Rp)', { name: 'price', inputMode: 'numeric' }),
+        mats[i].length > 0 && select('Bahan yang dihitung', 'material_id', [['', 'Tidak dihitung'], ...mats[i].map((m) => [m.id, m.name])]),
+        mats[i].length > 0 && field('Isi per porsi (biji)', { name: 'pieces', inputMode: 'numeric', value: '1' }), h('button', {}, 'Tambah produk')),
+      h('br'), h('form.row', { onsubmit: act(async (ev) => { await api('materials', { tenant_id: t.id, ...vals(ev) }); await draw(); }) },
+        field('Bahan yang dihitung per biji, misalnya Oyster', { name: 'name', maxLength: 60 }), h('button', {}, 'Tambah bahan')))),
   ].filter(Boolean);
 }
 
@@ -200,10 +205,10 @@ async function akun() {
   return [
     ts.length > 0 && card('Buat akun', h('form', { onsubmit: act(async (ev) => { const v = vals(ev); await api('users', { ...v, tenant_id: Number(v.tenant_id) }); await draw(); toast('Akun dibuat'); }) },
       h('div.row', {}, field('Nama', { name: 'name' }), field('Email', { name: 'email', type: 'email' }), field('Kata sandi (minimal 8)', { name: 'password', type: 'password', minLength: 8, autocomplete: 'new-password' }),
-        select('Tenant', 'tenant_id', ts.map((t) => [t.id, t.name])), eo && select('Peran', 'role', [['kasir', 'Kasir'], ['tenant', 'Pemilik tenant']])),
+        select('Tenant', 'tenant_id', ts.map((t) => [t.id, t.name])), eo && select('Peran', 'role', [['kasir', 'Karyawan (kasir dan dapur)'], ['tenant', 'Pemilik tenant']])),
       h('p.small.soft', {}, 'Beri setiap karyawan akun sendiri supaya jelas siapa yang mencatat pesanan.'), h('button.main', {}, 'Buat akun'))),
     card('Daftar akun', table(['Nama', 'Email', 'Peran', 'Tenant', ''], users.map((u) => h('tr', {}, h('td', {}, u.name), h('td', {}, u.email),
-      h('td', {}, { eo: 'EO', tenant: 'Pemilik tenant', kasir: 'Kasir' }[u.role]), h('td', {}, u.tenant ?? '-'),
+      h('td', {}, { eo: 'EO', tenant: 'Pemilik tenant', kasir: 'Karyawan' }[u.role]), h('td', {}, u.tenant ?? '-'),
       h('td', {}, u.role !== 'eo' && (eo || u.role === 'kasir') && h('button', { onclick: act(async () => { await api(`users/${u.id}/active`, { active: !u.active }); await draw(); }) }, u.active ? 'Nonaktifkan' : 'Aktifkan')))), 'Belum ada akun.')),
   ].filter(Boolean);
 }
@@ -263,13 +268,62 @@ async function showPay(id) {
   const [cls, text] = { menunggu: ['wait', 'Menunggu pembayaran. Jangan serahkan pesanan dulu.'], lunas: ['ok', o.method === 'tunai' ? 'Tunai tercatat. Pastikan uangnya sudah diterima.' : 'LUNAS. Uang sudah masuk, pesanan boleh diserahkan.'],
     diklaim: ['claim', 'Tercatat, tetapi uangnya belum terbukti. EO akan mencocokkannya dengan laporan vendor.'], batal: ['bad', 'Pesanan batal atau QR kedaluwarsa.'] }[o.status];
   const again = () => h('button', { onclick: act(() => showPay(id)) }, 'Cek lagi');
-  $app.querySelector('main').replaceChildren(h('section.card.pay', {}, h('div.soft', {}, o.code), h('div.big', {}, rp(o.total)),
+  $app.querySelector('main').replaceChildren(h('section.card.pay', {}, h('div.soft', {}, `Antrian ${o.queue_no}, ${o.code}`), h('div.big', {}, rp(o.total)),
     o.status === 'menunggu' && o.qr_url && h('img', { src: o.qr_url, alt: 'Kode QRIS untuk dibayar pelanggan' }),
     h('div.state.' + cls, { role: 'status' }, text),
     h('div.stack', {}, o.status === 'menunggu' && again(),
       o.status === 'menunggu' && me.org.gateway === 'simulasi' && h('button', { onclick: act(async () => { await api(`orders/${id}/simulasi`, {}); await showPay(id); }) }, 'Simulasikan pelanggan membayar'),
       h('button.main', { onclick: () => draw() }, 'Pesanan baru'))));
   if (o.status === 'menunggu') timer = setTimeout(() => showPay(id).catch((e) => toast(e.message + ' Ketuk Cek lagi.')), 4000);
+}
+
+// ---- dapur dan stok ----
+async function dapur() {
+  const [queue, mats] = await Promise.all([api('dapur'), api('materials?tenant=' + me.user.tenant_id)]);
+  // Segarkan otomatis, kecuali formulir catatan sedang diisi.
+  const again = () => { timer = setTimeout(() => ($app.querySelector('[name=pieces]')?.value || $app.querySelector('[name=reason]')?.value ? again() : draw()), 8000); };
+  again();
+  const step = (o, aksi) => act(async () => { await api(`orders/${o.id}/masak`, { aksi }); await draw(); });
+  return [
+    queue.length ? h('div.queue', {}, queue.map((o) => h(o.cook_start ? 'section.card.cooking' : 'section.card', {},
+      h('div.head', {}, h('b.big', {}, o.queue_no), h('span.soft.small', {}, o.cook_start ? `Dimasak ${o.cook}` : `Masuk ${when(o.created_at)}`)),
+      h('ul', {}, o.items.map((i) => h('li', {}, `${i.qty}x ${i.name}`, i.material && h('b', {}, ` = ${i.pieces} ${i.material}`)))),
+      o.cook_start ? h('button.main', { onclick: step(o, 'selesai') }, 'Selesai') : h('button', { onclick: step(o, 'mulai') }, 'Mulai masak'))))
+      : h('div.card.soft', {}, 'Tidak ada antrian.'),
+    mats.length > 0 && card('Catat masakan di luar pesanan', h('p.soft', {}, 'Untuk yang gagal, gosong, tester, atau diganti baru. Kalau tidak dicatat, akan muncul sebagai selisih.'),
+      h('form.row', { onsubmit: act(async (ev) => { const v = vals(ev); await api('dapur/ekstra', { material_id: Number(v.material_id), pieces: digits(v.pieces), reason: v.reason }); await draw(); toast('Tercatat'); }) },
+        select('Bahan', 'material_id', mats.map((m) => [m.id, m.name])), field('Jumlah (biji)', { name: 'pieces', inputMode: 'numeric' }), field('Alasan', { name: 'reason', maxLength: 200 }), h('button', {}, 'Catat'))),
+  ].filter(Boolean);
+}
+async function stok() {
+  const mats = await api('materials?tenant=' + me.user.tenant_id);
+  if (!mats.length) return [h('div.card', {}, 'Belum ada bahan yang dihitung. Minta pemilik tenant atau EO menambahkannya.')];
+  const form = (title, text, kind, button) => card(title, h('p.soft', {}, text),
+    h('form.row', { onsubmit: act(async (ev) => { const v = vals(ev), n = digits(v.pieces);
+      if (confirm(`${title}: ${n} ${mats.find((m) => m.id === Number(v.material_id)).name}?`)) { await api('stok', { kind, material_id: Number(v.material_id), pieces: n }); await draw(); toast('Tercatat'); } }) },
+      select('Bahan', 'material_id', mats.map((m) => [m.id, m.name])), field('Jumlah (biji)', { name: 'pieces', inputMode: 'numeric' }), h('button.main', {}, button)));
+  return [form('Hitung stok', 'Hitung semua sisa bahan mentah saat buka dan saat tutup. Tidak bisa diubah setelah dikirim.', 'hitung', 'Kirim hitungan'),
+    form('Barang datang', 'Catat setiap ada tambahan bahan masuk.', 'masuk', 'Catat barang datang')];
+}
+async function riwayat() {
+  const d = await api('dapur/riwayat?event=' + (eventId ?? ''));
+  return [
+    card('Pemakaian stok', h('p.soft', {}, 'Setiap baris adalah masa di antara dua kali hitung stok.'), table(['Periode', 'Tenant', 'Bahan', '#Stok terpakai', '#Untuk pesanan', '#Di luar pesanan', '#Selisih'], d.stock.map((s) => h('tr', {},
+      h('td', {}, `${when(s.from)} sampai ${when(s.at)}`), h('td', {}, s.tenant), h('td', {}, s.material), h('td.num', {}, s.used), h('td.num', {}, s.sold), h('td.num', {}, s.extra),
+      h('td.num', {}, s.diff ? tag(s.diff, s.diff > 0 ? 'bad' : 'warn') : '0'))), 'Belum ada. Perlu dua kali hitung stok, saat buka dan saat tutup.')),
+    card('Siapa memasak apa', table(['Mulai', 'Karyawan', 'Tenant', 'Antrian', 'Isi', '#Lama'], d.cooked.map((o) => h('tr', {}, h('td', {}, when(o.cook_start)), h('td', {}, o.cook), h('td', {}, o.tenant),
+      h('td', {}, o.queue_no), h('td', {}, o.items), h('td.num', {}, o.cook_end ? `${Math.max(1, Math.round((o.cook_end - o.cook_start) / 60000))} menit` : 'Sedang dimasak'))), 'Belum ada masakan.')),
+    card('Masakan di luar pesanan', table(['Waktu', 'Karyawan', 'Tenant', '#Jumlah', 'Alasan'], d.extras.map((x) => h('tr', {}, h('td', {}, when(x.at)), h('td', {}, x.user), h('td', {}, x.tenant), h('td.num', {}, `${x.pieces} ${x.material}`), h('td', {}, x.reason))), 'Belum ada catatan.')),
+  ];
+}
+async function kamera() {
+  const list = await api('cameras?event=' + eventId), ts = eventTenants(), box = h('div');
+  return [card('Kamera penghitung', h('p', {}, 'Halaman ini menerima hasil hitungan dari program di lokasi yang terhubung ke CCTV. Program itu dibuat setelah kameranya ada.'),
+    table(['Kamera', 'Tenant', 'Hitungan terakhir', ''], list.map((c) => h('tr', {}, h('td', {}, c.name), h('td', {}, c.tenant), h('td', {}, c.last_seen ? when(c.last_seen) : 'Belum pernah'),
+      h('td', {}, h('button', { onclick: act(async () => { if (confirm(`Hapus kamera ${c.name}?`)) { await api(`cameras/${c.id}/hapus`, {}); await draw(); } }) }, 'Hapus')))), 'Belum ada kamera.'),
+    ts.length > 0 && h('form.row', { onsubmit: act(async (ev) => { const v = vals(ev); const r = await api('cameras', { tenant_id: Number(v.tenant_id), name: v.name });
+      box.replaceChildren(h('p', {}, 'Kunci kamera, hanya ditampilkan sekali: ', h('code', {}, r.key))); }) },
+      field('Nama kamera', { name: 'name' }), select('Tenant', 'tenant_id', ts.map((t) => [t.id, t.name])), h('button', {}, 'Tambah kamera')), box)];
 }
 
 async function shift() {

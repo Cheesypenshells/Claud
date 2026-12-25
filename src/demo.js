@@ -29,7 +29,7 @@ const order = (b, min, method, status, item, qty = 1, extra = {}) => {
   const id = db.insert(`INSERT INTO orders (org_id, tenant_id, user_id, shift_id, code, total, method, status, vendor_ref, created_at, paid_at, void_at, void_by, void_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     org, b.id, b.u, extra.shift ?? null, 'D' + crypto.randomBytes(4).toString('hex').toUpperCase(), price * qty, method, status, extra.ref ?? null, at,
     status === 'lunas' || extra.wasPaid ? at : null, extra.reason ? at + 5 * MIN : null, extra.reason ? b.u : null, extra.reason ?? null);
-  db.run('INSERT INTO order_items VALUES (?,?,?,?)', id, n, price, qty);
+  db.run('INSERT INTO order_items (order_id, name, price, qty) VALUES (?,?,?,?)', id, n, price, qty);
   if (method === 'qris' && status === 'lunas')
     db.run(`INSERT INTO payments (org_id, tenant_id, order_id, source, ref, amount, paid_at) VALUES (?,?,?,'gateway',?,?,?)`, org, b.id, id, 'SIM-' + id, price * qty, at + MIN);
 };
@@ -56,6 +56,26 @@ order(sate, 80, 'tunai', 'lunas', 0, 4, { shift: s3 });
 order(sate, 95, 'tunai', 'lunas', 0, 2, { shift: s3 });
 for (const b of [kopi, sate]) db.tx(() => rematch(db, b.id));
 
+// Contoh dapur: 6 oyster dipesan, kamera melihat 10, dan stok terpakai 4 lebih banyak.
+const oy = booth('Oyster Bakar', 'oyster', 'Karyawan D', []);
+const mat = db.insert(`INSERT INTO materials (tenant_id, name) VALUES (?, 'Oyster')`, oy.id);
+for (const [n, p, isi] of [['Oyster isi 6', 60000, 6], ['Oyster isi 12', 110000, 12]]) db.run('INSERT INTO products (tenant_id, name, price, material_id, pieces) VALUES (?,?,?,?,?)', oy.id, n, p, mat, isi);
+const count = (kind, n, min) => db.run('INSERT INTO stock (tenant_id, material_id, user_id, kind, pieces, at) VALUES (?,?,?,?,?,?)', oy.id, mat, oy.u, kind, n, t0 + min * MIN);
+const cook = (no, min, isi, price, done = true) => {
+  const at = t0 + min * MIN;
+  const id = db.insert(`INSERT INTO orders (org_id, tenant_id, user_id, code, total, method, status, created_at, paid_at, queue_no, cook_by, cook_start, cook_end) VALUES (?,?,?,?,?,'qris','lunas',?,?,?,?,?,?)`,
+    org, oy.id, oy.u, 'D' + crypto.randomBytes(4).toString('hex').toUpperCase(), price, at, at, no, done ? oy.u : null, done ? at + 2 * MIN : null, done ? at + 12 * MIN : null);
+  db.run('INSERT INTO order_items (order_id, name, price, qty, material_id, pieces) VALUES (?,?,?,1,?,?)', id, `Oyster isi ${isi}`, price, mat, isi);
+  db.run(`INSERT INTO payments (org_id, tenant_id, order_id, source, ref, amount, paid_at) VALUES (?,?,?,'gateway',?,?,?)`, org, oy.id, id, 'SIM-' + id, price, at);
+};
+count('hitung', 100, 5);
+cook(1, 30, 12, 110000); cook(2, 90, 6, 60000); cook(3, 150, 6, 60000);
+db.run('INSERT INTO extras (tenant_id, material_id, user_id, pieces, reason, at) VALUES (?,?,?,2,?,?)', oy.id, mat, oy.u, 'Gosong', t0 + 40 * MIN);
+const cam = db.insert(`INSERT INTO cameras (tenant_id, name, token_hash, last_seen) VALUES (?, 'Kamera panggangan', 'demo', ?)`, oy.id, t0 + 157 * MIN);
+for (const [min, n] of [[35, 14], [38, 14], [95, 6], [98, 6], [154, 10], [157, 10]]) db.run('INSERT INTO sightings (camera_id, material_id, pieces, at) VALUES (?,?,?,?)', cam, mat, n, t0 + min * MIN);
+count('hitung', 70, 200); // 100 - 70 = 30 terpakai; 24 pesanan + 2 gosong = 26
+cook(4, 355, 6, 60000, false); cook(5, 357, 12, 110000, false);
+
 const port = Number(process.env.PORT ?? 3000);
 createApp({ db, secret: crypto.randomBytes(32), demo: true }).listen(port, '127.0.0.1', () =>
-  console.log(`DEMO: http://localhost:${port}\nKata sandi semua akun: demo12345\nEO: eo@demo.id\nKasir: kasir.pasta@demo.id, kasir.kopi@demo.id, kasir.sate@demo.id\nPemilik tenant: pemilik.pasta@demo.id`));
+  console.log(`DEMO: http://localhost:${port}\nKata sandi semua akun: demo12345\nEO: eo@demo.id\nKasir: kasir.pasta@demo.id, kasir.kopi@demo.id, kasir.sate@demo.id, kasir.oyster@demo.id (dapur)\nPemilik tenant: pemilik.pasta@demo.id`));

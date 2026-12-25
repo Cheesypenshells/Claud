@@ -18,7 +18,7 @@ Buka http://localhost:3000. Kata sandi semua akun: `demo12345`.
 | Peran | Email |
 |---|---|
 | EO | eo@demo.id |
-| Kasir | kasir.pasta@demo.id, kasir.kopi@demo.id, kasir.sate@demo.id |
+| Karyawan | kasir.oyster@demo.id (contoh dapur), kasir.pasta@demo.id, kasir.kopi@demo.id, kasir.sate@demo.id |
 | Pemilik tenant | pemilik.pasta@demo.id |
 
 ### Cara uang dibuktikan
@@ -34,6 +34,23 @@ Jika beberapa pesanan bernominal sama terjadi berdekatan, jumlah uang yang hilan
 Peringatan adalah tanda untuk diperiksa, bukan bukti kecurangan.
 
 **Yang belum bisa ketahuan:** penjualan yang sama sekali tidak dicatat dan uangnya tidak lewat vendor, misalnya tunai langsung masuk kantong atau pelanggan diberi QR pribadi karyawan.
+
+### Cek jumlah yang dimasak
+
+1. Tambahkan bahan yang dihitung (misalnya Oyster) di tab Tenant dan menu, lalu isi per porsi pada produknya (misalnya 6).
+2. Dapur menekan "Mulai masak" dan "Selesai" untuk setiap antrian. Masakan gagal atau tester dicatat di tab Dapur.
+3. Stok dihitung saat buka dan tutup. Stok terpakai dibandingkan dengan pesanan ditambah catatan di luar pesanan.
+4. Kamera (jika sudah ada) melaporkan jumlah yang terlihat dimasak. Peringatan muncul jika kelebihan terlihat minimal dua kali berturut-turut.
+
+Program penghitung di lokasi **belum dibuat** karena memerlukan rekaman dari kamera yang sebenarnya. Ia akan mengirim hitungan ke:
+
+```
+POST /api/kamera/hitung
+Authorization: Bearer <kunci dari tab Kamera>
+Content-Type: application/json
+
+{"bahan": "Oyster", "jumlah": 10}
+```
 
 ### Pemakaian sungguhan
 
