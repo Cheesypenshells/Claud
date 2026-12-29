@@ -17,15 +17,30 @@ Komisaris. Staff tidak boleh menebak bagian yang masih BELUM DIISI.
 
 - Produk lain yang sedang dibuat: sistem pantau uang masuk dan kasir tenant untuk EO.
 - Target tahun ini: BELUM DIISI
-- Event berikutnya: BELUM DIISI
+- Event berjalan per 2026-12-29 (dari judul file di 04 EVENT): BSD The Breeze Tangerang
+  18 Des - 3 Jan, Summarecon Bandung 21 Des - 10 Jan, Ancol Jakarta 24 Des - 3 Jan.
+- Event setelah itu: BELUM DIISI
 
 ## Robot
-- Robot yang dipantau: bot WhatsApp "kantor AI"
-  (pembukuan event, stok, absensi, KPI; data di Google Sheets).
-  Ini kesimpulan dari arahan fokus ke Cheesy Pen Shells, belum dikonfirmasi Komisaris.
-- Robot trading (branch `ccr-4b336a49-aauhtn`) di luar fokus sekarang.
-- Akses ke data atau log yang sedang berjalan: BELUM DIISI
-- Tanda robot normal: BELUM DIISI
+- Bot WhatsApp "kantor AI": pembukuan event, stok, absensi, KPI. Sudah berjalan
+  (dikonfirmasi Komisaris 2026-12-29).
+- Tanda normal: bot menulis waktu di tab Pengaturan, kunci `bot_hidup`, tiap 2 menit saat
+  WhatsApp tersambung. Berhenti lebih dari 10 menit = perlu dicek.
+- Alarm email bot mati tersedia di kode; sudah dipasang atau belum: BELUM DIKETAHUI.
+- Panduan: `docs/PANDUAN.md` di branch manajemen.
+- Robot trading di repo ini di luar fokus sekarang.
+
+## Data (Google Drive, hanya dibaca)
+Folder `PROJECT CHEESY PEN SHELLS` > `Perusahaan CPS AI`:
+
+| Folder | Isi |
+|---|---|
+| 01 KEUANGAN | Spreadsheet `PEMBUKUAN`: data utama bot |
+| 02 OPERASIONAL | Belum dicek isinya |
+| 03 SDM | `KPI KARYAWAN` |
+| 04 EVENT | Satu spreadsheet per event |
+
+Cadangan harian: folder `CADANGAN PEMBUKUAN`.
 
 ## Merek
 - Warna: navy `#22348C`, kuning `#F6B800`, latar kertas.
