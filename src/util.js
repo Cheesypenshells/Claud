@@ -65,7 +65,14 @@ export function persen(n) {
 // ---------- Tanggal ----------
 
 // Tanggal "YYYY-MM-DD" menurut zona waktu bisnis.
+// Pengecualian khusus malam tahun baru 2026→2027: transaksi sebelum 05.00 WIB
+// 1 Jan 2027 tetap dibukukan sebagai 31 Des 2026 (toko buka sampai malam).
+const TAHUN_BARU_MULAI = Date.parse('2026-12-31T17:00:00Z'); // 1 Jan 2027 00.00 WIB
+const TAHUN_BARU_BATAS = Date.parse('2026-12-31T22:00:00Z'); // 1 Jan 2027 05.00 WIB
+
 export function tanggalLokal(date = new Date()) {
+  const t = date instanceof Date ? date.getTime() : Number(date);
+  if (t >= TAHUN_BARU_MULAI && t < TAHUN_BARU_BATAS) return '2026-12-31';
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(date);
