@@ -105,7 +105,17 @@ function ss_() {
 }
 
 function sekarang_() { return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss'); }
-function hariIni_() { return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd'); }
+function hariIni_() {
+  var h = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  // Khusus malam tahun baru 2026→2027: selama kasir 31 Des belum ditutup (atau sebelum 05.00), struk tetap tanggal 31 Des.
+  // Batas aman: berhenti berlaku 1 Jan 2027 jam 12.00 WIB.
+  if (h === '2027-01-01') {
+    var jam = Number(Utilities.formatDate(new Date(), 'Asia/Jakarta', 'H'));
+    if (jam < 5) return '2026-12-31';
+    if (jam < 12 && baca_(tab_('Sesi Kasir', KOLOM_SESI)).some(function (x) { return x.status === 'BUKA' && tglStr_(x.tanggal) === '2026-12-31'; })) return '2026-12-31';
+  }
+  return h;
+}
 // Sel waktu bisa terbaca sebagai Date (Sheets mengubah teks waktu otomatis): seragamkan jadi 'yyyy-MM-dd HH:mm:ss'.
 function waktuStr_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss') : String(v || ''); }
 function waktuDate_(v) {

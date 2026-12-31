@@ -31,7 +31,7 @@ import { tugasPembagianHarian } from './tugasHarian.js';
 import { tugasNilaiHarian } from './nilaiHarian.js';
 import { tugasPengingatBagian } from './pengingatBagian.js';
 import { ikutGajian } from './gajian.js';
-import { tanggalLokal } from './util.js';
+import { tanggalLokal, setKasirTahunBaruBuka } from './util.js';
 import { denganUlang } from './ulang.js';
 import { buatFilePribadi } from './pribadi.js';
 import { KOLOM_PRIBADI } from './schema.js';
@@ -131,6 +131,10 @@ async function main() {
   setInterval(() => jalankan(async () => {
     // Denyut: penanda bot hidup untuk alarm email (hanya kalau WhatsApp tersambung).
     if (wa.tersambung?.()) await catatDenyut(ctx);
+    // Malam tahun baru: selama kasir 31 Des belum ditutup, transaksi tetap dibukukan 31 Des.
+    if (Date.now() < Date.parse('2027-01-01T05:00:00Z')) {
+      try { setKasirTahunBaruBuka((await store.all('Sesi Kasir')).some((x) => String(x.tanggal).slice(0, 10) === '2026-12-31' && String(x.status).toUpperCase() === 'BUKA')); } catch { /* biarkan nilai lama */ }
+    }
     for (const p of await tugasJatuhTempo()) await wa.kirim(p.groupId, p.text);
     // Absensi: gaya foto 2 jam sebelum buka, pengingat saat batas absen (1 jam sebelum buka) lewat.
     for (const p of await tugasAbsensi(ctx)) await wa.kirim(p.groupId, p.text);
